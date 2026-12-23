@@ -1,0 +1,37 @@
+# Local game server
+
+Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Rebuild after web changes. One process serves only `apps/web/dist`, Socket.IO and `GET /health`. On a trusted LAN, open the TV at the computer's Wi-Fi address so a phone can use the same URL. HTTP on a LAN exposes traffic to anyone able to observe that connection. Use a trusted network, synthetic player names and a fresh room for local tests.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `HOST` | `0.0.0.0` | Bind address. Set to `127.0.0.1` to test on one machine. |
+| `PORT` | `3000` | HTTP and Socket.IO port. |
+| `DATABASE_PATH` | `.local/king.sqlite` | Private, persistent SQLite file. Overrides the legacy `DB_PATH` setting for both the server and online backups. Keep its directory outside all public files and backups out of Git. |
+| `SOCKET_PATH` | `/socket.io/` | Absolute Socket.IO path, which must match the client and proxy path. |
+| `ALLOWED_ORIGINS` | empty | Comma-separated list of exact browser origins with scheme and optional port. No wildcards or paths. |
+| `PUBLIC_WEB_URL` | empty | The site's origin is used when `ALLOWED_ORIGINS` is empty. A repository subpath is permitted in this URL. |
+| `NODE_ENV` | unset | Set to `production` to require an explicit origin allowlist or public web URL. |
+
+Local development also accepts same-origin and originless handshakes for browser and scripted tests. Production rejects absent or unlisted handshake origins even when Host matches. A reverse proxy must forward the original browser Origin, HTTP polling and WebSocket upgrades to the configured socket path. The browser bundle must connect to the corresponding API origin and socket path. The local HTTP server does not terminate TLS. Production-mode tests use loopback sockets only.
+
+Health returns `{"ok":true}`. Outside production a direct loopback request can also get `lanOrigin` for local QR generation. The first non-internal IPv4 address can belong to the wrong adapter on machines with a VPN or multiple networks. In that case open the TV at the correct LAN URL. The health response omits this hint for remote and forwarded requests.
+
+## Authority and recovery
+
+A code invites players into a two-seat lobby. The host and each seat receive distinct 256-bit bearer credentials. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
+
+The server validates origin, payload, role, phase, revision and target. There is a limit of 60 access requests per IP per minute and 80 messages per socket per five seconds. A preview clears on cancellation, committed play, source disconnect or after 15 seconds. It has no ledger entry and never samples a well. The server prunes rooms after seven days without activity or a connected client.
+
+The SQLite store uses WAL and a synchronous transaction per durable mutation. `rooms` contains the authoritative snapshot, immutable map revision, simulator version and three secret disc settings. `credentials` contains role digests. `events` orders accepted requests by room and revision, with action ID, actor, turn and timestamp. `ledger` joins events by room and revision, recording signed amounts and running balances in sequence. The bank opens at $692,000. Joining allocates $80,000 to each seat and lobby removal reverses the allocation. Cash visibility affects the projection only. Public costs and purchases can still be used to infer balances.
+
+Resending an accepted command with the same actor, ID and action returns its original revision. No payment or animation repeats. During reconnect the latest committed state replaces the client's view. Settings remain fixed. A save with an unknown map or simulator version is rejected. Keep a matching checkout with backups until explicit version migration is available.
+
+## Backup and restore
+
+From the repository root run `pnpm exec tsx apps/server/src/backup.ts` with the same `DATABASE_PATH` as the running server. This manual online backup includes committed writes from the WAL, runs SQLite's integrity check and prints the new file in a private `backups` directory beside the database. Secure copies separately on trusted storage. Backups retain room secrets, player data and credential digests.
+
+To restore, stop the game process. Preserve the original database and any matching WAL and SHM files together. Copy the verified backup to a **new** private filename, for example `.local/restored.sqlite`, with no existing sidecar files. Start the matching version with `DATABASE_PATH=.local/restored.sqlite pnpm start`. Check `/health` and resume from a previously authorized browser. Continue to use the restored path for subsequent starts and backups. The seven-day expiration policy still applies. To revert, stop the process and restart with the untouched original path.
+
+## Verification
+
+`pnpm exec vitest run packages/engine apps/server` runs the domain and live Socket.IO tests. These include all four depth outcomes with fixed test inputs, real disc lookup, concurrent writes, target validation, revocation, private views, restart, late posting failure with rollback, and recovery from an online backup. The review game uses one drill per turn and ends before the next player would require a full-game exception for exhausted sites or less than $6,000 cash.

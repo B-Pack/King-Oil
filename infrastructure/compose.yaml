@@ -1,0 +1,41 @@
+services:
+  king-oil-server:
+    image: ghcr.io/b-pack/king-oil-server:${KING_OIL_VERSION:?Set KING_OIL_VERSION to the approved release tag}
+    container_name: king-oil-server
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_PATH: /app/data/king-oil.sqlite
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://oil.packfam.ca}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      SOCKET_PATH: ${SOCKET_PATH:-/socket.io/}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - type: bind
+        source: /opt/king-oil/data
+        target: /app/data
+        bind:
+          create_host_path: false
+    networks: [king-oil-network]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(r=>r.json()).then(body=>process.exit(body.ok===true?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  king-oil-network:
+    external: true
+    name: king-oil-network

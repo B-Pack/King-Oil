@@ -1,0 +1,230 @@
+import { createServer } from 'node:http'
+import { networkInterfaces } from 'node:os'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import express from 'express'
+import { Server, type Socket } from 'socket.io'
+import { host, RuleError, validatePreview, type Game } from '@king/engine'
+import type { Ack, ClientEvents, ServerEvents } from '@king/protocol'
+import { Store, type Session } from './store'
+import * as wire from './wire'
+import { socketConfig } from './config'
+
+type Client = Socket<ClientEvents, ServerEvents>
+const web = fileURLToPath(new URL('../../web/dist/', import.meta.url))
+
+function permit(limit: number, interval: number) {
+  let count = 0
+  let resets = Date.now() + interval
+  return () => {
+    if (Date.now() >= resets) {
+      resets = Date.now() + interval
+      count = 0
+    }
+    return ++count <= limit
+  }
+}
+
+export function createGameServer(path: string, options = socketConfig({})) {
+  const { production, origins, socketPath } = options
+  if (resolve(path).startsWith(web)) throw new Error('Keep DATABASE_PATH outside the web build.')
+  const store = new Store(path)
+  const app = express()
+  app.disable('x-powered-by')
+  app.use((_, res, next) => {
+    res.set('Referrer-Policy', 'no-referrer')
+    res.set('X-Content-Type-Options', 'nosniff')
+    next()
+  })
+  app.get('/health', (req, res) => {
+    // A TV opened at localhost needs a LAN address to put in its QR code.
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+    const direct =
+      ['127.0.0.1', '[::1]', 'localhost'].includes(req.hostname) &&
+      !req.headers.forwarded &&
+      !req.headers['x-forwarded-for']
+    const lan =
+      !production &&
+      local &&
+      direct &&
+      Object.values(networkInterfaces())
+        .flat()
+        .find((ip) => ip?.family === 'IPv4' && !ip.internal)
+    res.set('Cache-Control', 'no-store').json({
+      ok: true,
+      lanOrigin: lan ? `http://${lan.address}:${req.socket.localPort}` : undefined,
+    })
+  })
+  app.use(express.static(web))
+  const http = createServer(app)
+  const io = new Server<ClientEvents, ServerEvents>(http, {
+    serveClient: false,
+    maxHttpBufferSize: 8192,
+    path: socketPath,
+    cors: { origin: origins },
+    allowRequest(req, done) {
+      const { origin, host } = req.headers
+      // The public site and API can sit behind different proxies. Only local
+      // development may infer an origin from Host or omit it for scripted clients.
+      const local = !production && (!origin || origin === 'http://' + host || origin === 'https://' + host)
+      done(null, local || (!!origin && origins.includes(origin)))
+    },
+  })
+
+  const sessions = new Map<Client, Session>()
+  const previews = new Map<string, { source: Client; timer: NodeJS.Timeout }>()
+  const limits = new Map<string, () => boolean>()
+  const sweep = setInterval(() => {
+    limits.clear()
+    try {
+      for (const code of new Set(Array.from(sessions.values(), (s) => s.code))) store.touch(code)
+      store.expire()
+    } catch {
+      console.error('Room cleanup failed.')
+    }
+  }, 60_000)
+  sweep.unref()
+
+  function members(code: string) {
+    return [...sessions].filter(([, session]) => session.code === code)
+  }
+
+  function connected(code: string) {
+    return new Set(members(code).map(([, session]) => session.actor))
+  }
+
+  function publish(game: Game) {
+    const present = connected(game.code)
+    for (const [client, session] of members(game.code))
+      client.emit('snapshot', wire.snapshot(game, session.actor, present))
+  }
+
+  function clearPreview(code: string) {
+    const current = previews.get(code)
+    if (!current) return
+    clearTimeout(current.timer)
+    previews.delete(code)
+    for (const [client] of members(code)) client.emit('preview', null)
+  }
+
+  function detach(client: Client) {
+    const session = sessions.get(client)
+    if (!session) return
+    sessions.delete(client)
+    if (previews.get(session.code)?.source === client) clearPreview(session.code)
+    try {
+      publish(store.read(session.code))
+    } catch {
+      console.error('Could not refresh presence.')
+    }
+  }
+
+  function reject(ack: Ack, error: unknown, revision?: number) {
+    if (!(error instanceof RuleError)) console.error('Could not process a game request.')
+    ack({
+      ok: false,
+      error: error instanceof RuleError ? error.message : 'Server unavailable. Try again.',
+      revision,
+    })
+  }
+
+  io.on('connection', (client) => {
+    const messages = permit(80, 5000)
+    const address = client.handshake.address
+    client.on('clock', (ack) => {
+      if (typeof ack === 'function' && messages()) ack(Date.now())
+    })
+
+    client.on('access', (input, ack) => {
+      if (typeof ack !== 'function') return
+      const allowed = limits.get(address) ?? permit(60, 60_000)
+      limits.set(address, allowed)
+      if (!messages() || !allowed()) return ack({ ok: false, error: 'Too many requests. Wait a minute.' })
+      const parsed = wire.access.safeParse(input)
+      if (!parsed.success) return ack({ ok: false, error: 'Check the room code and player details.' })
+      try {
+        const { game, actor, token } = store.access(parsed.data)
+        detach(client)
+        sessions.set(client, { code: game.code, actor })
+        ack({
+          ok: true,
+          token,
+          revision: game.revision,
+          seatId: actor === host ? undefined : actor,
+          snapshot: wire.snapshot(game, actor, connected(game.code)),
+        })
+        publish(game)
+      } catch (error) {
+        reject(ack, error)
+      }
+    })
+
+    client.on('command', (input, ack) => {
+      if (typeof ack !== 'function') return
+      if (!messages()) return ack({ ok: false, error: 'Too many requests. Try again shortly.' })
+      const session = sessions.get(client)
+      if (!session) return ack({ ok: false, error: 'Reconnect to play.' })
+      const parsed = wire.command.safeParse(input)
+      if (!parsed.success) return ack({ ok: false, error: 'Invalid command.' })
+      try {
+        const { game, revision, replay } = store.command(session, parsed.data, connected(session.code))
+        if (!replay) {
+          const { action } = parsed.data
+          if (action.type === 'remove') {
+            for (const [other, participant] of members(session.code)) {
+              if (participant.actor === action.seatId) {
+                sessions.delete(other)
+                other.emit('removed')
+              }
+            }
+          }
+          clearPreview(session.code)
+          publish(game)
+        }
+        ack({ ok: true, revision })
+      } catch (error) {
+        // A stale browser needs a fresh view. If reading itself failed, send
+        // only the error and let the client resume against the last commit.
+        let game: Game | undefined
+        try {
+          game = store.read(session.code)
+        } catch {
+          return reject(ack, error)
+        }
+        client.emit('snapshot', wire.snapshot(game, session.actor, connected(session.code)))
+        reject(ack, error, game.revision)
+      }
+    })
+
+    client.on('preview', (input) => {
+      const session = sessions.get(client)
+      if (!session || !messages()) return
+      const target = wire.preview.safeParse(input)
+      if (!target.success) return
+      const { code, actor } = session
+      if (target.data === null) {
+        if (previews.get(code)?.source === client) clearPreview(code)
+        return
+      }
+      try {
+        validatePreview(store.read(code), actor, target.data)
+      } catch {
+        return
+      }
+      clearTimeout(previews.get(code)?.timer)
+      previews.set(code, { source: client, timer: setTimeout(() => clearPreview(code), 15_000) })
+      for (const [other] of members(code)) other.emit('preview', target.data)
+    })
+    client.on('disconnect', () => detach(client))
+  })
+
+  return {
+    http,
+    async close() {
+      clearInterval(sweep)
+      for (const { timer } of previews.values()) clearTimeout(timer)
+      await io.close()
+      store.close()
+    },
+  }
+}
