@@ -31,4 +31,4 @@ The Cloud proxy returned HTTP 503 for Chromium navigation to private addresses. 
 
 ## Still to verify
 
-Physical camera scanning and Wi-Fi, phone lock and sleep, iOS Safari, multiple remote displays and hardware frame rates need device testing. Browser tests verify shared state and timing behavior without measuring frame alignment between physical devices. No hosted CI, container build or live deployment was exercised for this milestone. Physical disc readings and a complete deck inspection would allow comparison against the supplied model and inventory.
+Physical camera scanning and Wi-Fi, phone lock and sleep, iOS Safari, multiple remote displays and hardware frame rates need device testing. Browser tests verify shared state and timing behavior without measuring frame alignment between physical devices. The AMD64 container passed the disposable [image checks](DEPLOYMENT.md). Check the tagged workflow for native architecture results. The live VPS still needs post-deployment verification. Physical disc readings and a complete deck inspection would allow comparison against the supplied model and inventory.

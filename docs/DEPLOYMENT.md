@@ -1,11 +1,18 @@
 # Deployment boundary
 
-Milestone 2 runs locally. Nothing automatically publishes Pages, pushes images, connects to a VPS or deploys a container. The infrastructure directory contains review templates. The owner's later access brief replaces the initial Caddy proposal with the existing host-managed Cloudflare Tunnel. Before any future release, obtain explicit deployment authorization and read the separate handoff report. Flag discrepancies and follow that report. It was not supplied for this local milestone.
+The owner authorized a Milestone 2 test on the VPS. The existing host-managed Cloudflare Tunnel replaces the initial Caddy proposal. Before changing a running service, read the separate infrastructure handoff report and flag any discrepancies. Neither merging a PR nor publishing an image activates the site, changes the tunnel or connects to the VPS.
 
-## Contract for a future build
+## Server releases
+
+1. Verify the intended commit and choose a fresh version. A Git tag in the form `server-vX.Y.Z` or `server-vX.Y.Z-rc.N` triggers image publication. Ordinary branches and pull requests run tests with read-only permissions.
+2. [GitHub Actions](../.github/workflows/checks.yml) runs the game checks, then builds on native AMD64 and ARM64 Linux runners. Each runner verifies the architecture and runs [the smoke test](../tools/smoke-image.ts) against a disposable loopback container with a read-only root and temporary data. It checks health, origin restrictions, room creation over polling and recovery over WebSocket before pushing the architecture.
+3. The final job assembles a versioned manifest from those two builds, checks both platforms and records the digest. The image tag omits the `server-` prefix. Inspect the job summary before cutover. Never replace an existing release tag. Confirm that the host can pull the image with its approved credentials. Keep package visibility unchanged.
+4. To repeat the smoke test on a development machine with Docker and the workspace installed, run `docker build -f infrastructure/Dockerfile -t king-oil:candidate .`, then `node --import tsx tools/smoke-image.ts king-oil:candidate`. The test starts and stops only its own disposable container.
+
+## Deployment contract
 
 - Static site at `https://oil.packfam.ca`. Build with `VITE_SERVER_URL=https://oil-api.packfam.ca`, `VITE_SOCKET_PATH=/socket.io/` and `VITE_BASE=/`. For a repository subpath use its matching Vite base. Only the contents of `apps/web/dist` are frontend files. Vite variables are public.
-- Backend image `ghcr.io/b-pack/king-oil-server`. Use an approved immutable version tag. Verify the manifest has both linux/arm64 and linux/amd64, then smoke-test the exact image. The review templates do not constitute a published or verified image. Build context is the repository root, using `infrastructure/Dockerfile`. The runtime runs as node and requires write permission in the existing data directory.
+- Backend image `ghcr.io/b-pack/king-oil-server`. Use an approved immutable version tag. Verify the manifest has both linux/arm64 and linux/amd64, then smoke-test the exact image. Build context is the repository root, using `infrastructure/Dockerfile`. The runtime runs as node and requires write permission in the existing data directory.
 - `infrastructure/compose.yaml` represents the agreed service, external network, origin list, health check and SQLite volume. Validate the template offline with `KING_OIL_VERSION=0.0.0-review docker compose --env-file infrastructure/.env.example -f infrastructure/compose.yaml config --quiet`. Keep real environment files on the host. Never commit credentials or use a floating image tag.
 - The app listens on port 3000 inside the container. The sole host bind is loopback port 3000. The existing tunnel owns HTTPS and public routing. No second listener, Caddy, DNS, OCI, host firewall or tunnel changes. No other host services are in scope.
 

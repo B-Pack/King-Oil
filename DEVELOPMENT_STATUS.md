@@ -1,8 +1,8 @@
 # Development status
 
-## Milestone 2 · Local game ready for review
+## Milestone 2 · Pull request and deployment preparation
 
-Work is on the local `milestone-2` branch, based on `546fe5e`. Only Milestone 1 was requested on GitHub. No changes were made to the remote main branch, the Oracle VPS or existing infrastructure.
+[PR #2](https://github.com/B-Pack/King-Oil/pull/2) proposes `milestone-2` against `main`, which already contains Milestone 1. The game changes are in `04cc96c`. The follow-up work updates CI for this repository’s Git object format and adds native server image tests. The owner authorized a Milestone 2 VPS test. Cutover is pending the separate infrastructure handoff and working deployment access. No host changes have been made.
 
 - Two to four players can join a shared 3D table. The first remaining joined player or TV host can start once every seat is connected and ready. A synchronized spinner chooses the first buyer. The highest unique starting purchase determines the first regular turn.
 - The server persists every pending reveal. Only the active phone can press Continue. Time, local skip, reduced motion, pausing, reconnecting and restarting leave that decision with the player. A lost phone must reconnect using the same browser profile and origin.
@@ -15,7 +15,7 @@ Work is on the local `milestone-2` branch, based on `546fe5e`. Only Milestone 1 
 1. Read `AGENTS.md`, `King-Oil-Codex-Update.md` and the [roadmap](docs/ROADMAP.md). Follow the [VS Code and local play instructions](README.md) with Node 24 and pnpm 11.25.0. Preserve the SQLite database before upgrading. A practice save retains cash, land and drilled sites. Regular play resumes at a fresh Wildcat.
 2. Run `pnpm check`, `pnpm build`, `node King-Oil-Discs.mjs`, `pnpm audit:map` and `pnpm test:e2e`. Use the original checkout with `refs/01-board.webp` for the numbered photo overlay. The standalone ZIP excludes the raw photographs.
 3. Collect feedback and physical readings. Keep map and disc changes versioned for old saves. Milestone 3 covers two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal.
-4. Keep deployment separate. Follow the [deployment notes](docs/DEPLOYMENT.md) only after explicit authorization and the infrastructure handoff. The later instructions use an existing managed tunnel.
+4. For the authorized Milestone 2 deployment, verify the [release workflow](docs/DEPLOYMENT.md) and read the infrastructure handoff before cutover. Check the saved version and backup first. Record the deployed digest and verification outcome after cutover.
 
 ## Milestone 1 · Reviewed and published
 

@@ -24,3 +24,73 @@ jobs:
       - run: docker compose --env-file infrastructure/.env.example -f infrastructure/compose.yaml config --quiet
         env:
           KING_OIL_VERSION: 0.0.0-review
+
+  # Only explicit server version tags produce packages. A PR or branch push
+  # can run the checks above but cannot publish an image or deploy anything.
+  native-image:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/server-v') && github.repository == 'B-Pack/King-Oil'
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/b-pack/king-oil-server
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+      - run: pnpm install --frozen-lockfile
+      - name: Build and exercise the native image
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^server-v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          docker build --platform "linux/$ARCH" --provenance=false --file infrastructure/Dockerfile \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag king-oil:candidate .
+          test "$(docker image inspect king-oil:candidate --format '{{.Architecture}}')" = "$ARCH"
+          node --import tsx tools/smoke-image.ts king-oil:candidate
+      - name: Push tested architecture
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ref="$IMAGE:build-$GITHUB_RUN_ID-$ARCH"
+          docker tag king-oil:candidate "$ref"
+          docker push "$ref"
+
+  manifest:
+    needs: native-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Publish and verify the two-platform version
+        env:
+          IMAGE: ghcr.io/b-pack/king-oil-server
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ref="$IMAGE:${GITHUB_REF_NAME#server-}"
+          if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+            echo "Refusing to overwrite $ref"
+            exit 1
+          fi
+          docker buildx imagetools create -t "$ref" "$IMAGE:build-$GITHUB_RUN_ID-amd64" "$IMAGE:build-$GITHUB_RUN_ID-arm64"
+          docker buildx imagetools inspect "$ref" --raw | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
+          docker buildx imagetools inspect "$ref" | tee -a "$GITHUB_STEP_SUMMARY"
