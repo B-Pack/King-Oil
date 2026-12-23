@@ -1,0 +1,111 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { bands, colours, plots, plotOfSite, sites, wells } from '@king/config'
+import type { Action, Auction, Seat, Snapshot, Strike } from '@king/protocol'
+import type { ScreenProps } from '../contract'
+
+export type Tab = 'Company' | 'Wildcat' | 'Drilling' | 'Properties' | 'Pipelines' | 'Bank'
+export type Panel = { room: Snapshot; me: Seat }
+export type Controls = Panel & {
+  disabled: boolean
+  act: (action: Action) => void
+  navigate: (tab: Tab) => void
+}
+export type Table = Controls & ScreenProps
+
+const currency = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+})
+export const money = (amount: number | null) => (amount == null ? 'Private' : currency.format(amount))
+export const player = (room: Snapshot, id: string | null) => room.seats.find((s) => s.id === id)
+export const plotOf = (id: number) => plots.find((p) => p.id === id)!
+export const holesOf = (plot: number) => sites.filter((s) => s.plot === plot)
+export const wellCount = (room: Snapshot, seat: Seat) =>
+  seat.plots.reduce((sum, plot) => sum + wells(room, plot), 0)
+export const isProducing = (strike: Strike) => !strike.capped && strike.outcome !== 'dry'
+export function counts(room: Snapshot, plot: number) {
+  const drilled = room.strikes.filter((s) => plotOfSite(s.siteId) === plot).length
+  const producing = wells(room, plot)
+  return { producing, capped: drilled - producing, open: holesOf(plot).length - drilled }
+}
+export const tradingPhase = ({ room, me }: Panel) =>
+  room.active === me.id &&
+  !room.offer &&
+  !room.hold &&
+  ['draw', 'declare', 'drill', 'purchase', 'end', 'debt'].includes(room.phase)
+
+const symbols = { red: '●', blue: '◆', yellow: '▲', white: '■' }
+const results = { shallow: 'Shallow oil', medium: 'Medium oil', deep: 'Deep oil', dry: 'Dry hole' }
+export function Piece({ seat }: { seat: Seat }) {
+  return (
+    <span role="img" aria-label={seat.colour} className="ph-piece" style={{ color: colours[seat.colour] }}>
+      {symbols[seat.colour]}
+    </span>
+  )
+}
+
+export function Intro({
+  label,
+  title,
+  children,
+}: {
+  label: ReactNode
+  title: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div className="ph-intro">
+      <span className="ph-eyebrow">{label}</span>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  )
+}
+
+export function Result({
+  room,
+  strike,
+  compact = false,
+}: {
+  room: Snapshot
+  strike: Strike
+  compact?: boolean
+}) {
+  const count = bands[strike.outcome]
+  return (
+    <div className={compact ? 'ph-result ph-compact' : 'ph-result'} data-testid="last-result">
+      <div className="ph-bands" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={count >= n ? 'lit' : ''} />
+        ))}
+      </div>
+      <div>
+        {compact && 'Last drill · '}
+        <strong>
+          {results[strike.outcome]} · {money(strike.cost)}
+        </strong>
+        <small>
+          {!compact && player(room, strike.seatId)?.name} · {count} {count === 1 ? 'band' : 'bands'}
+          {!compact && ' exposed'}
+        </small>
+      </div>
+    </div>
+  )
+}
+
+export function Countdown({ auction, now }: { auction: Auction; now: ScreenProps['now'] }) {
+  const [time, setTime] = useState(now)
+  useEffect(() => {
+    if (auction.pausedAt !== null) return
+    const timer = setInterval(() => setTime(now()), 200)
+    return () => clearInterval(timer)
+  }, [now, auction.pausedAt])
+  const seconds = Math.max(0, Math.ceil((auction.deadline - (auction.pausedAt ?? time)) / 1000))
+  return (
+    <span role="timer" className={seconds <= 5 ? 'ph-loss' : ''}>
+      {auction.pausedAt !== null && 'Paused · '}
+      {seconds}s
+    </span>
+  )
+}

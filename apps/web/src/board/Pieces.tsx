@@ -12,7 +12,9 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { colours, contains, plots, sites, type Plot, type Point } from '@king/config'
+import { plots, sites, type Plot } from '@king/config'
+import { layout } from './layout'
+import { BoardEvents } from './BoardEvents'
 import type { Preview, Snapshot, Strike } from '@king/protocol'
 import { plotShape, table } from './mould'
 
@@ -49,30 +51,6 @@ function derrick() {
   ]).rotateY(0.19)
 }
 
-// The little shed is a marker, never a selectable site. Fit it in a clear
-// patch of paper independent of the order in which a player buys the land.
-function shedSpot(plot: Plot): Point {
-  const holes = sites.filter((site) => site.plot === plot.id)
-  let best = -Infinity
-  let spot = plot.label
-  for (let x = 100; x < 930; x += 8)
-    for (let y = 100; y < 930; y += 8) {
-      if (Math.max(Math.abs(x - 500), Math.abs(y - 500)) < 125 || !contains(plot.polygon, [x, y])) continue
-      if (![-19, 19].every((dx) => [-14, 14].every((dy) => contains(plot.polygon, [x + dx, y + dy]))))
-        continue
-      const gap = Math.min(
-        Math.hypot(x - plot.label[0], y - plot.label[1] - 5) - 19,
-        ...holes.map((site) => Math.hypot(x - site.x, y - site.y) - 6),
-      )
-      if (gap > best) {
-        best = gap
-        spot = [x, y]
-      }
-    }
-  return spot
-}
-export const spots = plots.map(shedSpot)
-
 type Marker = { x: number; y: number; colour: string }
 function Cluster({
   items,
@@ -83,33 +61,45 @@ function Cluster({
   make: () => BufferGeometry
   reduced: boolean
 }) {
-  const count = useRef(0)
-  const started = useRef(0)
+  const previous = useRef(new Map<string, string>())
+  const falling = useRef(new Map<string, number>())
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(make, [make])
   useEffect(() => () => geometry.dispose(), [geometry])
   useLayoutEffect(() => {
-    if (!reduced && items.length > count.current) started.current = performance.now()
-    count.current = items.length
+    const changed = new Map<string, string>()
+    const started = new Map<string, number>()
     const batch = mesh.current!
     items.forEach(({ x, y, colour }, i) => {
+      const key = x + ',' + y
+      changed.set(key, colour)
+      const start = previous.current.get(key) === colour ? falling.current.get(key) : performance.now()
+      if (!reduced && start !== undefined) started.set(key, start)
       batch.setMatrixAt(i, new Matrix4().makeTranslation(...table(x, y, 0.2)))
       batch.setColorAt(i, new Color(colour))
     })
+    previous.current = changed
+    falling.current = started
     batch.instanceMatrix.needsUpdate = true
     if (batch.instanceColor) batch.instanceColor.needsUpdate = true
     batch.computeBoundingSphere()
   }, [items, reduced])
   useFrame(({ invalidate }) => {
-    if (!started.current || reduced) return
-    const t = Math.min(1, (performance.now() - started.current) / 280)
-    const { x, y } = items[items.length - 1]
-    const h = t < 0.76 ? 32 * (1 - (t / 0.76) ** 2) : 2.5 * Math.sin((Math.PI * (t - 0.76)) / 0.24)
+    if (!falling.current.size) return
+    const now = performance.now()
     const batch = mesh.current!
-    batch.setMatrixAt(items.length - 1, new Matrix4().makeTranslation(...table(x, y, 0.2 + h)))
+    const matrix = new Matrix4()
+    items.forEach(({ x, y }, i) => {
+      const key = x + ',' + y
+      const start = falling.current.get(key)
+      if (start === undefined) return
+      const t = Math.min(1, (now - start) / 330)
+      const h = t < 0.76 ? 32 * (1 - (t / 0.76) ** 2) : 2.5 * Math.sin((Math.PI * (t - 0.76)) / 0.24)
+      batch.setMatrixAt(i, matrix.makeTranslation(...table(x, y, 0.2 + h)))
+      if (t >= 1) falling.current.delete(key)
+    })
     batch.instanceMatrix.needsUpdate = true
-    if (t < 1) invalidate()
-    else started.current = 0
+    if (falling.current.size) invalidate()
   })
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, items.length]}>
@@ -141,43 +131,45 @@ export function Shade({ width, depth }: { width: number; depth: number }) {
   )
 }
 
+function Contacts({ items }: { items: Marker[] }) {
+  const batch = useRef<InstancedMesh>(null)
+  const shape = useMemo(shadow, [])
+  useEffect(() => () => shape.dispose(), [shape])
+  useLayoutEffect(() => {
+    const mesh = batch.current!
+    const matrix = new Matrix4().makeScale(23, 1, 19)
+    items.forEach(({ x, y }, i) => mesh.setMatrixAt(i, matrix.setPosition(...table(x + 5.75, y + 3.61, 0.3))))
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [items])
+  return (
+    <instancedMesh ref={batch} args={[shape, undefined, items.length]}>
+      <meshBasicMaterial vertexColors transparent depthWrite={false} />
+    </instancedMesh>
+  )
+}
+
 export function Pieces({
   room,
   hidden,
   reduced,
+  now,
 }: {
   room: Snapshot
   hidden: Strike | null
   reduced: boolean
+  now: () => number
 }) {
-  const towers: Marker[] = [],
-    dry: Marker[] = [],
-    sheds: Marker[] = []
-  for (const { id, plot, colour } of room.seats) {
-    if (!plot) continue
-    const strikes = room.strikes.filter((s) => s.seatId === id)
-    if (!strikes.length) {
-      const [x, y] = spots[plot - 1]
-      sheds.push({ x, y, colour: colours[colour] })
-    }
-  }
-  for (const strike of room.strikes) {
-    if (strike.siteId === hidden?.siteId) continue
-    const owner = room.seats.find((s) => s.id === strike.seatId)
-    const site = sites.find((s) => s.id === strike.siteId)
-    if (site && owner)
-      (strike.outcome === 'dry' ? dry : towers).push({ ...site, colour: colours[owner.colour] })
-  }
+  const { sheds, pieces, bars } = useMemo(() => layout(room, hidden?.siteId), [room, hidden?.siteId])
+  const dry = pieces.filter((s) => s.capped)
+  const towers = pieces.filter((s) => !s.capped)
   return (
     <>
       {sheds.length > 0 && <Cluster reduced={reduced} items={sheds} make={shed} />}
       {dry.length > 0 && <Cluster reduced={reduced} items={dry} make={cap} />}
       {towers.length > 0 && <Cluster reduced={reduced} items={towers} make={derrick} />}
-      {[...sheds, ...dry, ...towers].map(({ x, y }) => (
-        <group key={x + ',' + y} position={table(x, y)}>
-          <Shade width={23} depth={19} />
-        </group>
-      ))}
+      {sheds.length + pieces.length > 0 && <Contacts items={[...sheds, ...pieces]} />}
+      <BoardEvents room={room} bars={bars} reduced={reduced} now={now} />
     </>
   )
 }

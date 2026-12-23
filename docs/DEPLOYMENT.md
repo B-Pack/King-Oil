@@ -1,6 +1,6 @@
 # Deployment boundary
 
-Milestone 1 is local. Nothing automatically publishes Pages, pushes images, connects to a VPS or deploys a container. The infrastructure directory contains review templates. The owner's later access brief replaces the initial Caddy proposal with the existing host-managed Cloudflare Tunnel. Before any future release, obtain explicit deployment authorization and read the separate handoff report. Flag discrepancies and follow that report. It was not supplied for this local milestone.
+Milestone 2 runs locally. Nothing automatically publishes Pages, pushes images, connects to a VPS or deploys a container. The infrastructure directory contains review templates. The owner's later access brief replaces the initial Caddy proposal with the existing host-managed Cloudflare Tunnel. Before any future release, obtain explicit deployment authorization and read the separate handoff report. Flag discrepancies and follow that report. It was not supplied for this local milestone.
 
 ## Contract for a future build
 

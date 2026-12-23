@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { bidStep, supply } from '@king/config'
 import type { Game } from '@king/engine'
-import type { Snapshot } from '@king/protocol'
+import type { LedgerRow, Snapshot } from '@king/protocol'
 
 const code = z
   .string()
@@ -9,6 +10,13 @@ const code = z
   .regex(/^[A-Z2-9]{6}$/)
 const plot = z.number().int().min(1).max(18)
 const siteId = z.string().min(1).max(64)
+const price = z.number().int().positive().max(supply).multipleOf(bidStep)
+const label = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[^\p{Cc}\p{Cf}]+$/u)
+const distinct = (ids: string[]) => new Set(ids).size === ids.length
 export const access = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('create'), publicCash: z.boolean() }),
   z.strictObject({
@@ -19,32 +27,45 @@ export const access = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('join'),
     code,
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(24)
-      .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+    name: label.max(24),
+    company: label.max(40).optional(),
     colour: z.enum(['red', 'blue', 'yellow', 'white']),
   }),
 ])
+
+// Only phone and TV intents belong here. A deadline is a server event.
 export const command = z.strictObject({
   id: z.string().regex(/^[\w.:-]{1,96}$/),
   revision: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
     z.strictObject({ type: z.literal('remove'), seatId: z.uuid() }),
-    z.strictObject({ type: z.literal('start') }),
     z.strictObject({ type: z.literal('pause'), paused: z.boolean() }),
     z.strictObject({ type: z.literal('buy'), plot }),
     z.strictObject({ type: z.literal('drill'), siteId }),
+    z.strictObject({ type: z.literal('declare'), count: z.number().int().min(1).max(4) }),
+    z.strictObject({ type: z.literal('pipe'), from: plot, to: plot }),
+    z.strictObject({ type: z.literal('fire'), sites: z.array(siteId).min(1).max(3).refine(distinct) }),
+    z.strictObject({ type: z.literal('removePipes'), ids: z.array(siteId).min(1).max(54).refine(distinct) }),
+    z.strictObject({ type: z.literal('offer'), seller: z.uuid(), buyer: z.uuid(), plot, price }),
+    z.strictObject({ type: z.literal('counter'), price }),
+    z.strictObject({ type: z.literal('bid'), amount: price }),
+    z.strictObject({
+      type: z.enum(['start', 'continue', 'draw', 'end', 'accept', 'cancelOffer', 'bankrupt', 'pay', 'pass']),
+    }),
   ]),
 })
 export const preview = z.strictObject({ plot, siteId: siteId.optional() }).nullable()
 
 // Explicit projection. Never serialize the aggregate or merge auth/session objects.
-export function snapshot(game: Game, actor: string, connected: ReadonlySet<string>): Snapshot {
-  const { code, revision, phase, paused, publicCash, bank, active, turn } = game
+export function snapshot(
+  game: Game,
+  actor: string,
+  connected: ReadonlySet<string>,
+  ledger: LedgerRow[],
+): Snapshot {
+  const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
+  const finished = phase === 'finished' && !game.hold
   return {
     code,
     revision,
@@ -54,21 +75,35 @@ export function snapshot(game: Game, actor: string, connected: ReadonlySet<strin
     bank,
     active,
     turn,
-    seats: game.seats.map(({ id, name, colour, ready, cash, plot }) => ({
+    hold: game.hold,
+    card: game.card,
+    remaining: game.remaining,
+    closed: game.closed,
+    pipes: game.pipes,
+    debt: game.debt,
+    auction: game.auction,
+    offer: offer && (actor === offer.seller || actor === offer.buyer) ? offer : null,
+    ledger,
+    report: finished ? game.report : null,
+    seats: game.seats.map(({ id, name, company, colour, ready, cash, plots, eliminated, unpaid }) => ({
       id,
       name,
+      company,
       colour,
       ready,
-      plot,
+      plots,
+      eliminated,
+      unpaid,
       connected: connected.has(id),
-      cash: publicCash || id === actor ? cash : null,
+      cash: publicCash || id === actor || finished ? cash : null,
     })),
-    strikes: game.strikes.map(({ siteId, seatId, cost, outcome, at }) => ({
+    strikes: game.strikes.map(({ siteId, seatId, cost, outcome, at, capped }) => ({
       siteId,
       seatId,
       cost,
       outcome,
       at,
+      capped,
     })),
     events: game.events.slice(-8),
   }

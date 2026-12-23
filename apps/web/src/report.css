@@ -1,0 +1,179 @@
+.sheet:has(.report) {
+  width: min(1120px, 95vw);
+  max-width: 96vw;
+}
+.sheet:has(.report) section {
+  padding: clamp(14px, 2vw, 25px);
+}
+.report {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.report-kicker {
+  font:
+    700 16px 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+.report h3 {
+  margin: 3px 0 15px;
+  font:
+    400 clamp(26px, 3.5vw, 42px) 'Alfa Slab One',
+    serif;
+}
+.score-grid,
+.report-graphs {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+}
+.score-grid article {
+  font-size: 14px;
+  padding: 11px;
+  border-top: 3px solid var(--green);
+  background: #163c300b;
+}
+.score-grid article strong {
+  display: block;
+  font:
+    700 26px 'Barlow Condensed',
+    sans-serif;
+  margin-bottom: 7px;
+}
+.report button {
+  min-height: 40px;
+  border: 1px solid #153e3245;
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-weight: bold;
+  max-width: 100%;
+}
+.report button[aria-pressed='true'] {
+  background: #0e3028;
+  color: var(--paper);
+  opacity: 1;
+}
+.report button[aria-pressed='false'] {
+  opacity: 0.5;
+}
+.report .selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+.scrubber {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+  align-items: center;
+}
+.scrubber input {
+  flex: 1;
+  accent-color: var(--red);
+  min-width: 50px;
+}
+.report-table {
+  overflow: auto;
+  max-height: 52vh;
+  margin: 10px 0 16px;
+}
+.report-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.report-table td,
+.report-table th {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid #15403830;
+}
+.report-table thead {
+  position: sticky;
+  top: 0;
+  background: #e2d7b8;
+}
+.report-table caption {
+  text-align: left;
+  font-weight: bold;
+  padding: 4px 0;
+}
+.report-table .marked {
+  background: #ffdf9233;
+}
+.report-graphs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin-bottom: 9px;
+}
+.report figure {
+  background: #092d27;
+  color: #fff2d5;
+  border-radius: 5px;
+  margin: 0;
+  padding: 12px 6px;
+}
+.report figcaption {
+  font:
+    600 19px 'Barlow Condensed',
+    sans-serif;
+  margin: 0 10px 5px;
+}
+.report figure svg {
+  width: 100%;
+}
+.report figure text {
+  font-size: 16px;
+  fill: currentColor;
+}
+.report .drill-chart {
+  padding: 12px 16px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.report .drill-chart figcaption {
+  margin-left: 0;
+}
+.drill-legend,
+.drill-legend span,
+.drill-bar {
+  display: flex;
+  align-items: center;
+}
+.drill-legend {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-bottom: 8px;
+}
+.drill-legend i {
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+}
+.drill-row {
+  display: grid;
+  grid-template-columns: minmax(60px, 20%) 1fr 3ch;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+}
+.drill-row b {
+  text-align: right;
+}
+.drill-bar {
+  min-height: 21px;
+  background: #ffffff14;
+}
+.drill-bar span {
+  display: block;
+  text-align: center;
+  font-weight: bold;
+  color: #092d27;
+  line-height: 21px;
+  overflow: hidden;
+  container-type: inline-size;
+}

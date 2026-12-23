@@ -18,7 +18,7 @@ Health returns `{"ok":true}`. Outside production a direct loopback request can a
 
 ## Authority and recovery
 
-A code invites players into a two-seat lobby. The host and each seat receive distinct 256-bit bearer credentials. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
+A code invites players into a lobby for two to four seats. The host and each seat receive distinct 256-bit bearer credentials. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
 
 The server validates origin, payload, role, phase, revision and target. There is a limit of 60 access requests per IP per minute and 80 messages per socket per five seconds. A preview clears on cancellation, committed play, source disconnect or after 15 seconds. It has no ledger entry and never samples a well. The server prunes rooms after seven days without activity or a connected client.
 
@@ -34,4 +34,4 @@ To restore, stop the game process. Preserve the original database and any matchi
 
 ## Verification
 
-`pnpm exec vitest run packages/engine apps/server` runs the domain and live Socket.IO tests. These include all four depth outcomes with fixed test inputs, real disc lookup, concurrent writes, target validation, revocation, private views, restart, late posting failure with rollback, and recovery from an online backup. The review game uses one drill per turn and ends before the next player would require a full-game exception for exhausted sites or less than $6,000 cash.
+`pnpm exec vitest run packages/engine apps/server` runs the domain and live Socket.IO tests. These include all four depth outcomes with fixed test inputs, real disc lookup, concurrent writes, target validation, revocation, private views, restart, late posting failure with rollback, and recovery from an online backup. The suite also exercises clock recovery, active-seat acknowledgements, private trade offers, bankrupt estates and both game endings. During shutdown the server clears timers, closes Socket.IO, drops unfinished browser connections after one second and closes SQLite. See [verification](TESTING.md).

@@ -4,7 +4,7 @@ One Node process owns Socket.IO and a static Vite build on the same origin. SQLi
 
 The pure engine receives outcomes from the adapter after target validation. The web app imports only the protocol and configuration. Site IDs reference the same normalized map on both screens. R3F uses the XZ plane with north towards negative Z. Phone SVG uses north up. Board extent is 0 to 1000 on each axis with centre (500, 500). Stable edges identify future pipeline routes.
 
-A six-character code invites a phone. A different random capability authenticates each seat and the host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. A server timestamp on each drill drives all visual effects. Settlement and the turn advance are independent of rendering.
+A six-character code invites a phone. A different random capability authenticates each seat and the host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. Only an authenticated Continue from the active seat clears it.
 
 ## Components
 
@@ -12,6 +12,7 @@ A six-character code invites a phone. A different random capability authenticate
 |---|---|
 | `packages/config/src/survey.ts` | Measured centres in source-photo space, grouped by property |
 | `packages/config/src/map.ts` | Projection, stable IDs, common borders, anchors, containment and prices |
+| `packages/config/src/rules.ts` | Public card inventory, charges, live routes, property and socket queries, pipeline geometry |
 | `packages/protocol` | Public snapshot and Socket.IO event types, with no persistence schema |
 | `packages/engine` | Pure copy-on-write transition, eligibility and signed financial postings |
 | `apps/server/src/wire.ts` | Strict input schemas and explicit public or private projection |
@@ -27,7 +28,20 @@ A six-character code invites a phone. A different random capability authenticate
 1. The authenticated phone sends a preview of a legal site. The server validates eligibility, then broadcasts its ID for up to 15 seconds. The host can independently inspect the board without spending.
 2. Confirmation sends a unique ID, the last seen revision and a drill intent with one site ID. The server derives room and actor from the authenticated connection. It rejects client-supplied settings, coordinates, costs and outcomes.
 3. The store starts a write transaction, checks for a duplicate ID before checking the revision, and calls the engine. The engine validates plot ownership and availability. The server adapter resolves the outcome using the original disc module and the room's persistent settings.
-4. The store records the new revision, snapshot, event and two postings. Rollback leaves all four unchanged on failure. The server clears the preview and sends each connected browser its permitted snapshot.
-5. The TV and phones compare the stored timestamp with the estimated server clock. The interface advances independently of animation completion. Reconnecting clients see the latest snapshot and any unexpired reveal.
+4. The store records the new revision, snapshot, event and two postings. A cash shortfall records a pending bill in the snapshot instead of negative balances. A failed transaction rolls back the entire command. The server clears the preview and sends each connected browser its permitted snapshot.
+5. The TV and phones compare the stored timestamp with the estimated server clock. At the end of playback every screen still shows the result. Reconnecting restores an unfinished animation or the pending decision. A TV, spectator phone, animation timer or local skip cannot trigger progression.
+6. The active player submits a new, revision-checked Continue. The engine proceeds to the next committed drill, debt, optional purchase or end decision. A replay returns the original success without advancing twice.
+
+## Turn, auction and reporting state
+
+The pure engine receives random integer and drill functions from the Node adapter. It shuffles the fixed inventory on the server, advances a private cursor and persists it alongside the deck. The opening spinner's destination comes from the stored first seat. The client's reduced motion option bypasses the spin visually. It still requires Continue.
+
+An auction stores the seller's remaining property order, lot index, passed seats, high bidder, bid, absolute deadline and any pause time. A timer only wakes up the server. The database transaction rechecks the current deadline and state. Startup reloads unresolved auctions. A bid, pass or internal expiry can settle the lot once. A new deadline is armed only after the result is acknowledged. The server never trusts a client clock or accepts a client expiry command.
+
+The active player may negotiate a single offer with a second seat. Only those two see the live offer. Acceptance revalidates funds, ownership and declared drills. Charges use the current directed graph of holdings, production and pipeline capacity. Committed rows preserve the historical origin, destination, rate, line count and well count so later changes do not rewrite bills.
+
+Each significant transition appends a standings frame ordered by revision and turn. The public projection excludes the history until the game ends, then publishes the shared final report. SQLite filters private ledger rows by authenticated seat throughout. The postgame graphs share a turn axis and order individual actions inside each turn.
+
+Milestone 1 saves are recognized by the absence of a deck. The upgrade retains site IDs, original drill settings, assets and balances, converts the single plot to a holding list and starts a fresh card sequence. The ledger schema gains nullable route columns. The imported state is the first chart point. The original transactions remain available in Bank.
 
 The local design serializes all writes in one Node process. It assumes a single writer and does not coordinate broadcasts or presence across replicas. A future multi-process deployment needs shared ownership of room sequencing and delivery. The HTTP API, client and storage have no deployment dependency on external services for this milestone.

@@ -2,5 +2,8 @@
   "name": "@king/config",
   "type": "module",
   "private": true,
+  "dependencies": {
+    "@king/protocol": "workspace:*"
+  },
   "exports": "./src/index.ts"
 }

@@ -5,6 +5,9 @@ import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
 import { useSession, preview, send, leave, now, resume, saved, warn } from './session'
 import { Inspect, GamePanel, Join, Title } from './Panel'
+import { Guide } from './Guide'
+import { Report, useReport } from './Report'
+import { Motion, useDrawing } from './DrawOrder'
 import { tabletop } from './wood'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import '@fontsource/barlow-condensed/latin-600.css'
@@ -20,6 +23,7 @@ const Phone = lazy(() => import('./phone/Phone'))
 const prefsKey = 'king-oil:preferences'
 const defaults = {
   muted: false,
+  vibration: false,
   fast: false,
   reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   economy: false,
@@ -54,61 +58,6 @@ function Modal({ title, children, close }: { title: string; children: ReactNode;
   )
 }
 
-function Guide() {
-  return (
-    <div className="guide">
-      <h3>Set up the table</h3>
-      <p>
-        Host on a TV or computer. Two players scan the code on separate phones, choose a colour and tap{' '}
-        <b>I’m ready</b>. The host starts the game.
-      </p>
-      <h3>Buy a property</h3>
-      <p>
-        Each player starts with $80,000. Take turns buying one plot. Each open socket adds $1,000 to its
-        price. The highest purchase drills first. A tie is drawn at random.
-      </p>
-      <h3>Drill for oil</h3>
-      <p>
-        Pick an open site on your property. Check the highlight on the TV, then confirm on your phone. Count
-        the bands left above the rig.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Bands</th>
-            <th>Result</th>
-            <th>Cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          {['Shallow oil', 'Medium oil', 'Deep oil', 'Dry hole'].map((outcome, i) => (
-            <tr key={i}>
-              <td>
-                {3 - i}{' '}
-                {['#2167ae', '#bf3228', '#eeb436'].slice(0, 3 - i).map((color) => (
-                  <i key={color} style={{ background: color }} />
-                ))}
-              </td>
-              <td>{outcome}</td>
-              <td>{['$2,000', '$4,000', '$6,000', '$6,000'][i]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        Oil earns a derrick. Dry holes get a permanent cap. This practice game alternates one drill per turn
-        until the next player runs out of sites or has less than $6,000. The discs are simulated. Cards and
-        scoring come later.
-      </p>
-      <h3>Explore the board</h3>
-      <p>
-        Drag to rotate, right-drag to pan, and scroll or pinch to zoom. Double-tap a plot to focus. Select a
-        property to inspect its price and sockets.
-      </p>
-    </div>
-  )
-}
-
 function Wood() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -134,7 +83,16 @@ function App() {
   const [skipped, skipTo] = useState(0)
   const [narrow] = useState(() => window.matchMedia('(max-width:720px)').matches)
   const [explore, setExplore] = useState(false)
-  const last = room?.strikes.at(-1)
+  const awaitingDraw = useDrawing(room, prefs.reduced)
+  const report = useReport()
+  const complete = room?.phase === 'finished' && !!room.report
+  useEffect(() => {
+    if (complete) {
+      setModal(null)
+      useReport.getState().open()
+    } else useReport.getState().close()
+  }, [complete])
+  const last = room?.hold?.kind === 'drill' ? room.strikes.at(-1) : undefined
   const duration = prefs.fast ? 1800 : 5000
   const animation = last && last.at !== skipped && !prefs.reduced && now() < last.at + duration ? last : null
   const skip = () => skipTo(last?.at || 0)
@@ -178,6 +136,9 @@ function App() {
     ? {
         room,
         seatId,
+        awaitingDraw,
+        vibration: prefs.vibration,
+        reduced: prefs.reduced,
         connected,
         send,
         preview,
@@ -205,7 +166,7 @@ function App() {
     </button>
   )
   return (
-    <>
+    <Motion.Provider value={prefs.reduced}>
       {screen && seatId ? (
         <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
           <Phone {...screen} />
@@ -247,7 +208,14 @@ function App() {
               </nav>
               <div className="left">
                 {room ? (
-                  <GamePanel room={room} exit={leave} animation={animation} skip={skip} duration={duration} />
+                  <GamePanel
+                    reduced={prefs.reduced}
+                    room={room}
+                    exit={leave}
+                    animation={animation}
+                    skip={skip}
+                    duration={duration}
+                  />
                 ) : (
                   <Title rules={controls.rules} publicCash={prefs.publicCash} />
                 )}
@@ -278,7 +246,7 @@ function App() {
                   {active && !animation && (
                     <Inspect
                       target={active}
-                      seat={room?.seats.find((s) => s.plot === active.plot)}
+                      seat={room?.seats.find((s) => s.plots.includes(active.plot))}
                       clear={target ? undefined : () => select(null)}
                     />
                   )}
@@ -295,15 +263,21 @@ function App() {
           )}
         </>
       )}
+      {room?.report && report.visible && (
+        <Modal title="Game report" close={report.close}>
+          <Report room={room} />
+        </Modal>
+      )}
       {modal && (
         <Modal title={modal === 'rules' ? 'How to play' : 'Settings'} close={() => setModal(null)}>
           {modal === 'rules' ? (
-            <Guide />
+            <Guide room={room} close={() => setModal(null)} />
           ) : (
             <>
               {(
                 Object.entries({
                   muted: 'Mute sound',
+                  vibration: 'Vibrate on my turn',
                   fast: 'Fast drilling',
                   reduced: 'Reduce motion',
                   economy: 'Lower graphics quality',
@@ -349,7 +323,7 @@ function App() {
           <X size={16} />
         </button>
       )}
-    </>
+    </Motion.Provider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

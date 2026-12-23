@@ -19,9 +19,17 @@
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
+  overflow-wrap: anywhere;
 }
 .ph-shell * {
   box-sizing: border-box;
+}
+.ph-screen-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .ph-controller {
   position: relative;
@@ -97,7 +105,6 @@
 .ph-row,
 .ph-row > span,
 .ph-notice,
-.ph-wait,
 .ph-result {
   display: flex;
   align-items: center;
@@ -123,9 +130,39 @@
 .ph-identity {
   justify-content: space-between;
 }
-.ph-identity > div {
+.ph-shell .ph-id {
   min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0;
 }
+.ph-id strong {
+  max-width: 100%;
+}
+.ph-header .ph-meta svg {
+  color: #c0d384;
+}
+.ph-header:has(.ph-status) {
+  position: relative;
+  z-index: 2;
+}
+.ph-status {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 60dvh;
+  overflow: auto;
+  padding: 8px 20px;
+  background: var(--ph-green);
+  border-bottom: 3px solid var(--ph-gold);
+  box-shadow: 0 12px 16px #14261c44;
+}
+.ph-status .ph-row + .ph-row {
+  border-color: #fffeee44;
+}
+
 .ph-identity > div:last-child {
   flex: none;
   text-align: right;
@@ -146,16 +183,6 @@
 }
 .ph-identity > div:last-child .ph-meta {
   justify-content: flex-end;
-}
-.ph-online,
-.ph-offline {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #9ccc6d;
-}
-.ph-offline {
-  background: #ff8158;
 }
 .ph-piece {
   font-size: 20px;
@@ -194,6 +221,31 @@
   padding: clamp(12px, 2.4dvh, 25px) 20px;
   gap: clamp(12px, 1.9dvh, 22px);
   text-align: center;
+}
+/* Reserve space for actions before sizing the illustration. The SVG uses
+   its viewBox to fit both dimensions without distorting the board. */
+.ph-section:not(.ph-details) {
+  height: 100%;
+}
+.ph-section:not(.ph-details) > * {
+  flex-shrink: 0;
+}
+.ph-section:not(.ph-details) > .ph-map {
+  flex: 1 1 0;
+  min-height: 140px;
+  max-height: 42dvh;
+}
+.ph-section.ph-lobby > .ph-map {
+  min-height: 90px;
+  max-height: 33dvh;
+}
+.ph-section.ph-auction > .ph-map {
+  min-height: 104px;
+  max-height: 26dvh;
+}
+.ph-section.ph-hold > .ph-map {
+  min-height: 120px;
+  max-height: 38dvh;
 }
 .ph-intro {
   display: grid;
@@ -299,11 +351,6 @@
 .ph-shell .ph-section > .ph-action {
   flex: none;
 }
-.ph-wait {
-  justify-content: center;
-  min-height: 48px;
-  font-weight: 700;
-}
 .ph-roster,
 .ph-details article {
   border-block: 2px solid var(--ph-ink);
@@ -324,7 +371,7 @@
   color: var(--ph-mute);
   gap: 6px;
 }
-.ph-row b + span {
+.ph-lobby .ph-row b + span {
   flex: none;
 }
 .ph-row b {
@@ -336,20 +383,21 @@
   padding-bottom: max(env(safe-area-inset-bottom), 24px);
 }
 .ph-lobby .ph-map {
-  max-width: 36dvh;
+  max-width: 33dvh;
 }
 .ph-details {
   justify-content: flex-start;
-  gap: 26px;
-  padding-top: 36px;
+  gap: 20px;
+  padding-top: 24px;
 }
 .ph-details h2 {
   font-size: 25px;
   margin: 14px auto;
 }
-.ph-details .ph-link {
+.ph-shell .ph-link {
   font-size: 14px;
   text-decoration: underline;
+  text-underline-offset: 4px;
   color: var(--ph-mute);
 }
 .ph-nav {
@@ -365,8 +413,9 @@
   flex-direction: column;
   gap: 4px;
   color: #5f6357;
-  font-size: 13px;
-  min-height: 67px;
+  font: 600 clamp(12px, 3.5vw, 16px)/1 var(--ph-display);
+  letter-spacing: 0.01em;
+  min-height: 64px;
   border-top: 3px solid transparent;
 }
 .ph-nav button[aria-current] {
@@ -514,7 +563,7 @@
   }
   .ph-nav button {
     min-height: 47px;
-    flex-direction: row;
+    gap: 2px;
   }
   .ph-shell h1 {
     font-size: 27px;
@@ -547,5 +596,356 @@
   .ph-shell .ph-compact,
   .ph-compact small {
     font-size: 12px;
+  }
+}
+
+.ph-shell .ph-return {
+  background: #f4dfab;
+  color: var(--ph-green);
+  border-bottom: 1px solid #ceb784;
+  flex: none;
+  font-size: 15px;
+}
+.ph-shell .ph-secondary {
+  min-height: 46px;
+  font: 700 19px/1.15 var(--ph-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ph-green);
+  padding: 6px 15px;
+  border: 1.5px solid var(--ph-green);
+  border-radius: 7px;
+}
+.ph-shell .ph-secondary[aria-pressed='true'] {
+  background: var(--ph-green);
+  color: var(--ph-paper);
+}
+.ph-stack,
+.ph-route,
+.ph-sticky {
+  display: grid;
+  gap: 10px;
+}
+.ph-stack > .ph-map {
+  justify-self: center;
+}
+.ph-sticky {
+  position: sticky;
+  bottom: 0;
+  background: linear-gradient(0deg, var(--ph-paper) 80%, #faf3dc00);
+  padding: 16px 0 9px;
+}
+.ph-choices,
+.ph-buttons,
+.ph-values,
+.ph-fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ph-choices {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  padding-bottom: 14px;
+}
+.ph-choices .ph-secondary {
+  padding: 6px 3px;
+}
+.ph-details .ph-callout,
+.ph-auction .ph-callout {
+  background: #efe2bc;
+  padding: 12px 14px;
+  border-block: 1px solid var(--ph-rule);
+  font-size: 15px;
+}
+.ph-shell .ph-loss {
+  color: #a33221;
+}
+.ph-shell .ph-gain {
+  color: #18613b;
+}
+.ph-shell label {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font: 600 16px/1.1 var(--ph-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.ph-shell :is(select, input) {
+  font:
+    600 16px/1.25 'DM Sans',
+    sans-serif;
+  color: var(--ph-green);
+  background: #fffaf0;
+  padding: 7px;
+  border: 1px solid #978861;
+  border-radius: 7px;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+}
+.ph-shell .ph-field {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.ph-values {
+  gap: 0;
+  background: #eee3c0;
+  text-align: center;
+  border-radius: 7px;
+  padding: 8px 0;
+}
+.ph-values > div + div {
+  border-left: 1px solid var(--ph-rule);
+}
+.ph-values small {
+  font: 600 15px/1.15 var(--ph-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ph-values b {
+  display: block;
+  font-size: clamp(17px, 5.2vw, 23px);
+}
+.ph-deck {
+  width: min(
+    220px,
+    max(130px, calc((100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 437px) * 0.72)),
+    80%
+  );
+  aspect-ratio: 0.74;
+  margin: 8px auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  background: linear-gradient(110deg, #f6e1b4, #fff3d4 55%, #f9deb0);
+  color: #325e7d;
+  font:
+    400 clamp(18px, 3.4dvh, 30px)/1 'Alfa Slab One',
+    serif;
+  border-radius: 8px;
+  outline: 4px double #406887;
+  outline-offset: -10px;
+  box-shadow:
+    0 1px #ad9564,
+    0 4px #ffebbd,
+    0 5px #ad9564,
+    0 8px #fae9c3,
+    0 10px #ad9564,
+    0 14px 23px #5b39173d;
+  transform: rotate(-4deg);
+}
+.ph-deck .engraving {
+  margin: 0;
+  border-color: #406887;
+}
+.ph-deck span {
+  font: 700 0.72em/1.2 var(--ph-display);
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  border-block: 1px solid;
+  padding: 3px 0.3em;
+}
+.ph-details article > p {
+  margin: 12px 0;
+}
+.ph-details .ph-trade {
+  display: grid;
+  gap: 13px;
+  padding-bottom: 17px;
+}
+.ph-details .ph-trade > p {
+  margin: 0;
+}
+.ph-trade h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+}
+.ph-shell .ph-record {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 3px;
+  border-top: 1px solid var(--ph-rule);
+  padding: 10px;
+}
+.ph-record[aria-pressed='true'] {
+  background: #f1e1ae;
+}
+.ph-rule {
+  border-top: 1px solid var(--ph-rule);
+}
+.ph-shell .ph-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ph-line > :nth-child(2) {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+.ph-route {
+  justify-items: center;
+  text-align: center;
+  gap: 4px;
+  padding-block: 7px;
+}
+.ph-route .ph-map,
+.ph-auction .ph-map {
+  width: min(100%, max(155px, 26dvh));
+}
+.ph-auction {
+  gap: 10px;
+}
+.ph-auction .ph-sticky {
+  padding-top: 4px;
+}
+.ph-bank details {
+  margin-top: 6px;
+}
+.ph-bank summary {
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 44px;
+}
+.ph-trend {
+  margin: 0 0 8px;
+}
+.ph-trend figcaption,
+.ph-trend > small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ph-trend figcaption {
+  font-weight: 700;
+}
+.ph-trend figcaption span,
+.ph-trend > small {
+  color: var(--ph-mute);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ph-trend svg {
+  width: 100%;
+}
+.ph-pipe {
+  transition: opacity 450ms;
+}
+.ph-shell[data-reduced='true'] .ph-pipe {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-pipe {
+    transition: none;
+  }
+}
+@media (max-height: 690px) {
+  .ph-shell .ph-action,
+  .ph-shell .ph-secondary {
+    min-height: 46px;
+  }
+  .ph-section.ph-details {
+    gap: 16px;
+  }
+  .ph-header {
+    padding-inline: 16px;
+  }
+  .ph-section .ph-map {
+    max-width: 34dvh;
+  }
+  .ph-lobby .ph-map {
+    max-width: 24dvh;
+  }
+  .ph-auction .ph-map {
+    max-width: 23dvh;
+  }
+  .ph-lobby .ph-row {
+    min-height: 42px;
+  }
+  .ph-auction {
+    gap: 8px;
+  }
+  .ph-section.ph-auction > .ph-map {
+    min-height: 84px;
+  }
+  .ph-auction .ph-callout {
+    padding: 7px;
+  }
+  .ph-section.ph-auction .ph-stack {
+    gap: 3px;
+  }
+  .ph-auction .ph-values {
+    padding: 4px 0;
+  }
+}
+@media (max-height: 450px) {
+  .ph-logo {
+    display: none;
+  }
+  .ph-header {
+    padding-bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .ph-identity {
+    flex: auto;
+    min-width: 0;
+    order: -1;
+  }
+  .ph-identity strong {
+    font-size: 15px;
+  }
+  .ph-bar {
+    margin-bottom: 0;
+    border: none;
+    gap: 4px;
+  }
+  .ph-nav button {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 620px) {
+  .ph-auction .ph-map {
+    display: none;
+  }
+  .ph-auction .ph-intro h1 {
+    font-size: 25px;
+  }
+  .ph-auction .ph-callout {
+    font-size: 14px;
+  }
+  .ph-auction .ph-callout p {
+    font-size: 13px;
+  }
+  .ph-shell .ph-deck {
+    font-size: 17px;
+    margin-block: 0 5px;
+  }
+  .ph-shell .wildcat-stock {
+    margin-block: 0 4px;
   }
 }

@@ -1,34 +1,41 @@
-# King Oil · Milestone 1
+# King Oil · Milestone 2
 
-A local two-player practice game. Host a 3D table in one browser and use two phones to buy properties and drill. The measured board has 18 properties and 169 playable sockets. The supplied three-disc simulation runs on the server. Its probabilities remain provisional.
+Run a 3D table on a TV or computer and join from two to four phones. All players use one local server. Its SQLite database saves the board, private deck, disc positions, transactions and pending decisions.
 
-## Run on your own computer
+## Start in VS Code on Windows
 
-Use Node.js 24 and pnpm 11.25.0. If pnpm is missing, install the pinned version with `npm install --global pnpm@11.25.0`. From the folder containing this file run the following commands.
+Extract the ZIP to a new folder. Choose **File → Open Folder** in VS Code and select the inner `King-Oil` folder containing `package.json`. Use **Terminal → New Terminal**. Install Node.js 24 first and restart VS Code if it was already open.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm start
+```powershell
+node --version
+npm.cmd install -g pnpm@11.25.0
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd build
+pnpm.cmd start
 ```
 
-This serves the built frontend and Socket.IO together. Open **http://localhost:3000** on the computer. Check **http://localhost:3000/health** if the page does not open. For the next session, `pnpm start` is sufficient unless the frontend changed. `pnpm dev` builds once and starts the same server.
+If pnpm 11.25.0 is already installed, skip the second command. The .cmd forms work in both PowerShell and Command Prompt. On macOS or Linux, use the same commands without .cmd. An internet connection is needed for the initial package install. Leave the terminal open. Use Ctrl+C to stop and `pnpm.cmd start` to resume. Run `pnpm.cmd dev` to rebuild and start after edits.
 
-## Play through the review
+## Play locally
 
-1. Connect the TV computer and both phones to one trusted Wi-Fi network. Select **Host game** on the computer. For private cash, turn off **Public cash in new games** in Settings before hosting.
-2. Scan the QR with each phone. Alternatively, open the address under the code in a browser, select **Join game**, and enter the six characters. Use different names and colours. Tap **I’m ready** on both phones and **Start game** on the TV.
-3. In seat order, choose a property and confirm the price. For a repeatable turn order, have the first player buy plot 1 for $12,000 and the second buy plot 10 for $10,000. The higher purchase drills first.
-4. Select a numbered site on the first phone. Check the matching TV highlight. Cancel to change the choice or tap **Confirm drill**. The rig reveals the bands and price, a permanent derrick or cap remains, and the other player takes over. The bill varies with the secret settings.
-5. Check **Bank**, refresh either phone, then stop the server with Ctrl+C. Run `pnpm start` from the same folder. Leave the browsers open for automatic reconnect or use **Resume** in the same browser profile. The default save is `.local/king.sqlite`.
+1. Open **http://localhost:3000** in a WebGL 2 browser. Use **Settings** to choose public or private cash before hosting. Select **Host game**.
+2. Connect two to four phones to the same trusted Wi-Fi. Each phone scans the QR or opens the TV's displayed address, selects **Join game** and enters the six characters. Pick distinct names and colours. For a one-computer rehearsal use separate browser profiles for each role.
+3. Everyone taps **I’m ready**. The first player who joined can tap **Start game** on their phone. The TV host can also start. The spinner selects the first buyer. **Only the selected player can tap Continue.** Buy one property apiece, proceeding clockwise.
+4. The highest unique purchase starts regular play. Acknowledge any pipeline payments, draw a Wildcat, collect the award and declare your drill count. A fire card replaces these normal actions. Open **Rules** for advice about the current step.
+5. Pick a site and check the preview on the TV. Confirm the drill. After the animation only the active phone can tap **Continue**. Skipping the local animation, waiting, refreshing or restarting the server cannot advance play. Complete all declared drills, then buy land if offered or end the turn.
+6. Use **Properties** to negotiate, **Pipelines** to place lines and **Bank** to check payments. At game end, explore the report using its timeline, player filters and table.
 
-The room remembers the last session in each browser profile. To rehearse without phones, use three separate profiles or browsers. Incognito tabs in the same private session can share storage. If a VPN or multiple network adapters give the wrong QR address, open the TV directly at the computer's Wi-Fi IPv4 address on port 3000, then host again. The phones must be able to reach that computer. Do not forward this port to the internet.
+Drag to orbit, right-drag to pan, scroll or pinch to zoom, and double-tap to focus. Use the camera bar for overhead or reset. A 2D board is available when WebGL cannot start. Phone controllers use the matching lightweight map.
 
-## Camera and controls
+## Network and saves
 
-Drag to orbit, right-drag to pan, scroll or pinch to zoom, double-tap to focus, and use the camera bar for overhead or reset. Select a property to inspect it. Settings include sound, motion, speed and graphics. WebGL 2 enables the full table. Phones use a separate SVG map unless a board is requested.
+The server listens on port 3000. Check **http://localhost:3000/health** if necessary. If a VPN or multiple adapters confuse the QR address, open the TV at the computer's Wi-Fi IPv4 address on port 3000 and host again. Allow the app on trusted private networks only. Do not forward its port to the internet.
 
-## Tests
+The default database is `.local/king.sqlite`. Browser profiles retain a recovery key for their latest room on that exact origin. Keep the same browser, address and port to resume. A lost active phone must reconnect using its saved browser profile. Room codes cannot override a hold.
+
+Keep the old installation when upgrading from Milestone 1. For an existing game, stop the old server and preserve its database and any WAL/SHM sidecars or use the [online backup](docs/SERVER.md). Copy the save into the new installation's `.local` folder before starting. An imported practice session retains its cash, land and wells. Regular play resumes at a fresh draw. A new folder with no save starts cleanly.
+
+## Development and checks
 
 ```sh
 node King-Oil-Discs.mjs
@@ -39,15 +46,11 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The browser test starts its own temporary database and server on port 36821. It uses system Chromium if present at `/usr/bin/chromium`, otherwise Playwright Chromium. `CHROMIUM_PATH` overrides this. In an environment that proxies private network addresses, use `E2E_LOOPBACK=1 pnpm test:e2e` to validate the decoded link with Node and open the same hash route on loopback in Chromium. To pause the TV clock briefly for a reproducible close-up, set `HOLD_FRAME=1`. The server and phone clocks run normally. Set `REVIEW_ROUNDS=1` to play extra turns in search of all four results. Screens are saved under `test-results/screens` or `CAPTURE_DIR`.
-
-Open `.local/overlay.html` after the audit to compare measured IDs with the original photo. The overlay requires the owner's local `refs/01-board.webp`. The standalone release ZIP excludes the original references. The game, audit and tests run without them.
+See [test results](docs/TESTING.md) for browser options, test fixtures and remaining physical checks. The local audit generates `.local/overlay.html`. Viewing the photo behind its socket numbers requires the original checkout with `refs/01-board.webp`. The standalone ZIP excludes the raw references and does not need them for the game or tests.
 
 ## Project guide
 
-- [Development status](DEVELOPMENT_STATUS.md) and [roadmap](docs/ROADMAP.md)
-- [Rules and decisions](docs/GAME_DESIGN.md) and [disc calibration](docs/CALIBRATION.md)
-- [Architecture](docs/ARCHITECTURE.md), [server settings and backups](docs/SERVER.md), [security](docs/SECURITY.md)
-- [Future deployment boundary](docs/DEPLOYMENT.md) and [test results](docs/TESTING.md)
-
-This milestone deliberately uses one drill per turn. The Wildcat deck, full cash rules, trading, fire, pipelines, auctions and scoring are scheduled for the next milestone after visual review.
+- [Status](DEVELOPMENT_STATUS.md) and [roadmap](docs/ROADMAP.md)
+- [Rules and decisions](docs/GAME_DESIGN.md) and [calibration](docs/CALIBRATION.md)
+- [Architecture](docs/ARCHITECTURE.md), [server and backups](docs/SERVER.md) and [security](docs/SECURITY.md)
+- [Deployment boundary](docs/DEPLOYMENT.md) and [changelog](CHANGELOG.md)

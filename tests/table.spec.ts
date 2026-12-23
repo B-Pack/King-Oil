@@ -1,3 +1,7 @@
+import { io } from 'socket.io-client'
+import { DatabaseSync } from 'node:sqlite'
+import { execFileSync } from 'node:child_process'
+import type { Access, Reply } from '../packages/protocol/src/index'
 import { test, expect, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -50,15 +54,21 @@ async function start(db: string) {
   ])
   return async () => {
     const exited = once(child, 'exit')
-    child.kill('SIGTERM')
-    await exited
+    const timeout = setTimeout(() => child.kill('SIGKILL'), 10000)
+    try {
+      child.kill('SIGTERM')
+      const [status, signal] = await exited
+      if (signal || status !== 0) throw new Error('Server failed to shut down cleanly.')
+    } finally {
+      clearTimeout(timeout)
+    }
   }
 }
 
 test('TV and two isolated controllers settle a drill and recover from browser and server restart', async ({
   browser,
 }, info) => {
-  if (process.env.REVIEW_ROUNDS) test.setTimeout(400000)
+  test.setTimeout(490000)
   const db = info.outputPath('test.sqlite')
   let stop = await start(db)
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
@@ -118,112 +128,131 @@ test('TV and two isolated controllers settle a drill and recover from browser an
     }
     await join(a, 'Clara', 'red')
     await join(b, 'Wyatt', 'blue')
-    await a.getByTestId('ready').tap()
+    const tap = async (p: Page, id: string) => p.getByTestId(id).tap()
+    await expect(a.getByTestId('start')).toBeDisabled()
+    await expect(b.getByTestId('start')).toHaveCount(0)
+    await tap(a, 'ready')
     await expect(b.getByText('Ready', { exact: true })).toBeVisible()
-    await b.getByTestId('ready').tap()
+    await tap(b, 'ready')
     await expect(tv.getByText('Start game')).toBeEnabled()
-    await tv.waitForTimeout(2800)
+    await expect(a.getByTestId('start')).toBeEnabled()
     await capture(tv, '02-lobby')
-    await tv.getByText('Start game').click()
-    await a.getByTestId('plot-1').tap()
-    await expect(tv.getByTestId('inspect')).toContainText('Plot 1')
-    await capture(a, '03-buy')
-    await a.getByTestId('buy').tap()
-    await expect(a.getByTestId('cash')).toHaveText('$68,000')
-    await b.getByTestId('plot-10').tap()
-    await b.getByTestId('buy').tap()
-    await expect(b.getByTestId('cash')).toHaveText('$70,000')
+    await capture(a, '02-first-player')
+    await tap(a, 'start')
+    await expect(tv.getByTestId('draw-order')).toBeVisible()
+    await expect(tv.getByTestId('first-buyer')).toHaveText(/buys first/)
+    const winner = (await tv.getByTestId('first-buyer').textContent())!
+    const first = winner.includes('Clara') ? a : b,
+      second = first === a ? b : a
+    await expect(first.getByTestId('first-buyer')).toHaveText(winner)
+    await expect(second.getByTestId('first-buyer')).toHaveText(winner)
+    const verifyHold = async (actor: Page, other: Page) => {
+      await expect(actor.getByTestId('continue')).toBeEnabled()
+      await expect(other.getByTestId('continue')).toHaveCount(0)
+      await expect(tv.getByTestId('tv-hold')).toBeVisible()
+      await expect(tv.getByRole('button', { name: 'Continue' })).toHaveCount(0)
+    }
+    await verifyHold(first, second)
+    await capture(tv, '03-spinner')
+    await capture(first, '03-winner')
+    await tap(first, 'continue')
+    for (const p of [first, second]) {
+      const plot = p === a ? '1' : '10'
+      await tap(p, 'plot-' + plot)
+      await expect(tv.getByTestId('inspect')).toContainText('Plot ' + plot)
+      if (p === a) await capture(p, '04-land')
+      await tap(p, 'buy')
+      await expect(p.getByTestId('cash')).toHaveText(p === a ? '$68,000' : '$70,000')
+      await verifyHold(p, p === a ? b : a)
+      await tap(p, 'continue')
+    }
     await expect(tv.getByTestId('tv-turn')).toHaveText('Clara')
+    await expect(a.getByTestId('draw')).toBeEnabled()
     await tv.getByText('Pause game').click()
     await expect(a.getByRole('alert')).toContainText('paused')
     await tv.getByText('Resume play').click()
-    await a.getByTestId('site-1-03').tap()
-    await expect(tv.getByTestId('inspect')).toContainText('Site 1-03')
-    await a.getByTestId('cancel').tap()
+    // The deck is random. Fire replaces an opening turn, so play through it.
+    let actor = a,
+      other = b
+    for (let i = 0; i < 3; i++) {
+      await tap(actor, 'draw')
+      await verifyHold(actor, other)
+      await expect(actor.getByTestId('wildcat-card')).toBeVisible()
+      await capture(tv, '05-wildcat')
+      await capture(actor, '05-card')
+      const fire = (await actor.getByTestId('wildcat-card').innerText()).toLowerCase().includes('fire')
+      await tap(actor, 'continue')
+      if (!fire) break
+      await tap(actor, 'end')
+      ;[actor, other] = [other, actor]
+    }
+    await capture(actor, '06-declare')
+    await tap(actor, 'declare-1')
+    const plot = actor === a ? '1' : '10'
+    const id = plot + '-06'
+    await tap(actor, 'site-' + plot + '-03')
+    await expect(tv.getByTestId('inspect')).toContainText('Site ' + plot + '-03')
+    await tap(actor, 'cancel')
     await expect(tv.getByTestId('inspect')).toHaveCount(0)
-    await a.getByTestId('site-1-06').tap()
-    await expect(tv.getByTestId('inspect')).toContainText('Site 1-06')
-    await a.getByRole('button', { name: 'Rules' }).tap()
-    await expect(a.getByRole('dialog', { name: 'How to play' })).toBeVisible()
-    await a.getByRole('button', { name: 'Close' }).tap()
-    await expect(a.getByTestId('drill')).toBeEnabled()
-    await capture(a, '04-phone')
-    await capture(tv, '05-preview')
-    await captureTurn(tv, a, b)
-    await expect(a.getByRole('dialog').getByTestId('last-result')).toBeVisible()
+    await tap(actor, 'site-' + id)
+    await expect(tv.getByTestId('inspect')).toContainText('Site ' + id)
+    await actor.getByRole('button', { name: 'Rules' }).tap()
+    await expect(actor.getByRole('dialog', { name: 'How to play' })).toBeVisible()
+    await actor.getByLabel('Search rules').fill('pipelines')
+    await actor.getByText('6 · Pipelines', { exact: true }).tap()
+    await capture(actor, '07-book')
+    await actor.getByRole('button', { name: 'Close', exact: true }).tap()
+    await expect(actor.getByTestId('drill')).toBeEnabled()
+    await capture(actor, '08-controller')
+    await capture(tv, '08-preview')
+    const balance = async () => Number((await actor.getByTestId('cash').innerText()).replace(/[^0-9]/g, ''))
+    const before = await balance()
+    await captureTurn(tv, actor, other)
     await expect(tv.getByTestId('tv-result')).toBeVisible()
-    await Promise.all([capture(tv, '06-drilling'), capture(a, '07-reveal')])
+    await capture(tv, '09-rig')
     await finishFrame(tv)
-    await expect(tv.getByTestId('tv-turn')).toHaveText('Wyatt')
-    await expect(a.getByRole('dialog')).toHaveCount(0)
-    const result = await a.getByTestId('last-result').locator('strong').innerText()
+    await verifyHold(actor, other)
+    await expect(actor.getByRole('dialog')).toHaveCount(0)
+    await actor.waitForTimeout(1600)
+    await verifyHold(actor, other)
+    await expect(tv.getByTestId('tv-turn')).toHaveText(actor === a ? 'Clara' : 'Wyatt')
+    await expect(other.getByTestId('draw')).toHaveCount(0)
+    const result = await actor.getByTestId('last-result').locator('strong').innerText()
     const count = { 'Dry hole': 0, 'Deep oil': 1, 'Medium oil': 2, 'Shallow oil': 3 }[result.split(' · ')[0]]
     expect(count).toBeDefined()
     await expect(tv.getByTestId('tv-result')).toContainText(count + ' band')
-    await expect(b.getByTestId('last-result')).toContainText(count + ' band')
-    await expect(b.getByTestId('last-result').locator('strong')).toHaveText(result)
+    await expect(other.getByTestId('last-result')).toContainText(count + ' band')
     const cost = Number(result.match(/\$(\d),000/)![1]) * 1000
-    expect([2000, 4000, 6000]).toContain(cost)
-    const after = '$' + (68000 - cost).toLocaleString('en-US')
-    await expect(a.getByTestId('cash')).toHaveText(after)
+    expect(await balance()).toBe(before - cost)
     await expect(tv.getByTestId('tv-result')).toContainText('$' + cost.toLocaleString('en-US'))
-    await capture(tv, '08-settled')
-    await a.reload()
-    await expect(a.getByTestId('cash')).toHaveText(after)
-    await expect(a.getByTestId('last-result').locator('strong')).toHaveText(result)
+    await capture(tv, '10-waiting')
+    await capture(actor, '10-continue')
+    await capture(other, '10-other-player')
+    // Do not acknowledge the drill until BOTH a phone refresh and a Node restart.
+    await actor.reload()
+    await verifyHold(actor, other)
     await stop()
     stop = async () => {}
-    await expect(b.getByRole('alert')).toContainText('Reconnecting')
+    await expect(other.getByRole('alert')).toContainText('Reconnecting')
     stop = await start(db)
-    await expect(b.getByRole('alert')).toHaveCount(0)
+    await expect(other.getByRole('alert')).toHaveCount(0)
     await expect(tv.getByText('Reconnecting…')).toHaveCount(0)
-    await expect(a.getByRole('alert')).toHaveCount(0)
-    await expect(a.getByTestId('cash')).toHaveText(after)
-    await expect(b.getByTestId('site-10-01')).toBeVisible()
-    await b.getByTestId('site-10-01').tap()
-    await captureTurn(tv, b, a)
-    await expect(tv.getByTestId('tv-result')).toContainText('10-01')
-    await capture(tv, '09-second-drill')
-    await finishFrame(tv)
-    await expect(tv.getByTestId('tv-turn')).toHaveText('Clara')
-    await expect(a.getByTestId('site-1-06')).toHaveCount(0)
-    await a.getByTestId('phone-bank').tap()
-    await capture(a, '10-bank')
-    await a.getByTestId('phone-company').tap()
-    await a.getByText('Back to home').tap()
-    await a.getByText('Resume ' + code).tap()
-    await expect(a.getByTestId('cash')).toHaveText(after)
-    await expect(a.getByTestId('site-1-03')).toBeVisible()
-    if (process.env.REVIEW_ROUNDS) {
-      // Extra unseeded turns for visual review. Use only available phone controls.
-      const second = (await tv.getByTestId('tv-result').innerText()).match(/(\d) band/)![1]
-      const seen = new Set<string>([String(count), second])
-      for (let i = 0; i < 19; i++) {
-        const actor = i % 2 ? b : a
-        const site = actor.locator('[data-testid^="site-"]').first()
-        await site.waitFor()
-        const id = (await site.getAttribute('data-testid'))!.slice(5)
-        await site.tap()
-        await expect(tv.getByTestId('inspect')).toContainText('Site ' + id)
-        await captureTurn(tv, actor, i % 2 ? a : b)
-        await expect(tv.getByTestId('tv-result')).toContainText('Site ' + id + ' ·')
-        const text = await tv.getByTestId('tv-result').innerText()
-        const n = text.match(/(\d) band/)![1]
-        await expect(actor.getByTestId('last-result').last()).toContainText(n + ' band')
-        if (!seen.has(n)) {
-          await Promise.all([capture(tv, 'rig-' + n), capture(actor, 'bands-' + n)])
-          seen.add(n)
-        }
-        await finishFrame(tv)
-        await expect(tv.getByTestId('tv-turn')).toHaveText(
-          i === 18 ? 'Session over' : i % 2 ? 'Clara' : 'Wyatt',
-        )
-        if (seen.size === 4 || i === 18) {
-          await capture(tv, 'developed')
-          break
-        }
-      }
-    }
+    await verifyHold(actor, other)
+    expect(await balance()).toBe(before - cost)
+    await expect(actor.getByTestId('last-result').locator('strong')).toHaveText(result)
+    await tap(actor, 'continue')
+    await tap(actor, 'end')
+    await expect(other.getByTestId('draw')).toBeEnabled()
+    await expect(tv.getByTestId('tv-turn')).toHaveText(actor === a ? 'Wyatt' : 'Clara')
+    await tap(actor, 'phone-bank')
+    await capture(actor, '11-bank')
+    await capture(tv, '11-next')
+    await tap(actor, 'phone-company')
+    await actor.getByText('Back to home').tap()
+    await actor.getByText('Resume ' + code).tap()
+    await expect(actor.getByTestId('cash')).toBeVisible()
+    expect(await balance()).toBe(before - cost)
+
     expect(mobileAssets.some((url) => url.includes('/Board-'))).toBe(false)
     expect(errors).toEqual([])
   } finally {
@@ -242,5 +271,124 @@ test('web output excludes private assets and disc implementation', () => {
         /proposal-1|newSettings|Invalid hole or settings|node:crypto/,
       ),
     ).toBeNull()
+  }
+})
+
+// The two isolated fixture rooms below deliberately start late in a game.
+// Only the test runner touches this temporary SQLite file. No server backdoor.
+test('live auction alerts over phone rules and an interactive postgame report', async ({ browser }, info) => {
+  const db = info.outputPath('auction.sqlite')
+  const stop = await start(db)
+  const sockets: ReturnType<typeof io>[] = []
+  async function access(request: Access) {
+    const s = io(origin, { forceNew: true, transports: ['websocket'] })
+    sockets.push(s)
+    const reply: Reply = await s.timeout(10000).emitWithAck('access', request)
+    if (!reply.ok || !reply.snapshot || !reply.token) throw Error('Unable to seed room')
+    return { token: reply.token, seatId: reply.seatId ?? null, code: reply.snapshot.code }
+  }
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const spectator = await browser.newPage({
+    viewport: { width: 1440, height: 1100 },
+    reducedMotion: 'reduce',
+  })
+  const errors: string[] = []
+  for (const p of [phone, spectator]) p.on('pageerror', (e) => errors.push(e.message))
+  const open = async (page: Page, session: Awaited<ReturnType<typeof access>>) => {
+    await page.addInitScript((s) => localStorage.setItem('king-oil:seat', JSON.stringify(s)), session)
+    await page.goto(origin + '/#/room/' + session.code)
+  }
+  try {
+    const host = await access({ type: 'create', publicCash: false })
+    const { code } = host
+    const a = await access({ type: 'join', code, name: 'Clara', colour: 'red' })
+    const b = await access({ type: 'join', code, name: 'Wyatt', colour: 'blue' })
+    const c = await access({ type: 'join', code, name: 'Harper', colour: 'yellow' })
+    const end = await access({ type: 'create', publicCash: true })
+    const completed = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          '--import',
+          'tsx',
+          '--input-type=module',
+          '-e',
+          "import {playthrough} from './tests/playthrough.ts'; process.stdout.write(JSON.stringify(playthrough(4,true,3,true)))",
+        ],
+        { maxBuffer: 10_000_000, encoding: 'utf8' },
+      ),
+    )
+    const sql = new DatabaseSync(db)
+    const current = JSON.parse(
+      String(sql.prepare('select snapshot from rooms where code=?').get(code)!.snapshot),
+    )
+    current.seats[0].plots = [1]
+    current.seats[1].plots = [2]
+    Object.assign(current.seats[2], { plots: [6, 3], cash: 0, eliminated: true })
+    current.bank += 80000
+    current.phase = 'auction'
+    current.turn = 19
+    current.nextTurn = a.seatId
+    current.auction = {
+      lots: [6, 3],
+      index: 0,
+      bid: 0,
+      leader: null,
+      passed: [],
+      pausedAt: null,
+      deadline: Date.now() + 30000,
+    }
+    const set = sql.prepare('update rooms set snapshot=? where code=?')
+    set.run(JSON.stringify(current), code)
+    set.run(JSON.stringify({ ...completed, code: end.code }), end.code)
+    sql.close()
+    expect(c.seatId).toBeTruthy()
+    expect(b.seatId).toBeTruthy()
+    await open(phone, a)
+    await expect(phone.getByTestId('bid')).toHaveText('Bid $500')
+    await capture(phone, 'fixture-12-auction')
+    await phone.getByRole('button', { name: 'Rules' }).tap()
+    const alert = phone.getByRole('button', { name: /Return to auction/ })
+    await expect(alert).toContainText('Plot 6')
+    await capture(phone, 'fixture-13-rules')
+    await alert.tap()
+    await phone.getByTestId('bid').tap()
+    await expect(phone.getByTestId('bid')).toBeDisabled()
+    await open(spectator, end)
+    const report = spectator.getByRole('dialog', { name: 'Game report' })
+    await expect(report).toBeVisible()
+    await expect(report.locator('figure')).toHaveCount(3)
+    await expect(report.getByRole('slider')).toBeVisible()
+    await capture(spectator, 'fixture-14-report')
+    await report.getByRole('button', { name: 'Drilling & value' }).click()
+    await expect(report.getByRole('img', { name: /Net worth by turn/ })).toBeVisible()
+    const bars = report.locator('.drill-bar')
+    await expect(bars).toHaveCount(4)
+    await expect(bars.first()).toHaveAttribute(
+      'aria-label',
+      /Clara · Shallow [0-9]+, Medium [0-9]+, Deep [0-9]+, Dry [0-9]+/,
+    )
+    await capture(spectator, 'fixture-14-details')
+    await report.getByRole('slider').press('Home')
+    await expect(report.locator('.drill-row b')).toHaveText(['0', '0', '0', '0'])
+    await report.getByRole('slider').press('End')
+    await report.getByRole('button', { name: /Clara/ }).click()
+    await expect(bars).toHaveCount(3)
+    await report.getByRole('button', { name: 'Previous action' }).click()
+    await report.getByRole('button', { name: 'Table', exact: true }).click()
+    await expect(report.getByText('Every action in settlement order')).toBeVisible()
+    await report.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(report).toHaveCount(0)
+    await spectator.waitForTimeout(1400)
+    await capture(spectator, 'fixture-15-final-board')
+    expect(errors).toEqual([])
+  } finally {
+    for (const s of sockets) s.disconnect()
+    await Promise.all([phone.close(), spectator.close()])
+    await stop()
   }
 })
