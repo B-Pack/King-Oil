@@ -1,0 +1,7 @@
+**/.local/
+King-Oil-Discs.mjs
+King-Oil-Codex-Update.md
+pnpm-lock.yaml
+docs/CALIBRATION.md
+**/dist/
+test-results/

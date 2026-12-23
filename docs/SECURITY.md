@@ -1,0 +1,17 @@
+# Local review security
+
+Use synthetic names on a trusted network. The development host listens on all interfaces for phone testing. Plain HTTP does not protect a bearer credential from a network observer. Bind to loopback for a one-machine rehearsal. Keep the local service off the public internet.
+
+## Trust boundary
+
+The room code is an invitation. Separate random host and seat credentials identify authorized sessions. The database stores digests. Each browser profile remembers its most recent credential in local storage, so a new room in that profile replaces the previous recovery shortcut. Do not share profiles, browser storage, database files, network traces or backups. An active lobby seat can be removed by its host. There is no account-based recovery after local data loss.
+
+Only the server imports the simulation during a game. It samples the three hidden settings once and resolves confirmed sites against its own map. The app receives public geometry and already-committed outcomes. Previews carry only the plot and optional site ID. A result is committed and delivered before playback, so inspecting the network can reveal the committed result sooner than the animation. Other sites remain unresolved. The proposed patterns and mapping are reproducible from source, so this is a casual local game with no guarantee against statistical inference.
+
+The server validates shapes, identity, host permissions, phase, turn, site availability, price and revision. The synchronous SQLite transaction covers state, action receipt and paired entries. Replays cannot bill twice. The server sends an explicit view per role. Inspection of one's own screen cannot reveal another credential or a private ledger. Private cash masks summary fields but does not hide public payments.
+
+## Files and release checks
+
+Only the Vite output is served. Keep the database outside it. No private photos, ZIPs, environment files, recovery material or VPS credentials belong in a build or new Git commit. The upstream baseline already tracked the 13 originals and archive. This checkout preserves its history. Review upstream visibility before any publication. Removing tracked files later would not remove older revisions.
+
+Review Socket.IO origin validation, per-client limits, inactive room expiry and the reverse proxy trust boundary before a public release. Test backups and credential revocation. Treat all public web environment variables as readable by players. Follow the [deployment boundary](DEPLOYMENT.md).

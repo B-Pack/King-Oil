@@ -1,0 +1,32 @@
+{
+  "name": "@king/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@king/config": "workspace:*",
+    "@king/protocol": "workspace:*",
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.5.0",
+    "three": "^0.182.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "lucide-react": "^0.562.0",
+    "qrcode": "^1.5.4",
+    "socket.io-client": "^4.8.3",
+    "zustand": "^5.0.10",
+    "@fontsource/alfa-slab-one": "^5.2.0",
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/dm-sans": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.182.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/qrcode": "^1.5.6",
+    "vite": "^7.3.1",
+    "@vitejs/plugin-react": "^5.1.3"
+  }
+}

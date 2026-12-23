@@ -1,0 +1,16 @@
+# Only the server workspace enters the build context.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!King-Oil-Discs.mjs
+!apps/server/package.json
+!apps/server/src/*.ts
+!packages/config/package.json
+!packages/config/src/*.ts
+!packages/engine/package.json
+!packages/engine/src/*.ts
+!packages/protocol/package.json
+!packages/protocol/src/*.ts
+**/*.test.ts

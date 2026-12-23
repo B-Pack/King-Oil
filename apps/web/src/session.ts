@@ -1,0 +1,146 @@
+import { create } from 'zustand'
+import { io, type Socket } from 'socket.io-client'
+import type { Action, Access, Preview, Snapshot, ClientEvents, ServerEvents, Reply } from '@king/protocol'
+
+const socket: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
+  autoConnect: false,
+  path: import.meta.env.VITE_SOCKET_PATH || '/socket.io/',
+})
+const savedKey = 'king-oil:seat'
+type Session = { code: string; token: string; seatId: string | null }
+export const saved = (): Session | null => JSON.parse(localStorage.getItem(savedKey) || 'null')
+interface State {
+  room: Snapshot | null
+  seatId: string | null
+  target: Preview
+  connected: boolean
+  busy: boolean
+  error: string
+}
+export const useSession = create<State>(() => ({
+  room: null,
+  seatId: null,
+  target: null,
+  connected: false,
+  busy: false,
+  error: '',
+}))
+const update = useSession.setState
+const state = useSession.getState
+let credential: Session | null = null
+let offset = 0
+export const now = () => Date.now() + offset
+export const warn = (error: string) => update({ error })
+export const preview = (target: Preview) => {
+  if (state().connected && socket.connected) socket.volatile.emit('preview', target)
+}
+
+export function leave() {
+  credential = null
+  pending = null
+  socket.disconnect()
+  update({ room: null, seatId: null, connected: false, target: null, busy: false })
+  location.hash = '/'
+}
+
+// The browser only submits intent. A snapshot is the sole authority on finances and turns.
+async function authenticate(access: Access) {
+  if (!socket.connected) return
+  const id = socket.id
+  const t0 = Date.now()
+  socket.timeout(3000).emit('clock', (error, time) => {
+    if (!error) offset = time - (t0 + Date.now()) / 2
+  })
+  try {
+    const result = await socket.timeout(6500).emitWithAck('access', access)
+    if (id !== socket.id) return
+    if (!result.ok || !result.snapshot) {
+      if (access.type === 'resume') leave()
+      warn(result.ok ? 'Could not open this game.' : result.error)
+      return
+    }
+    const token = result.token ?? (access.type === 'resume' ? access.token : undefined)
+    if (!token) throw Error()
+    const { code } = result.snapshot
+    credential = { code, token, seatId: result.seatId ?? null }
+    localStorage.setItem(savedKey, JSON.stringify(credential))
+    update({ room: result.snapshot, seatId: credential.seatId, connected: true, error: '', target: null })
+    location.hash = '/room/' + code
+  } catch {
+    if (access.type === 'resume' && id === socket.id) {
+      pending = access
+      socket.disconnect().connect()
+    } else if (socket.connected) warn('Could not open the room. Check your connection and try again.')
+  } finally {
+    update({ busy: false })
+  }
+}
+
+let pending: Access | null = null
+socket.on('connect', () => {
+  const access =
+    pending ??
+    (credential ? ({ type: 'resume', code: credential.code, token: credential.token } as const) : null)
+  pending = null
+  if (access) void authenticate(access)
+})
+socket.on('connect_error', () => {
+  if (pending?.type === 'resume') return // Socket.IO retries through a restart.
+  if (pending) {
+    pending = null
+    socket.disconnect()
+    update({ busy: false, error: 'Cannot reach the game server. Please try again.' })
+  }
+})
+socket.on('disconnect', () => update({ connected: false, target: null, busy: false }))
+socket.on('snapshot', (room) => {
+  const last = state().room
+  if (last?.code === room.code && room.revision >= last.revision) update({ room })
+})
+socket.on('preview', (target) => update({ target }))
+socket.on('removed', () => {
+  if (saved()?.token === credential?.token) localStorage.removeItem(savedKey)
+  leave()
+  warn('The host removed this seat.')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && credential && !socket.connected) socket.connect()
+})
+export function open(access: Access) {
+  if (state().busy) return
+  update({ busy: true, error: '' })
+  if (access.type === 'resume' && saved()?.code === access.code) credential = saved()
+  if (socket.connected) void authenticate(access)
+  else {
+    pending = access
+    socket.connect()
+  }
+}
+export function resume(session: Session) {
+  open({ type: 'resume', code: session.code, token: session.token })
+}
+export async function send(action: Action) {
+  const { room, connected, busy } = state()
+  if (!room || !connected || busy) return false
+  update({ busy: true, error: '' })
+  // getRandomValues works over a plain LAN origin, unlike randomUUID.
+  const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  const request = { action, id, revision: room.revision }
+  try {
+    let reply: Reply
+    try {
+      reply = await socket.timeout(4000).emitWithAck('command', request)
+    } catch {
+      if (!socket.connected) return false
+      reply = await socket.timeout(4000).emitWithAck('command', request)
+    }
+    if (!reply.ok) warn(reply.error)
+    return reply.ok
+  } catch {
+    warn('Connection interrupted. Checking the latest turn…')
+    socket.disconnect().connect()
+    return false
+  } finally {
+    update({ busy: false })
+  }
+}

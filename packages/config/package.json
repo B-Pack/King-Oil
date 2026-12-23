@@ -1,0 +1,6 @@
+{
+  "name": "@king/config",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.ts"
+}
