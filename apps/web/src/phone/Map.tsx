@@ -1,6 +1,7 @@
-import { colours, normalize, plots, rim, sites, type Point } from '@king/config'
+import { colours, normalize, owner, pipeSegment, plots, rim, sites, type Point } from '@king/config'
 import type { Preview, Snapshot } from '@king/protocol'
-import type { KeyboardEvent } from 'react'
+import { useId, type KeyboardEvent } from 'react'
+import { isProducing } from './shared'
 
 const fields = [
   '#d6ca89',
@@ -54,10 +55,13 @@ interface MapProps {
   room: Snapshot
   focus?: number
   target: Preview
+  route?: { from: number; to: number }
+  highlight?: string[]
   choose?: (p: NonNullable<Preview>) => void
 }
 
-export function FieldMap({ room, focus, target, choose }: MapProps) {
+export function FieldMap({ room, focus, target, choose, route, highlight }: MapProps) {
+  const uid = useId()
   const close = plots.find((p) => p.id === focus)
   const holes = sites.filter((s) => !close || s.plot === close.id)
   const view = close
@@ -71,7 +75,7 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
     <svg className="ph-map" viewBox={view} role="group" aria-label={close ? 'Drill sites' : 'Property map'}>
       <defs>
         <pattern
-          id="ph-field"
+          id={uid + '-field'}
           width="9"
           height="9"
           patternUnits="userSpaceOnUse"
@@ -80,7 +84,7 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
           <path d="M1 0V9" stroke="#fff6cb" strokeWidth="3" opacity=".36" />
         </pattern>
         <pattern
-          id="ph-rows"
+          id={uid + '-rows'}
           width="8"
           height="8"
           patternUnits="userSpaceOnUse"
@@ -88,13 +92,13 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
         >
           <path d="M1 0V8" stroke="#756438" strokeWidth="2" opacity=".16" />
         </pattern>
-        <clipPath id="ph-clip">
+        <clipPath id={uid + '-clip'}>
           <polygon points={outline(rim)} />
         </clipPath>
       </defs>
       <g strokeLinejoin="round">
         <polygon points={outline(rim)} fill="#e4d799" stroke="#143d2d" strokeWidth="40" />
-        <g clipPath="url(#ph-clip)">
+        <g clipPath={`url(#${uid}-clip)`}>
           {plots.map((p) => (
             <polygon key={p.id} points={outline(p.polygon)} fill={fields[p.id - 1]} />
           ))}
@@ -102,14 +106,15 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
             <polygon
               key={p.id}
               points={outline(p.polygon)}
-              fill={p.id % 2 ? 'url(#ph-field)' : 'url(#ph-rows)'}
+              fill={p.id % 2 ? `url(#${uid}-field)` : `url(#${uid}-rows)`}
             />
           ))}
           <Landscape />
           {plots.map((p) => {
-            const owner = room.seats.find((s) => s.plot === p.id)
-            const active = p.id === target?.plot
-            const selectable = !close && !owner && choose
+            const holder = owner(room, p.id)
+            const closed = room.closed.includes(p.id)
+            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+            const selectable = !close && !holder && !closed && choose
             return (
               <polygon
                 key={p.id}
@@ -119,28 +124,31 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
                 fill={
                   close && close.id !== p.id
                     ? '#fff9e8'
-                    : active
-                      ? '#ffcf47'
-                      : owner
-                        ? colours[owner.colour]
-                        : 'transparent'
+                    : closed
+                      ? '#423a2d'
+                      : active
+                        ? '#ffcf47'
+                        : holder
+                          ? colours[holder.colour]
+                          : 'transparent'
                 }
-                fillOpacity={close && close.id !== p.id ? 0.68 : owner ? 0.24 : 0.86}
+                fillOpacity={close && close.id !== p.id ? 0.68 : active ? 0.74 : holder ? 0.24 : 0.86}
                 onClick={selectable ? () => choose({ plot: p.id }) : undefined}
               />
             )
           })}
           {plots.map((p) => {
-            const owner = room.seats.find((s) => s.plot === p.id)
-            const active = p.id === target?.plot
-            if (!active && !owner) return null
+            const holder = owner(room, p.id)
+            const closed = room.closed.includes(p.id)
+            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+            if (!active && !holder && !closed) return null
             return (
               <polygon
                 key={p.id}
                 points={outline(p.polygon)}
                 fill="none"
                 pointerEvents="none"
-                stroke={owner ? colours[owner.colour] : '#af351c'}
+                stroke={active ? '#af351c' : holder ? colours[holder.colour] : '#534e47'}
                 strokeWidth={close ? 3 : 9}
               />
             )
@@ -178,21 +186,26 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
         )}
         {holes.map((s, i) => {
           const strike = strikes.get(s.id)
-          const active = target?.siteId === s.id
-          const owner = room.seats.find((p) => p.id === strike?.seatId)
-          const color = owner ? colours[owner.colour] : '#204132'
+          const active = target?.siteId === s.id || !!highlight?.includes(s.id)
+          const holder = strike && owner(room, s.plot)
+          const color = holder ? colours[holder.colour] : '#204132'
           if (!close)
             return (
-              <circle
-                key={s.id}
-                cx={s.x}
-                cy={s.y}
-                r={active ? 16 : strike ? 10 : 6}
-                fill={active ? '#ffec77' : color}
-                stroke={strike || active ? '#272a1f' : '#fff5cb'}
-                strokeWidth={active ? 6 : 2}
-                pointerEvents="none"
-              />
+              <g key={s.id} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
+                <circle
+                  r={active ? 16 : strike ? 10 : 6}
+                  fill={active ? '#ffec77' : color}
+                  stroke={strike || active ? '#272a1f' : '#fff5cb'}
+                  strokeWidth={active ? 6 : 2}
+                />
+                {strike && !isProducing(strike) && (
+                  <path
+                    d="M-6-6L6 6M6-6L-6 6"
+                    stroke={holder?.colour === 'white' || holder?.colour === 'yellow' ? '#18382d' : 'white'}
+                    strokeWidth="4"
+                  />
+                )}
+              </g>
             )
           return (
             <g
@@ -202,7 +215,11 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
                 ? button('Site ' + (i + 1), active, () => choose({ plot: s.plot, siteId: s.id }))
                 : {})}
             >
-              <circle r="18" fill="transparent" data-testid={strike ? undefined : 'site-' + s.id} />
+              <circle
+                r="18"
+                fill="transparent"
+                data-testid={strike || !choose ? undefined : 'site-' + s.id}
+              />
               <g pointerEvents="none">
                 {active && <circle r="17" fill="#ffda64" stroke="#913620" strokeWidth="2" />}
                 <circle
@@ -213,10 +230,8 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
                 />
                 {strike ? (
                   <path
-                    d={
-                      strike.outcome === 'dry' ? 'M-5-5L5 5M-5 5L5-5' : 'M0-7Q5 0 5 2A5 5 0 0 1-5 2Q-5 0 0-7Z'
-                    }
-                    stroke={owner?.colour === 'white' || owner?.colour === 'yellow' ? '#1f372a' : 'white'}
+                    d={!isProducing(strike) ? 'M-5-5L5 5M-5 5L5-5' : 'M0-7Q5 0 5 2A5 5 0 0 1-5 2Q-5 0 0-7Z'}
+                    stroke={holder?.colour === 'white' || holder?.colour === 'yellow' ? '#1f372a' : 'white'}
                     strokeLinecap="round"
                     strokeWidth="2.5"
                     fill="none"
@@ -230,15 +245,17 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
             </g>
           )
         })}
+        {!close && <Pipes room={room} route={route} />}
         {!close &&
           plots.map((p) => {
-            const owner = room.seats.find((s) => s.plot === p.id)
-            const active = p.id === target?.plot
+            const holder = owner(room, p.id)
+            const closed = room.closed.includes(p.id)
+            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
             return (
               <g
                 key={p.id}
                 transform={`translate(${p.label.join(' ')})`}
-                {...(choose && !owner
+                {...(choose && !holder && !closed
                   ? button('Plot ' + p.id + ', $' + p.price.toLocaleString('en-US'), active, () =>
                       choose({ plot: p.id }),
                     )
@@ -246,8 +263,8 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
               >
                 <circle
                   r="33"
-                  data-testid={owner ? undefined : 'plot-' + p.id}
-                  fill={owner ? colours[owner.colour] : active ? '#ad341b' : '#fff6d9'}
+                  data-testid={holder || closed || !choose ? undefined : 'plot-' + p.id}
+                  fill={closed ? '#635948' : holder ? colours[holder.colour] : active ? '#ad341b' : '#fff6d9'}
                   stroke="#302e20"
                   strokeWidth="3.4"
                 />
@@ -255,26 +272,65 @@ export function FieldMap({ room, focus, target, choose }: MapProps) {
                   y="18"
                   pointerEvents="none"
                   fill={
-                    owner
-                      ? ['red', 'blue'].includes(owner.colour)
-                        ? 'white'
-                        : '#223b2e'
-                      : active
-                        ? '#fff5da'
-                        : '#21372a'
+                    closed
+                      ? '#fff8db'
+                      : holder
+                        ? ['red', 'blue'].includes(holder.colour)
+                          ? 'white'
+                          : '#223b2e'
+                        : active
+                          ? '#fff5da'
+                          : '#21372a'
                   }
                   fontSize="50"
                   fontFamily="Barlow Condensed"
                   fontWeight="700"
                   textAnchor="middle"
                 >
-                  {p.id}
+                  {closed ? '×' : p.id}
                 </text>
               </g>
             )
           })}
       </g>
     </svg>
+  )
+}
+
+function Pipes({ room, route }: Pick<MapProps, 'room' | 'route'>) {
+  const seen = new Map<string, number>()
+  return (
+    <g pointerEvents="none">
+      {room.pipes.map((pipe) => {
+        const key = pipe.from + '-' + pipe.to
+        const index = seen.get(key) ?? 0
+        seen.set(key, index + 1)
+        const segment = pipeSegment(pipe.from, pipe.to, index)
+        const source = owner(room, pipe.from)
+        if (!segment || !source) return null
+        const [[x1, y1], [x2, y2]] = segment
+        const idle = source.id === owner(room, pipe.to)?.id
+        return (
+          <g key={pipe.id} className="ph-pipe" opacity={idle ? 0.3 : 1}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#28271f" strokeWidth="12" />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colours[source.colour]} strokeWidth="7" />
+          </g>
+        )
+      })}
+      {route &&
+        (() => {
+          const segment = pipeSegment(route.from, route.to, 0)
+          if (!segment) return null
+          const [[x1, y1], [x2, y2]] = segment
+          const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
+          return (
+            <g transform={`translate(${(x1 + x2) / 2} ${(y1 + y2) / 2}) rotate(${angle})`}>
+              <path d="M-31 0H31M13 -16L31 0L13 16" stroke="#fff3cb" strokeWidth="19" fill="none" />
+              <path d="M-31 0H31M13 -16L31 0L13 16" stroke="#932915" strokeWidth="10" fill="none" />
+            </g>
+          )
+        })()}
+    </g>
   )
 }
 

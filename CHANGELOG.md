@@ -1,5 +1,13 @@
 # Changelog
 
+## Milestone 2 · Full local play
+
+- Enabled the first joined player and the TV host to start a ready table of two to four players. Added a synchronized first-purchase spinner.
+- Added server-enforced Continue on the active phone after each reveal, including across reconnections, restarts and local animation skips.
+- Added the 32-card deck, declarations, property portfolios, pipeline charges, fire choices, private trading, insolvency, auctions and both endings.
+- Added the six-tab controller, rulebook, ledger, property transfers, pipeline and fire effects, final timeline and accessible tables.
+- Preserved existing practice saves and the supplied simulator. Added complete-game, deadline, rollback, shutdown, privacy and browser tests.
+
 ## Milestone 1 · Local review
 
 - Added the pnpm workspace, typed contract, pure turn engine, SQLite-backed Socket.IO server and isolated client builds.

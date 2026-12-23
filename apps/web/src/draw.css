@@ -1,0 +1,116 @@
+.opening-wheel {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font:
+    600 15px 'DM Sans',
+    sans-serif;
+}
+.opening-wheel svg {
+  width: min(248px, 31vh, 100%);
+  filter: drop-shadow(0 5px 3px #42280045);
+}
+.wheel-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.wheel-key span {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border: 1px solid #1934283a;
+  border-radius: 6px;
+}
+.wheel-key .chosen {
+  background: #163d31;
+  color: var(--paper);
+}
+.wheel-key b {
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.opening-wheel strong {
+  font:
+    700 21px/1.1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+.spinning {
+  animation: wheel-spin 2.6s cubic-bezier(0.19, 0.65, 0.15, 1) both;
+}
+@keyframes wheel-spin {
+  from {
+    transform: rotate(-30deg);
+  }
+  to {
+    transform: rotate(var(--end));
+  }
+}
+.wildcat-stock {
+  width: 10.5em;
+  min-height: 14em;
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  letter-spacing: 0.065em;
+  border-radius: 4px;
+  color: #325e7d;
+  background: linear-gradient(110deg, #f6e1b4, #fff3d4 55%, #f9deb0);
+  padding: 1em 0.6em;
+  margin: 8px auto 12px;
+  box-shadow:
+    0 1px 1px 1px #cdac78,
+    0 5px 10px #46320e3b,
+    inset 0 0 18px #b17a2824;
+  font:
+    600 clamp(14px, 2.05vh, 21px)/1.08 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.wildcat-stock span {
+  font-size: 0.95em;
+  text-transform: none;
+  letter-spacing: 0.025em;
+}
+.wildcat-stock em {
+  font:
+    700 1.65em/1 'Barlow Condensed',
+    sans-serif;
+}
+.wildcat-stock b {
+  font-size: 1.12em;
+}
+.wildcat-stock hr {
+  margin: 0.65em auto;
+  width: 4.5em;
+  border: none;
+  border-top: 0.22em solid #4a7690;
+}
+.turn-card {
+  animation: wildcat-reveal 0.46s ease-out;
+}
+@keyframes wildcat-reveal {
+  from {
+    transform: perspective(600px) rotateY(-90deg) translateY(-10%);
+    opacity: 0.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-card {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { contains, edges, plots, sites, radii } from './index'
+import { type Point, pipeSegment, contains, edges, plots, sites, radii } from './index'
 
 test('prices and measured socket counts agree without reassignment', () => {
   const counts = [12, 8, 9, 11, 9, 9, 8, 8, 10, 10, 9, 8, 8, 10, 8, 8, 12, 12]
@@ -36,3 +36,23 @@ test('pipeline anchors cross a shared edge and avoid sockets', () => {
     }
   }
 })
+
+test('each genuine property boundary accommodates all three pipe segments in either direction', () => {
+  const borders = new Set(edges.map((e) => e.a + '-' + e.b))
+  expect(borders.size).toBe(36)
+  for (const pair of borders) {
+    const [a, b] = pair.split('-').map(Number)
+    const midpoints: Point[] = []
+    for (let i = 0; i < 3; i++) {
+      const [p, q] = pipeSegment(a, b, i)!
+      expect(contains(plots[a - 1].polygon, p)).toBe(true)
+      expect(contains(plots[b - 1].polygon, q)).toBe(true)
+      expect(pipeSegment(b, a, i)).toEqual([q, p])
+      const m: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+      expect(midpoints.every(([x, y]) => Math.hypot(m[0] - x, m[1] - y) >= 9 - 1e-6)).toBe(true)
+      midpoints.push(m)
+      expect(sites.every((s) => Math.hypot(m[0] - s.x, m[1] - s.y) > 9)).toBe(true)
+    }
+  }
+  expect(pipeSegment(1, 18, 0)).toBeUndefined()
+}, 20000)

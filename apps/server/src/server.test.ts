@@ -1,11 +1,14 @@
+import { createConnection } from 'node:net'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
-import { sites, mapRevision } from '@king/config'
+import { sites, mapRevision, inventory, supply, routes } from '@king/config'
+import type { Game } from '@king/engine'
 import type { Access, ClientEvents, Command, Preview, ServerEvents, Snapshot } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 import { createGameServer } from './server'
@@ -80,6 +83,75 @@ async function lobby(publicCash = false) {
   return { tv, a, b, code }
 }
 
+type Player = Awaited<ReturnType<typeof enter>>
+
+// The clock acknowledgement follows any pending snapshots on this connection.
+async function sync(player: Player) {
+  await player.socket.emitWithAck('clock')
+  return player.room
+}
+
+async function move(player: Player, action: Command['action']) {
+  const { revision } = await sync(player)
+  expect(await player.command(randomUUID(), revision, action)).toEqual({ ok: true, revision: revision + 1 })
+  return player.room
+}
+
+async function startPlay(starter: Player, players: Player[]) {
+  for (const player of players) await move(player, { type: 'ready', ready: true })
+  const room = await move(starter, { type: 'start' })
+  expect(room.hold?.kind).toBe('drawOrder')
+  return players.find((player) => player.seatId === room.active)!
+}
+
+async function buyLand(starter: Player, players: Player[]) {
+  const first = await startPlay(starter, players)
+  let room = await move(first, { type: 'continue' })
+  for (let i = 0; i < players.length; i++) {
+    const picker = players.find((player) => player.seatId === room.active)!
+    const land = await move(picker, { type: 'buy', plot: players.indexOf(picker) + 1 })
+    expect(land).toMatchObject({ hold: { kind: 'land' }, active: picker.seatId })
+    room = await move(picker, { type: 'continue' })
+  }
+  expect(room).toMatchObject({ phase: 'draw', turn: 1, active: players[0].seatId })
+}
+
+function database<T>(fn: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(path)
+  try {
+    return fn(db)
+  } finally {
+    db.close()
+  }
+}
+
+function saved(code: string): Game {
+  return database((db) =>
+    JSON.parse(String(db.prepare('SELECT snapshot FROM rooms WHERE code = ?').get(code)?.snapshot)),
+  )
+}
+
+// Specialized deck, board and time fixtures exist only in the test database.
+function fixture(code: string, update: (game: Game) => void) {
+  const game = saved(code)
+  update(game)
+  expect(game.bank + game.seats.reduce((total, s) => total + s.cash, 0)).toBe(supply)
+  database((db) => db.prepare('UPDATE rooms SET snapshot = ? WHERE code = ?').run(JSON.stringify(game), code))
+}
+
+function nextRoyalty(code: string) {
+  fixture(code, (game) => {
+    expect(game.deck).toHaveLength(32)
+    expect(game.cursor).toBe(0)
+    const ordered = (cards: Game['deck']) => cards.map((card) => JSON.stringify(card)).sort()
+    expect(ordered(game.deck)).toEqual(ordered(inventory))
+    const i = game.deck.findIndex((card) => card.kind === 'royalty')
+    const first = game.deck[0]
+    game.deck[0] = game.deck[i]
+    game.deck[i] = first
+  })
+}
+
 it('serves a health check, filters origins and never serves source material', async () => {
   expect(await (await fetch(url + '/health')).json()).toMatchObject({ ok: true })
   const forwarded = await fetch(url + '/health', { headers: { 'X-Forwarded-For': '192.0.2.1' } })
@@ -93,12 +165,9 @@ it('serves a health check, filters origins and never serves source material', as
   expect(await local.emitWithAck('clock')).toBeGreaterThan(0)
 })
 
-it('rejects stale writes, third seats, duplicate colours, guessed credentials and revoked sessions', async () => {
+it('rejects stale writes, fifth seats, duplicate colours, guessed credentials and revoked sessions', async () => {
   const { tv, a, b, code } = await lobby(true)
   expect(b.room.seats.map((s) => s.cash)).toEqual([80000, 80000])
-  expect(
-    (await client().emitWithAck('access', { type: 'join', code, colour: 'yellow', name: 'Cal' })).ok,
-  ).toBe(false)
   expect((await client().emitWithAck('access', { type: 'resume', code, token: 'a'.repeat(43) })).ok).toBe(
     false,
   )
@@ -117,8 +186,35 @@ it('rejects stale writes, third seats, duplicate colours, guessed credentials an
     false,
   )
   expect(tv.room.bank).toBe(612000)
-  const c = await enter({ type: 'join', code, name: 'Cal', colour: 'yellow' })
+  const c = await enter({ type: 'join', code, name: 'Cal', colour: 'yellow', company: 'Cal & Co.' })
   expect(c.room.bank).toBe(532000)
+  expect(c.room.seats[1].company).toBe('Cal & Co.')
+  const d = await enter({ type: 'join', code, name: 'Dot', colour: 'white' })
+  expect(d.room.bank).toBe(452000)
+  const e = await enter({ type: 'join', code, name: 'Eve', colour: 'blue' })
+  expect(e.room.bank).toBe(372000)
+  expect(
+    (await client().emitWithAck('access', { type: 'join', code, colour: 'yellow', name: 'Flo' })).ok,
+  ).toBe(false)
+  await startPlay(a, [a, c, d, e])
+  expect(a.room.seats).toHaveLength(4)
+})
+
+it('allows the first phone to start a ready table but only the drawn phone to release the hold', async () => {
+  const { tv, a, b } = await lobby()
+  await move(a, { type: 'ready', ready: true })
+  expect((await a.command('too-soon', 3, { type: 'start' })).ok).toBe(false)
+  await move(b, { type: 'ready', ready: true })
+  expect((await b.command('second', 4, { type: 'start' })).ok).toBe(false)
+  const { active } = await move(a, { type: 'start' })
+  const [winner, other] = active === a.seatId ? [a, b] : [b, a]
+  for (const actor of [tv, other])
+    expect((await actor.command('skip', 5, { type: 'continue' })).ok).toBe(false)
+  expect((await winner.command('early', 5, { type: 'buy', plot: 1 })).ok).toBe(false)
+  await move(tv, { type: 'pause', paused: true })
+  expect((await winner.command('skip', 6, { type: 'continue' })).ok).toBe(false)
+  await move(tv, { type: 'pause', paused: false })
+  expect(await move(winner, { type: 'continue' })).toMatchObject({ hold: null, phase: 'land', active })
 })
 
 it('keeps cash private and commits exactly one correct drill across retries, disconnect and SQLite restart', async () => {
@@ -126,14 +222,14 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(code).toMatch(/^[A-Z2-9]{6}$/)
   expect(new Set([a.token, b.token, tv.token]).size).toBe(3)
   expect(b.room.seats.map((s) => s.cash)).toEqual([null, 80000])
-  const ready = { type: 'ready', ready: true } as const
-  expect(await a.command('a', 2, ready)).toEqual({ ok: true, revision: 3 })
-  expect(await b.command('b', 3, ready)).toEqual({ ok: true, revision: 4 })
-  expect(await tv.command('start', 4, { type: 'start' })).toEqual({ ok: true, revision: 5 })
-  expect(await a.command('land', 5, { type: 'buy', plot: 1 })).toEqual({ ok: true, revision: 6 })
-  expect(await b.command('land', 6, { type: 'buy', plot: 2 })).toEqual({ ok: true, revision: 7 })
+  await buyLand(tv, [a, b])
+  nextRoyalty(code)
   expect(tv.room.seats.map((s) => s.cash)).toEqual([null, null])
-  expect(b.room).toMatchObject({ phase: 'drill', active: a.seatId, turn: 1, bank: 552000 })
+  expect(await move(a, { type: 'draw' })).toMatchObject({ hold: { kind: 'card' }, card: { kind: 'royalty' } })
+  await move(a, { type: 'continue' })
+  const room = await move(a, { type: 'declare', count: 1 })
+  expect(room).toMatchObject({ phase: 'drill', active: a.seatId, turn: 1, bank: 552000 })
+  const revision = room.revision
   const site = sites.find((s) => s.plot === 1)!
   const target = { plot: site.plot, siteId: site.id }
   const seen = new Promise<Preview>((resolve) => tv.socket.once('preview', resolve))
@@ -142,24 +238,29 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(tv.room.strikes).toHaveLength(0)
   const drill = { type: 'drill', siteId: site.id } as const
   const forged = { ...drill, ring: 2, slot: 3, outcome: 'shallow', cost: 0 }
-  expect((await a.command('invalid', 7, forged)).ok).toBe(false)
+  expect((await a.command('invalid', revision, forged)).ok).toBe(false)
   const cleared = new Promise<Preview>((resolve) => tv.socket.once('preview', resolve))
-  const results = await Promise.all([a.command('drill', 7, drill), a.command('drill', 7, drill)])
-  expect(results).toEqual([
-    { ok: true, revision: 8 },
-    { ok: true, revision: 8 },
+  const receipt = { ok: true, revision: revision + 1 }
+  const results = await Promise.all([
+    a.command('drill', revision, drill),
+    a.command('drill', revision, drill),
   ])
+  expect(results).toEqual([receipt, receipt])
   expect(await cleared).toBe(null)
-  expect((await a.command('drill', 7, ready)).ok).toBe(false)
-  expect(a.room).toMatchObject({ active: b.seatId, turn: 2, revision: 8 })
+  expect((await a.command('drill', revision, { type: 'end' })).ok).toBe(false)
+  expect(a.room).toMatchObject({ active: a.seatId, turn: 1, hold: { kind: 'drill' }, revision: revision + 1 })
   expect(a.room.strikes).toHaveLength(1)
-  await expect.poll(() => tv.room.revision).toBe(8)
-  await expect.poll(() => b.room.revision).toBe(8)
-  for (const view of [tv.room, a.room, b.room]) {
+  for (const view of [await sync(tv), a.room, await sync(b)]) {
     expect(view.strikes).toEqual(a.room.strikes)
-    expect(JSON.stringify(view)).not.toMatch(/settings|masks|token|digest|ledger|simulation|proposal-1/)
+    expect(view.report).toBeNull()
+    expect(JSON.stringify(view)).not.toMatch(
+      /settings|masks|token|digest|simulation|proposal-1|deck|cursor|queue|history|netPipes|nextTurn/,
+    )
   }
   expect(tv.room.seats.map((s) => s.cash)).toEqual([null, null])
+  expect(tv.room.ledger).toEqual([])
+  expect(b.room.ledger.map((r) => r.category)).toEqual(['land', 'allocation'])
+  expect(a.room.ledger[0]).toMatchObject({ category: 'drill', revision: revision + 1, turn: 1, plot: 1 })
   a.socket.disconnect()
   await expect.poll(() => tv.room.seats[0].connected).toBe(false)
   await server.close()
@@ -174,7 +275,8 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(a.room.seats.map((s) => s.cash)).toEqual([68000 - cost, null])
   expect(a.room.bank).toBe(552000 + cost)
   const ledger = db.prepare('SELECT * FROM ledger ORDER BY sequence').all()
-  expect(ledger).toHaveLength(11)
+  expect(ledger.filter((l) => l.category === 'drill')).toHaveLength(2)
+  expect(ledger.filter((l) => l.category !== 'royalty')).toHaveLength(11)
   const balances = new Map<string, number>()
   for (const entry of ledger) {
     const key = String(entry.participant)
@@ -190,35 +292,40 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(phone.room.seats.map((s) => s.cash)).toEqual([68000 - cost, null])
   const display = await enter({ type: 'resume', code, token: tv.token })
   expect(display.room.seats.map((s) => s.cash)).toEqual([null, null])
-  expect(await display.command('pause', 8, { type: 'pause', paused: true })).toEqual({
-    ok: true,
-    revision: 9,
-  })
-  expect(await phone.command('drill', 7, drill)).toEqual({ ok: true, revision: 8 })
+  expect(phone.room.ledger).toEqual(a.room.ledger)
+  expect(phone.room.hold).toEqual(a.room.hold)
+  expect(display.room.ledger).toEqual([])
+  expect(saved(code).cursor).toBe(1)
+  await move(display, { type: 'pause', paused: true })
+  expect(await phone.command('drill', revision, drill)).toEqual(receipt)
+  await move(display, { type: 'pause', paused: false })
+  expect((await display.command('skip', display.room.revision, { type: 'continue' })).ok).toBe(false)
+  await move(phone, { type: 'continue' })
+  expect(await move(phone, { type: 'end' })).toMatchObject({ active: b.seatId, turn: 2 })
   const check = new DatabaseSync(path)
   expect(check.prepare('SELECT settings FROM rooms').get()?.settings).toBe(row.settings)
-  expect(check.prepare('SELECT COUNT(*) as n FROM ledger').get()?.n).toBe(11)
+  expect(check.prepare('SELECT COUNT(*) as n FROM ledger').get()?.n).toBe(ledger.length)
   check.close()
 })
 
 it('rolls back a late ledger failure so the same purchase can be retried once', async () => {
   const { tv, a, b } = await lobby(true)
-  await a.command('ready', 2, { type: 'ready', ready: true })
-  await b.command('ready', 3, { type: 'ready', ready: true })
-  await tv.command('start', 4, { type: 'start' })
+  const picker = await startPlay(tv, [a, b])
+  await move(picker, { type: 'continue' })
+  const index = picker === a ? 0 : 1
   const db = new DatabaseSync(path)
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     db.exec(`CREATE TRIGGER reject_post BEFORE INSERT ON ledger
       WHEN NEW.participant = 'bank' BEGIN SELECT RAISE(ABORT, 'test'); END`)
     const move = { type: 'buy', plot: 1 } as const
-    expect(await a.command('land', 5, move)).toMatchObject({ ok: false, revision: 5 })
-    expect(a.room.seats[0]).toMatchObject({ plot: null, cash: 80000 })
-    expect(db.prepare('SELECT COUNT(*) as n FROM events WHERE revision > 5').get()?.n).toBe(0)
+    expect(await picker.command('land', 6, move)).toMatchObject({ ok: false, revision: 6 })
+    expect(picker.room.seats[index]).toMatchObject({ plots: [], cash: 80000 })
+    expect(db.prepare('SELECT COUNT(*) as n FROM events WHERE revision > 6').get()?.n).toBe(0)
     expect(db.prepare('SELECT COUNT(*) as n FROM ledger WHERE category = ?').get('land')?.n).toBe(0)
     db.exec('DROP TRIGGER reject_post')
-    expect(await a.command('land', 5, move)).toEqual({ ok: true, revision: 6 })
-    expect(a.room.seats[0]).toMatchObject({ plot: 1, cash: 68000 })
+    expect(await picker.command('land', 6, move)).toEqual({ ok: true, revision: 7 })
+    expect(picker.room.seats[index]).toMatchObject({ plots: [1], cash: 68000 })
     expect(db.prepare('SELECT COUNT(*) as n FROM ledger WHERE category = ?').get('land')?.n).toBe(2)
     expect(log).toHaveBeenCalledWith('Could not process a game request.')
   } finally {
@@ -291,3 +398,408 @@ it('checks explicit origins on a custom production socket path behind a proxy', 
   }
   expect(await client('https://play.example.org', route).emitWithAck('clock')).toBeGreaterThan(0)
 })
+
+it('rejects fabricated costs, malformed actions and client attempts to expire an auction', async () => {
+  const { a } = await lobby()
+  for (const invalid of [
+    { type: 'expire' },
+    { type: 'continue', actor: a.seatId },
+    { type: 'bid', amount: 501 },
+    { type: 'bid', amount: 500, deadline: Date.now() },
+    { type: 'counter', price: 0 },
+    { type: 'declare', count: 1.5 },
+    { type: 'pipe', from: 1, to: 2, price: 0 },
+    { type: 'fire', sites: ['1-01', '1-01'] },
+    { type: 'removePipes', ids: [] },
+    { type: 'pay', amount: -1 },
+    { type: 'draw', card: inventory[0] },
+  ]) {
+    const reply = await a.command(randomUUID(), 2, invalid as Command['action'])
+    expect(reply).toEqual({ ok: false, error: 'Invalid command.' })
+  }
+})
+
+it('keeps offers and counters between participants, even with public cash and a reconnect', async () => {
+  const { tv, a, b, code } = await lobby(true)
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Cal' })
+  await buyLand(a, [a, b, c])
+  const sale = { type: 'offer', seller: a.seatId!, buyer: b.seatId!, plot: 1, price: 36500 } as const
+  const before = await move(a, sale)
+  expect((await a.command('own', before.revision, { type: 'accept' })).ok).toBe(false)
+  expect((await c.command('other', before.revision, { type: 'accept' })).ok).toBe(false)
+  const counter = await move(b, { type: 'counter', price: 29500 })
+  expect(counter.offer).toMatchObject({ price: 29500, by: b.seatId })
+  for (const view of [await sync(tv), await sync(c)]) {
+    expect(view.offer).toBeNull()
+    expect(JSON.stringify(view.events)).not.toMatch(/29,?500|36,?500/)
+    expect(view.ledger.every((row) => row.plot === null || row.plot === 3)).toBe(true)
+  }
+  a.socket.disconnect()
+  const seller = await enter({ type: 'resume', code, token: a.token })
+  expect(seller.room.offer).toEqual(counter.offer)
+  const result = await move(seller, { type: 'accept' })
+  expect(result).toMatchObject({ offer: null, hold: { kind: 'sale' }, active: a.seatId })
+  expect(result.ledger[0]).toMatchObject({
+    category: 'trade',
+    amount: 29500,
+    plot: 1,
+    counterparty: b.seatId,
+  })
+  expect((await sync(b)).ledger[0]).toMatchObject({
+    category: 'trade',
+    amount: -29500,
+    counterparty: a.seatId,
+  })
+  expect((await sync(c)).ledger.map((row) => row.category)).toEqual(['land', 'allocation'])
+  expect((await sync(tv)).ledger).toEqual([])
+})
+
+async function riskDrill(players: Player[]) {
+  const [a, b] = players
+  const { code } = a.room
+  await buyLand(a, players)
+  nextRoyalty(code)
+  await move(a, { type: 'offer', buyer: a.seatId!, seller: b.seatId!, plot: 2, price: 68000 })
+  await move(b, { type: 'accept' })
+  await move(a, { type: 'continue' })
+  await move(a, { type: 'draw' })
+  await move(a, { type: 'continue' })
+  await move(a, { type: 'declare', count: 1 })
+  await move(a, { type: 'drill', siteId: '2-01' })
+  const debt = await move(a, { type: 'continue' })
+  expect(debt).toMatchObject({ phase: 'debt', debt: { to: 'bank', category: 'drill' } })
+  expect(debt.debt?.amount).toBe(debt.strikes[0].cost)
+}
+
+async function openAuction() {
+  const { tv, a, b, code } = await lobby()
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Cal' })
+  await riskDrill([a, b, c])
+  const room = await move(a, { type: 'bankrupt' })
+  expect(room).toMatchObject({
+    phase: 'auction',
+    auction: { lots: [1, 2], index: 0, leader: null, bid: 0, passed: [] },
+  })
+  return { tv, a, b, c, code, room }
+}
+
+it('lets a debtor sell a developed plot to pay the actual drill bill exactly once', async () => {
+  const { a, b } = await lobby()
+  await riskDrill([a, b])
+  const cost = a.room.debt!.amount
+  expect((await a.command('short', a.room.revision, { type: 'pay' })).ok).toBe(false)
+  const sale = { type: 'offer', seller: a.seatId!, buyer: b.seatId!, plot: 2, price: 6000 } as const
+  await move(a, sale)
+  await move(b, { type: 'cancelOffer' })
+  await move(a, sale)
+  await move(b, { type: 'accept' })
+  const { revision } = await move(a, { type: 'continue' })
+  expect((await a.command('solvent', revision, { type: 'bankrupt' })).ok).toBe(false)
+  const pay = () => a.command('settle', revision, { type: 'pay' })
+  const receipt = { ok: true, revision: revision + 1 }
+  expect(await Promise.all([pay(), pay()])).toEqual([receipt, receipt])
+  expect(a.room.debt).toBeNull()
+  expect(a.room.ledger.filter((r) => r.category === 'drill')).toMatchObject([
+    { amount: -cost, balance: 6000 - cost, plot: 2 },
+  ])
+  expect(b.room.seats[1].plots).toContain(2)
+})
+
+it('serializes simultaneous opening bids, recovers an expired winning lot once, then retires the unbid lot', async () => {
+  const { tv, a, b, c, code, room } = await openAuction()
+  const { revision } = room
+  const bid = { type: 'bid', amount: 500 } as const
+  for (const player of [tv, a]) expect((await player.command('bid', revision, bid)).ok).toBe(false)
+  const responses = await Promise.all([b.command('bid', revision, bid), c.command('bid', revision, bid)])
+  expect(responses.filter((r) => r.ok)).toEqual([{ ok: true, revision: revision + 1 }])
+  const [winner, other] = responses[0].ok ? [b, c] : [c, b]
+  expect(winner.room.auction).toMatchObject({ leader: winner.seatId, bid: 500 })
+  expect((await winner.command('raise', revision + 1, { type: 'bid', amount: 1000 })).ok).toBe(false)
+  expect((await winner.command('pass', revision + 1, { type: 'pass' })).ok).toBe(false)
+  expect((await other.command('stale', revision + 1, bid)).ok).toBe(false)
+  const before = winner.room.ledger[0].balance
+  await server.close()
+  fixture(code, (game) => {
+    game.auction!.deadline = Date.now() - 1
+  })
+  await start()
+  const recovered = await enter({ type: 'resume', code, token: winner.token })
+  expect(recovered.room).toMatchObject({
+    revision: revision + 2,
+    bank: room.bank + 500,
+    active: winner.seatId,
+    hold: { kind: 'lot' },
+  })
+  expect(recovered.room.ledger[0]).toMatchObject({ category: 'auction', amount: -500, balance: before - 500 })
+  expect(recovered.room.seats.find((s) => s.id === winner.seatId)?.plots).toContain(1)
+  expect(await recovered.command('bid', revision, bid)).toEqual({ ok: true, revision: revision + 1 })
+  await server.close()
+  await start()
+  const phone = await enter({ type: 'resume', code, token: winner.token })
+  const rival = await enter({ type: 'resume', code, token: other.token })
+  expect(phone.room.revision).toBe(revision + 2)
+  expect(phone.room.ledger).toEqual(recovered.room.ledger)
+  expect(rival.room.ledger.some((row) => row.category === 'auction')).toBe(false)
+  expect((await rival.command('skip', revision + 2, { type: 'continue' })).ok).toBe(false)
+  const second = await move(phone, { type: 'continue' })
+  expect(second.auction).toMatchObject({ index: 1, bid: 0, leader: null, passed: [] })
+  expect(second.auction!.deadline).toBeGreaterThan(Date.now())
+  const pass = await move(phone, { type: 'pass' })
+  expect((await phone.command('reenter', pass.revision, bid)).ok).toBe(false)
+  const retired = await move(rival, { type: 'pass' })
+  expect(retired).toMatchObject({ closed: [2], strikes: [], hold: { kind: 'retire' }, bank: room.bank + 500 })
+  expect(
+    database((db) => db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE category='auction'").get()?.n),
+  ).toBe(2)
+  const next = await move(retired.active === phone.seatId ? phone : rival, { type: 'continue' })
+  expect(next).toMatchObject({ auction: null, phase: 'draw', active: b.seatId })
+})
+
+it('freezes bidding across a paused restart and schedules the remaining interval on resume', async () => {
+  const { tv, b, code } = await openAuction()
+  const paused = await move(tv, { type: 'pause', paused: true })
+  expect(paused.auction!.pausedAt).toBeTypeOf('number')
+  expect((await b.command('bid', paused.revision, { type: 'bid', amount: 500 })).ok).toBe(false)
+  await server.close()
+  fixture(code, (game) => {
+    game.auction!.pausedAt = Date.now() - 60000
+    game.auction!.deadline = game.auction!.pausedAt + 250
+  })
+  await start()
+  const display = await enter({ type: 'resume', code, token: tv.token })
+  expect(display.room).toMatchObject({ paused: true, revision: paused.revision, hold: null })
+  const resumed = await move(display, { type: 'pause', paused: false })
+  expect(resumed.auction!.pausedAt).toBeNull()
+  expect(resumed.auction!.deadline).toBeGreaterThan(Date.now())
+  await expect.poll(() => display.room.hold?.kind, { timeout: 2500 }).toBe('retire')
+  expect(display.room).toMatchObject({ closed: [1], bank: paused.bank, revision: resumed.revision + 1 })
+})
+
+it('extends a last-second bid and closes after restart without any connected players', async () => {
+  const { b, code } = await openAuction()
+  await server.close()
+  const deadline = Date.now() + 3000
+  fixture(code, (game) => {
+    game.auction!.deadline = deadline
+  })
+  await start()
+  const bidder = await enter({ type: 'resume', code, token: b.token })
+  const bid = await move(bidder, { type: 'bid', amount: 500 })
+  expect(bid.auction!.deadline).toBe(deadline + 5000)
+  await server.close()
+  fixture(code, (game) => {
+    game.auction!.deadline = Date.now() + 200
+  })
+  await start()
+  await expect.poll(() => saved(code).hold?.kind, { timeout: 2500 }).toBe('lot')
+  const result = await enter({ type: 'resume', code, token: b.token })
+  expect(result.room.ledger.filter((row) => row.category === 'auction')).toHaveLength(1)
+})
+
+function addWells(game: Game, plot: number, count: number) {
+  const seatId = game.seats.find((s) => s.plots.includes(plot))!.id
+  for (const site of sites.filter((s) => s.plot === plot).slice(0, count))
+    game.strikes.push({ siteId: site.id, seatId, at: Date.now(), cost: 2000, outcome: 'shallow' })
+}
+
+it('recovers separate pipeline invoices after lost connections and stops charging on common ownership', async () => {
+  const { tv, a, b, code } = await lobby()
+  await buyLand(tv, [a, b])
+  nextRoyalty(code)
+  fixture(code, (game) => {
+    game.phase = 'end'
+    game.seats[0].plots.push(3)
+    addWells(game, 1, 5)
+    addWells(game, 2, 3)
+    addWells(game, 3, 4)
+    game.pipes.push({ id: 'existing', from: 1, to: 2 })
+  })
+  for (const from of [1, 3]) {
+    const built = await move(a, { type: 'pipe', from, to: 2 })
+    expect(built.ledger[0]).toMatchObject({ category: 'pipeline', plot: 2, fromPlot: from, amount: -25000 })
+    await move(a, { type: 'continue' })
+  }
+  b.socket.disconnect()
+  const firstBill = await move(a, { type: 'end' })
+  expect(firstBill).toMatchObject({ turn: 2, active: b.seatId, hold: { kind: 'payment', fromPlot: 1 } })
+  const payer = await enter({ type: 'resume', code, token: b.token })
+  const first = {
+    category: 'payment',
+    turn: 2,
+    plot: 2,
+    fromPlot: 1,
+    rate: 3000,
+    count: 2,
+    wells: 3,
+  }
+  expect(payer.room.ledger[0]).toMatchObject({
+    ...first,
+    counterparty: a.seatId,
+    amount: -9000,
+    balance: 63000,
+  })
+  expect(firstBill.ledger[0]).toMatchObject({
+    ...first,
+    counterparty: b.seatId,
+    amount: 9000,
+    balance: 27000,
+  })
+  expect((await payer.command('early', payer.room.revision, { type: 'draw' })).ok).toBe(false)
+  const revision = payer.room.revision
+  const action = { type: 'continue' } as const
+  const receipt = await payer.command('advance', revision, action)
+  expect(receipt).toEqual({ ok: true, revision: revision + 1 })
+  await server.close()
+  await start()
+  const phone = await enter({ type: 'resume', code, token: b.token })
+  const owner = await enter({ type: 'resume', code, token: a.token })
+  expect(await phone.command('advance', revision, action)).toEqual(receipt)
+  expect(phone.room.hold).toMatchObject({ kind: 'payment', fromPlot: 3, plot: 2 })
+  const second = { category: 'payment', turn: 2, plot: 2, fromPlot: 3, rate: 1000, count: 1, wells: 3 }
+  expect(phone.room.ledger[0]).toMatchObject({
+    ...second,
+    counterparty: a.seatId,
+    amount: -3000,
+    balance: 60000,
+  })
+  expect(owner.room.ledger[0]).toMatchObject({
+    ...second,
+    counterparty: b.seatId,
+    amount: 3000,
+    balance: 30000,
+  })
+  expect((await move(phone, action)).phase).toBe('draw')
+  await move(phone, { type: 'offer', buyer: a.seatId!, seller: b.seatId!, plot: 2, price: 500 })
+  const sold = await move(owner, { type: 'accept' })
+  expect(routes(sold).map((r) => [r.idle, r.amount])).toEqual([
+    [true, 0],
+    [true, 0],
+  ])
+  await move(phone, action)
+  await move(phone, { type: 'draw' })
+  expect((await move(phone, action)).hold?.kind).toBe('fee')
+  await move(phone, action)
+  const next = await move(phone, { type: 'end' })
+  expect(next).toMatchObject({ active: a.seatId, turn: 3, phase: 'draw', hold: null })
+  expect(phone.room.ledger.filter((r) => r.category === 'payment')).toHaveLength(2)
+  expect(
+    database((db) => db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE category='payment'").get()?.n),
+  ).toBe(4)
+})
+
+it('applies a chosen fire loss and removes only the unsupported pipe after Continue', async () => {
+  const { tv, a, b, code } = await lobby()
+  await buyLand(tv, [a, b])
+  fixture(code, (game) => {
+    game.deck = inventory.slice().reverse()
+    addWells(game, 1, 4)
+    addWells(game, 2, 1)
+    game.pipes.push({ id: 'excess', from: 1, to: 2 })
+  })
+  await move(a, { type: 'draw' })
+  const fire = await move(a, { type: 'continue' })
+  expect(fire.phase).toBe('fire')
+  expect((await a.command('wrong', fire.revision, { type: 'fire', sites: ['2-01'] })).ok).toBe(false)
+  const capped = await move(a, { type: 'fire', sites: ['1-01'] })
+  expect(capped.strikes[0].capped).toBe(true)
+  expect((await move(a, { type: 'continue' })).phase).toBe('removePipes')
+  await move(a, { type: 'removePipes', ids: ['excess'] })
+  expect(await move(a, { type: 'continue' })).toMatchObject({ phase: 'end', pipes: [] })
+  expect((await sync(tv)).strikes[0].capped).toBe(true)
+})
+
+it('shares the solvent ending on every screen while preserving private transaction histories', async () => {
+  const { tv, a, b, code } = await lobby()
+  await riskDrill([a, b])
+  const end = await move(a, { type: 'bankrupt' })
+  expect(end).toMatchObject({ phase: 'finished', report: { reason: 'solvent', winners: [b.seatId] } })
+  expect((await sync(tv)).report).toEqual(end.report)
+  expect(tv.room.ledger).toEqual([])
+  expect((await sync(b)).report).toEqual(end.report)
+  for (const frame of end.report!.history)
+    expect(frame.bank + frame.players.reduce((sum, player) => sum + player.cash, 0)).toBe(supply)
+  await server.close()
+  await start()
+  const postgame = await enter({ type: 'resume', code, token: a.token })
+  expect(postgame.room.report).toEqual(end.report)
+  expect(postgame.room.ledger).toEqual(end.ledger)
+  expect((await postgame.command('replay', end.revision, { type: 'draw' })).ok).toBe(false)
+})
+
+it('keeps bank shortfalls outside the ledger and unlocks the report only after the active player continues', async () => {
+  const { tv, a, b, code } = await lobby()
+  await buyLand(tv, [a, b])
+  fixture(code, (game) => {
+    game.deck = inventory.toSorted((x, y) => y.rate - x.rate)
+    const player = game.seats[0]
+    for (let plot = 3; plot <= 18; plot++) player.plots.push(plot)
+    for (const plot of player.plots) addWells(game, plot, 12)
+  })
+  const card = await move(a, { type: 'draw' })
+  expect(card).toMatchObject({ bank: 0, hold: { kind: 'card' }, report: null })
+  expect((await sync(tv)).seats[0].cash).toBeNull()
+  expect((await b.command('early', card.revision, { type: 'continue' })).ok).toBe(false)
+  const end = await move(a, { type: 'continue' })
+  expect(end).toMatchObject({ phase: 'finished', report: { reason: 'bank', winners: [a.seatId] } })
+  const unpaid = end.strikes.length * 4000 - 552000
+  expect(unpaid).toBeGreaterThan(0)
+  expect(end.ledger[0]).toMatchObject({ amount: 552000, category: 'royalty', balance: 620000 })
+  const final = (await sync(tv)).report!.history.at(-1)!
+  expect(final.players[0]).toMatchObject({ cash: 620000, unpaid })
+  expect(final.bank + final.players.reduce((total, p) => total + p.cash, 0)).toBe(supply)
+  expect((await sync(b)).ledger.map((r) => r.category)).toEqual(['land', 'allocation'])
+})
+
+it('upgrades a practice save with a single plot and its old ledger in place', async () => {
+  const { tv, a, b, code } = await lobby()
+  await buyLand(tv, [a, b])
+  const current = await sync(a)
+  await server.close()
+  const { active, revision, bank, paused, publicCash, turn, events, strikes } = saved(code)
+  const old = {
+    active,
+    revision,
+    bank,
+    paused,
+    publicCash,
+    turn,
+    events,
+    strikes,
+    code,
+    phase: 'drill',
+    seats: saved(code).seats.map(({ id, name, colour, cash, plots, ready }) => ({
+      id,
+      name,
+      colour,
+      cash,
+      plot: plots[0],
+      ready,
+    })),
+  }
+  database((db) => {
+    db.prepare('UPDATE rooms SET snapshot = ? WHERE code = ?').run(JSON.stringify(old), code)
+    for (const column of ['from_plot', 'line_count', 'wells', 'rate'])
+      db.exec('ALTER TABLE ledger DROP COLUMN ' + column)
+  })
+  await start()
+  const migrated = await enter({ type: 'resume', code, token: a.token })
+  expect(migrated.room).toMatchObject({ phase: 'draw', active, revision, ledger: current.ledger })
+  expect(migrated.room.seats[0].plots).toEqual([1])
+  expect((await move(migrated, { type: 'draw' })).card).not.toBeNull()
+  expect(saved(code).deck).toHaveLength(32)
+})
+
+it('bounds shutdown and reopens the database with an unfinished browser request', async () => {
+  const socket = createConnection(Number(new URL(url).port), '127.0.0.1')
+  try {
+    await once(socket, 'connect')
+    socket.write('GET /health HTTP/1.1\r\nHost: localhost\r\n')
+    const closed = once(socket, 'close')
+    await server.close()
+    await closed
+    await start()
+    expect((await fetch(url + '/health')).ok).toBe(true)
+  } finally {
+    socket.destroy()
+  }
+}, 8000)

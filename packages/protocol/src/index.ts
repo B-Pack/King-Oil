@@ -7,7 +7,10 @@ export interface Seat {
   ready: boolean
   connected: boolean
   cash: number | null
-  plot: number | null
+  plots: number[]
+  eliminated: boolean
+  unpaid: number
+  company?: string
 }
 export interface Strike {
   siteId: string
@@ -15,11 +18,135 @@ export interface Strike {
   cost: number
   outcome: Outcome
   at: number
+  capped?: boolean
+}
+export type Phase =
+  | 'lobby'
+  | 'land'
+  | 'draw'
+  | 'declare'
+  | 'drill'
+  | 'purchase'
+  | 'end'
+  | 'fire'
+  | 'removePipes'
+  | 'debt'
+  | 'auction'
+  | 'finished'
+export interface Card {
+  kind: 'royalty' | 'depletion' | 'fire'
+  rate: number
+  max: number
+  purchase: boolean
+}
+export interface Pipe {
+  id: string
+  from: number
+  to: number
+}
+export interface Hold {
+  kind:
+    'drawOrder' | 'land' | 'card' | 'drill' | 'fire' | 'payment' | 'pipe' | 'sale' | 'lot' | 'retire' | 'fee'
+  at: number
+  message: string
+  plot?: number
+  fromPlot?: number
+  sites?: string[]
+}
+export interface Auction {
+  lots: number[]
+  index: number
+  leader: string | null
+  bid: number
+  passed: string[]
+  deadline: number
+  pausedAt: number | null
+}
+export interface Offer {
+  seller: string
+  buyer: string
+  plot: number
+  price: number
+  by: string
+}
+export type Category =
+  | 'opening'
+  | 'allocation'
+  | 'return'
+  | 'land'
+  | 'drill'
+  | 'pipeline'
+  | 'payment'
+  | 'royalty'
+  | 'depletion'
+  | 'trade'
+  | 'auction'
+  | 'bankruptcy'
+  | 'fee'
+export interface Debt {
+  amount: number
+  to: string
+  category: Category
+  plot: number | null
+  fromPlot?: number
+  count?: number
+  rate?: number
+  wells?: number
+}
+export interface LedgerRow {
+  sequence: number
+  turn: number
+  revision: number
+  category: Category
+  counterparty: string | null
+  plot: number | null
+  fromPlot?: number
+  count?: number
+  rate?: number
+  wells?: number
+  amount: number
+  balance: number
+}
+export interface Standing {
+  seatId: string
+  cash: number
+  land: number
+  plots: number
+  wells: number
+  pipes: number
+  netPipes: number
+  assets: number
+  unpaid: number
+  eliminated: boolean
+}
+export interface Frame {
+  turn: number
+  revision: number
+  event: string
+  bank: number
+  players: Standing[]
+  // Credit the driller even after a sale, fire or retirement.
+  drills?: Pick<Strike, 'seatId' | 'outcome'>[]
+}
+export interface Report {
+  reason: 'bank' | 'solvent'
+  winners: string[]
+  history: Frame[]
 }
 export interface Snapshot {
   code: string
   revision: number
-  phase: 'lobby' | 'land' | 'drill' | 'finished'
+  phase: Phase
+  hold: Hold | null
+  card: Card | null
+  remaining: number
+  closed: number[]
+  pipes: Pipe[]
+  debt: Debt | null
+  auction: Auction | null
+  offer: Offer | null
+  ledger: LedgerRow[]
+  report: Report | null
   paused: boolean
   publicCash: boolean
   bank: number
@@ -30,6 +157,17 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | { type: 'continue' }
+  | { type: 'draw' }
+  | { type: 'declare'; count: number }
+  | { type: 'end' }
+  | { type: 'pipe'; from: number; to: number }
+  | { type: 'fire'; sites: string[] }
+  | { type: 'removePipes'; ids: string[] }
+  | { type: 'offer'; buyer: string; seller: string; plot: number; price: number }
+  | { type: 'counter'; price: number }
+  | { type: 'accept' | 'cancelOffer' | 'bankrupt' | 'pay' | 'pass' }
+  | { type: 'bid'; amount: number }
   | { type: 'ready'; ready: boolean }
   | { type: 'start' }
   | { type: 'pause'; paused: boolean }
@@ -39,7 +177,7 @@ export type Action =
 export type Command = { id: string; revision: number; action: Action }
 export type Access =
   | { type: 'create'; publicCash: boolean }
-  | { type: 'join'; code: string; name: string; colour: Colour }
+  | { type: 'join'; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }
 export type Preview = { plot: number; siteId?: string } | null
 export type Reply =

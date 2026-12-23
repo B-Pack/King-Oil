@@ -3,8 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { mapRevision } from '@king/config'
-import { apply, host, openRoom, RuleError, type Game, type Posting } from '@king/engine'
-import type { Access, Command, Outcome } from '@king/protocol'
+import { apply, host, openRoom, RuleError, upgrade, type Game, type Posting } from '@king/engine'
+import type { Access, Category, Command, LedgerRow, Outcome } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
 export interface Session {
@@ -15,6 +15,22 @@ export interface Session {
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 const ttl = 7 * 24 * 60 * 60 * 1000
+
+export function auctionDeadline(game: Game) {
+  if (game.phase === 'auction' && !game.paused && !game.hold) return game.auction?.deadline
+}
+
+function context(at: number, connected: ReadonlySet<string>, settings: number[]) {
+  return {
+    at,
+    connected,
+    random: (upperExclusive: number) => randomInt(upperExclusive),
+    drill({ ring, slot }: { ring: number; slot: number }) {
+      const outcome = discs.drill({ ring, slot }, settings) as Outcome
+      return { outcome, cost: discs.costs[outcome] }
+    },
+  }
+}
 
 // Keep the event log independent of the replaceable snapshot. The event rows also
 // serve as receipts for replay. The stored revision is the original success ack.
@@ -48,9 +64,18 @@ export class Store {
         room TEXT NOT NULL, revision INTEGER NOT NULL, category TEXT NOT NULL,
         participant TEXT NOT NULL, counterparty TEXT, plot INTEGER, amount INTEGER NOT NULL,
         balance INTEGER NOT NULL CHECK(balance >= 0),
+        from_plot INTEGER, line_count INTEGER, rate INTEGER, wells INTEGER,
         FOREIGN KEY(room, revision) REFERENCES events ON DELETE CASCADE
       ) STRICT;
+      CREATE INDEX IF NOT EXISTS ledger_history ON ledger(room, participant, sequence DESC);
+      CREATE INDEX IF NOT EXISTS ledger_event ON ledger(room, revision);
     `)
+    // Existing saves predate pipelines. Keep their ordered receipts and balances intact.
+    const columns = this.db.prepare('PRAGMA table_info(ledger)').all()
+    for (const field of ['from_plot', 'line_count', 'rate', 'wells']) {
+      if (!columns.some((column) => column.name === field))
+        this.db.exec('ALTER TABLE ledger ADD COLUMN ' + field + ' INTEGER')
+    }
     this.expire()
   }
 
@@ -88,7 +113,7 @@ export class Store {
     if (row.simulation !== discs.version || row.map_revision !== String(mapRevision))
       throw new RuleError('This save needs its original board version.')
     return {
-      game: JSON.parse(String(row.snapshot)) as Game,
+      game: upgrade(JSON.parse(String(row.snapshot)) as Game),
       settings: JSON.parse(String(row.settings)) as number[],
     }
   }
@@ -97,24 +122,76 @@ export class Store {
     return this.load(code).game
   }
 
-  private record(
-    game: Game,
-    entries: Posting[],
-    actor: string,
-    id: string,
-    action: string,
-    turn: number,
-    at: number,
-  ) {
+  ledger(code: string, actor: string): LedgerRow[] {
+    // Filter inside SQLite. The TV has no postings and receives no ledger.
+    if (actor === host) return []
+    return this.db
+      .prepare(
+        `SELECT l.sequence, e.turn, l.revision, l.category, l.counterparty, l.plot,
+                       l.from_plot, l.line_count, l.rate, l.wells, l.amount, l.balance
+                FROM ledger AS l JOIN events AS e USING (room, revision)
+                WHERE l.room = ? AND l.participant = ? ORDER BY l.sequence DESC`,
+      )
+      .all(code, actor)
+      .map((row) => ({
+        sequence: Number(row.sequence),
+        turn: Number(row.turn),
+        revision: Number(row.revision),
+        category: row.category as Category,
+        counterparty: row.counterparty as string | null,
+        plot: row.plot as number | null,
+        fromPlot: row.from_plot === null ? undefined : Number(row.from_plot),
+        count: row.line_count === null ? undefined : Number(row.line_count),
+        rate: row.rate === null ? undefined : Number(row.rate),
+        wells: row.wells === null ? undefined : Number(row.wells),
+        amount: Number(row.amount),
+        balance: Number(row.balance),
+      }))
+  }
+
+  auctionRooms() {
+    return this.db
+      .prepare(
+        `SELECT code FROM rooms WHERE simulation = ? AND map_revision = ?
+                AND json_extract(snapshot, '$.phase') = 'auction'`,
+      )
+      .all(discs.version, String(mapRevision))
+      .map((row) => String(row.code))
+  }
+
+  // The timer is a wakeup only. Read the current lot again under the write lock
+  // so a pause, an extension, or a previously committed win cannot settle twice.
+  settleAuction(code: string, connected: ReadonlySet<string>) {
+    return this.transaction(() => {
+      const { game, settings } = this.load(code)
+      const at = Date.now()
+      const deadline = auctionDeadline(game)
+      if (deadline === undefined || at < deadline) return { game, settled: false }
+      const action = { type: 'expire' } as const
+      const result = apply(game, 'system', action, context(at, connected, settings))
+      this.record(
+        result.game,
+        result.entries,
+        'system',
+        'expire-' + game.revision,
+        JSON.stringify(action),
+        at,
+      )
+      return { game: result.game, settled: true }
+    })
+  }
+
+  private record(game: Game, entries: Posting[], actor: string, id: string, action: string, at: number) {
     this.db
       .prepare('UPDATE rooms SET snapshot = ?, touched = ? WHERE code = ?')
       .run(JSON.stringify(game), at, game.code)
     this.db
       .prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?)')
-      .run(game.code, game.revision, turn, actor, id, action, at)
+      .run(game.code, game.revision, game.turn, actor, id, action, at)
     const post = this.db.prepare(`INSERT INTO ledger
-      (room, revision, category, participant, counterparty, plot, amount, balance)
-      VALUES (?,?,?,?,?,?,?,?)`)
+      (room, revision, category, participant, counterparty, plot, amount, balance,
+       from_plot, line_count, rate, wells)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
     for (const e of entries)
       post.run(
         game.code,
@@ -125,6 +202,10 @@ export class Store {
         e.plot,
         e.amount,
         e.balance,
+        e.fromPlot ?? null,
+        e.count ?? null,
+        e.rate ?? null,
+        e.wells ?? null,
       )
   }
 
@@ -161,18 +242,12 @@ export class Store {
             at,
           )
       } else {
-        state = apply(this.read(request.code), actor, request, {
-          at,
-          connected: new Set(),
-          tieBreak: 0,
-          drill() {
-            throw new Error('No drilling in lobby')
-          },
-        })
+        const { game, settings } = this.load(request.code)
+        state = apply(game, actor, request, context(at, new Set(), settings))
       }
       const token = randomBytes(32).toString('base64url')
       this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(state.game.code, actor, digest(token))
-      this.record(state.game, state.entries, actor, randomUUID(), JSON.stringify(request), 0, at)
+      this.record(state.game, state.entries, actor, randomUUID(), JSON.stringify(request), at)
       return { game: state.game, actor, token }
     })
   }
@@ -191,20 +266,14 @@ export class Store {
       if (game.revision !== command.revision) throw new RuleError('The board changed. Try again.')
 
       const at = Date.now()
-      const result = apply(game, actor, command.action, {
-        at,
-        connected,
-        tieBreak: command.action.type === 'buy' ? (randomInt(2) as 0 | 1) : 0,
-        drill({ ring, slot }) {
-          const outcome = discs.drill({ ring, slot }, settings) as Outcome
-          return { outcome, cost: discs.costs[outcome] }
-        },
-      })
+      const deadline = auctionDeadline(game)
+      if (deadline !== undefined && at >= deadline) throw new RuleError('Bidding has closed.')
+      const result = apply(game, actor, command.action, context(at, connected, settings))
       if (command.action.type === 'remove')
         this.db
           .prepare('DELETE FROM credentials WHERE room = ? AND actor = ?')
           .run(code, command.action.seatId)
-      this.record(result.game, result.entries, actor, command.id, payload, game.turn, at)
+      this.record(result.game, result.entries, actor, command.id, payload, at)
       return { game: result.game, revision: result.game.revision, replay: false }
     })
   }

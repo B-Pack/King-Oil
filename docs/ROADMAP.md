@@ -1,6 +1,6 @@
 # Development roadmap
 
-1. **Playable local review.** Trace the board and audit the provisional projection. Connect a host TV and two phones, ready, buy land, preview and confirm a drill. Persist the result, cost and next turn. Verify refresh and process restart. Capture review screens. Pause for owner feedback.
-2. **Complete game.** Refine calibration from physical measurements. Verify the deck. Implement finite-bank play, declaration, fire, pipes, private negotiation, bankruptcy, auctions, illustrated rules, ledger and postgame. Run the release checks in the brief, including both endings and restart during auctions.
-3. **Release rehearsal.** Verify two displays and four phones across networks, reconnection, privacy, accessibility, touch, performance and recovery from backups. Prepare separate Pages and multi-architecture image publication behind explicit authorization.
-4. **Future options.** Offline pass-and-play, bots restricted to public and own information, installation, history and replay.
+1. **Local review complete.** Published the reviewed 3D table, two controllers, drill, recovery and survey as the separate [milestone-1 branch](https://github.com/B-Pack/King-Oil/tree/milestone-1).
+2. **Full local game implemented.** Two to four seats, animated first pick, active-player confirmation, Wildcat deck, finite cash, multi-property drilling, fire, trading, pipelines, auctions, bank history, rulebook and postgame report. The supplied simulator remains provisional pending measurements on a physical copy. See [design decisions](GAME_DESIGN.md) for the assumptions.
+3. **Next review and release rehearsal.** Gather feedback and physical readings, exercise two simultaneous displays and four physical controllers across networks, test Safari, device sleep, 4K performance, keyboard access, accessibility and remote recovery. Review privacy and rehearse a cold restore. Handle deployment separately and only with explicit approval.
+4. **Later options.** Offline pass-and-play, player-visible bots, installable app, history and replay.

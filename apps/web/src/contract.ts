@@ -1,5 +1,8 @@
 import type { Action, Preview, Snapshot, Strike } from '@king/protocol'
 export interface ScreenProps {
+  vibration: boolean
+  reduced: boolean
+  awaitingDraw: boolean
   room: Snapshot
   seatId: string | null
   connected: boolean

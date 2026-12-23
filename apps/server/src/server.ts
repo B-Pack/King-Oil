@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import type { Socket as NetworkSocket } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,7 +7,7 @@ import express from 'express'
 import { Server, type Socket } from 'socket.io'
 import { host, RuleError, validatePreview, type Game } from '@king/engine'
 import type { Ack, ClientEvents, ServerEvents } from '@king/protocol'
-import { Store, type Session } from './store'
+import { auctionDeadline, Store, type Session } from './store'
 import * as wire from './wire'
 import { socketConfig } from './config'
 
@@ -57,6 +58,13 @@ export function createGameServer(path: string, options = socketConfig({})) {
   })
   app.use(express.static(web))
   const http = createServer(app)
+  // Track upgrades too. A half-open browser connection can otherwise keep
+  // http.close() pending long after the last committed game command.
+  const connections = new Set<NetworkSocket>()
+  http.on('connection', (socket) => {
+    connections.add(socket)
+    socket.once('close', () => connections.delete(socket))
+  })
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
     maxHttpBufferSize: 8192,
@@ -73,6 +81,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
 
   const sessions = new Map<Client, Session>()
   const previews = new Map<string, { source: Client; timer: NodeJS.Timeout }>()
+  const auctions = new Map<string, { deadline: number; timer: NodeJS.Timeout }>()
   const limits = new Map<string, () => boolean>()
   const sweep = setInterval(() => {
     limits.clear()
@@ -93,10 +102,14 @@ export function createGameServer(path: string, options = socketConfig({})) {
     return new Set(members(code).map(([, session]) => session.actor))
   }
 
+  function view(game: Game, actor: string, present = connected(game.code)) {
+    return wire.snapshot(game, actor, present, store.ledger(game.code, actor))
+  }
+
   function publish(game: Game) {
     const present = connected(game.code)
     for (const [client, session] of members(game.code))
-      client.emit('snapshot', wire.snapshot(game, session.actor, present))
+      client.emit('snapshot', view(game, session.actor, present))
   }
 
   function clearPreview(code: string) {
@@ -105,6 +118,36 @@ export function createGameServer(path: string, options = socketConfig({})) {
     clearTimeout(current.timer)
     previews.delete(code)
     for (const [client] of members(code)) client.emit('preview', null)
+  }
+
+  function schedule(code: string, deadline?: number) {
+    clearTimeout(auctions.get(code)?.timer)
+    auctions.delete(code)
+    if (deadline === undefined) return
+    const timer = setTimeout(() => wake(code), Math.max(1, deadline - Date.now()))
+    auctions.set(code, { deadline, timer: timer.unref() })
+  }
+
+  function wake(code: string) {
+    try {
+      const { game, settled } = store.settleAuction(code, connected(code))
+      schedule(code, auctionDeadline(game))
+      if (settled) {
+        clearPreview(code)
+        publish(game)
+      }
+    } catch (error) {
+      if (error instanceof RuleError) return schedule(code)
+      console.error('Could not settle auction. Retrying.')
+      schedule(code, Date.now() + 1000)
+    }
+  }
+
+  // A restart or a busy event loop must not give late bids an extra window.
+  for (const code of store.auctionRooms()) wake(code)
+  function checkDeadline(code: string) {
+    const pending = auctions.get(code)
+    if (pending && pending.deadline <= Date.now()) wake(code)
   }
 
   function detach(client: Client) {
@@ -143,6 +186,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
       const parsed = wire.access.safeParse(input)
       if (!parsed.success) return ack({ ok: false, error: 'Check the room code and player details.' })
       try {
+        if (parsed.data.type === 'resume') checkDeadline(parsed.data.code)
         const { game, actor, token } = store.access(parsed.data)
         detach(client)
         sessions.set(client, { code: game.code, actor })
@@ -151,7 +195,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
           token,
           revision: game.revision,
           seatId: actor === host ? undefined : actor,
-          snapshot: wire.snapshot(game, actor, connected(game.code)),
+          snapshot: view(game, actor),
         })
         publish(game)
       } catch (error) {
@@ -167,8 +211,10 @@ export function createGameServer(path: string, options = socketConfig({})) {
       const parsed = wire.command.safeParse(input)
       if (!parsed.success) return ack({ ok: false, error: 'Invalid command.' })
       try {
+        checkDeadline(session.code)
         const { game, revision, replay } = store.command(session, parsed.data, connected(session.code))
         if (!replay) {
+          schedule(session.code, auctionDeadline(game))
           const { action } = parsed.data
           if (action.type === 'remove') {
             for (const [other, participant] of members(session.code)) {
@@ -188,10 +234,10 @@ export function createGameServer(path: string, options = socketConfig({})) {
         let game: Game | undefined
         try {
           game = store.read(session.code)
+          client.emit('snapshot', view(game, session.actor))
         } catch {
           return reject(ack, error)
         }
-        client.emit('snapshot', wire.snapshot(game, session.actor, connected(session.code)))
         reject(ack, error, game.revision)
       }
     })
@@ -223,8 +269,17 @@ export function createGameServer(path: string, options = socketConfig({})) {
     async close() {
       clearInterval(sweep)
       for (const { timer } of previews.values()) clearTimeout(timer)
-      await io.close()
-      store.close()
+      for (const { timer } of auctions.values()) clearTimeout(timer)
+      const deadline = setTimeout(() => {
+        for (const socket of connections) socket.destroy()
+      }, 1000)
+      try {
+        await io.close()
+      } finally {
+        clearTimeout(deadline)
+        for (const socket of connections) socket.destroy()
+        store.close()
+      }
     },
   }
 }
