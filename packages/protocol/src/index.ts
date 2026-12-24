@@ -1,6 +1,9 @@
 export type Colour = 'red' | 'blue' | 'yellow' | 'white'
 export type Outcome = 'shallow' | 'medium' | 'deep' | 'dry'
+export type Difficulty = 'easy' | 'medium' | 'hard'
+export type BotSpeed = 'normal' | 'fast'
 export interface Seat {
+  bot?: Difficulty
   id: string
   name: string
   colour: Colour
@@ -134,6 +137,8 @@ export interface Report {
   history: Frame[]
 }
 export interface Snapshot {
+  solo?: boolean
+  botSpeed?: BotSpeed
   code: string
   revision: number
   phase: Phase
@@ -157,6 +162,9 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | { type: 'addBot'; difficulty: Difficulty }
+  | { type: 'setBot'; seatId: string; difficulty: Difficulty }
+  | { type: 'botSpeed'; speed: BotSpeed }
   | { type: 'continue' }
   | { type: 'draw' }
   | { type: 'declare'; count: number }
@@ -176,6 +184,15 @@ export type Action =
   | { type: 'drill'; siteId: string }
 export type Command = { id: string; revision: number; action: Action }
 export type Access =
+  | {
+      type: 'solo'
+      name: string
+      colour: Colour
+      company?: string
+      publicCash: boolean
+      bots: Difficulty[]
+      speed?: BotSpeed
+    }
   | { type: 'create'; publicCash: boolean }
   | { type: 'join'; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }

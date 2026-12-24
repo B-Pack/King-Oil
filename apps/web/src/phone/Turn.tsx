@@ -12,6 +12,7 @@ import {
   wells,
 } from '@king/config'
 import type { Hold, Preview, Snapshot, Strike } from '@king/protocol'
+import { useBoardSelection } from '../BoardSelection'
 import type { ScreenProps } from '../contract'
 import { DrawOrder, Wildcat } from '../DrawOrder'
 import { Engraving } from '../Engraving'
@@ -19,6 +20,7 @@ import { FieldMap } from './Map'
 import {
   type Controls,
   type Table,
+  Computer,
   Intro,
   Result,
   counts,
@@ -26,6 +28,8 @@ import {
   money,
   player,
   plotOf,
+  watchingEvent,
+  watchingPhase,
   wellCount,
 } from './shared'
 
@@ -46,6 +50,7 @@ const captions: Record<Hold['kind'], string> = {
 export function Intermission({ room, me, act, disabled, awaitingDraw, animation }: Table) {
   const hold = room.hold!
   const mine = room.active === me.id
+  const active = player(room, room.active)
   const last = room.strikes.at(-1)
   const order = hold.kind === 'drawOrder'
   const siteId = hold.kind === 'drill' ? last?.siteId : undefined
@@ -82,7 +87,9 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
             <b>
               {siteId && !room.debt
                 ? 'Site ' + siteId + ' · ' + (last?.outcome === 'dry' ? 'Capped' : 'Producing')
-                : hold.message}
+                : !mine && active
+                  ? watchingEvent(room, active)
+                  : hold.message}
             </b>
             {room.remaining > 0 && <small>{remainingText(room)} committed</small>}
           </div>
@@ -98,8 +105,10 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
           >
             Continue <ChevronRight size={20} />
           </button>
+        ) : active?.bot ? (
+          <p>{room.paused ? 'Computer turn paused.' : 'The computer will continue automatically.'}</p>
         ) : (
-          <p aria-live="polite">Waiting for {player(room, room.active)?.name} to continue.</p>
+          <p aria-live="polite">Waiting for {active?.name} to continue.</p>
         ))}
     </section>
   )
@@ -127,7 +136,9 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
         : mine
           ? 'Current Wildcat'
           : active
-            ? active.name + '’s turn'
+            ? active.bot
+              ? watchingPhase[phase]
+              : active.name + '’s turn'
             : 'Wildcat deck'
   return (
     <section className="ph-section">
@@ -197,7 +208,13 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
           {remainingText(room)} remaining <ChevronRight />
         </button>
       ) : (
-        <p>{!mine && active ? 'Waiting for ' + active.name + '.' : 'Follow the turn on the table.'}</p>
+        <p>
+          {!mine && active
+            ? active.bot
+              ? watchingEvent(room, active)
+              : 'Waiting for ' + active.name + '.'
+            : 'Follow the turn on the table.'}
+        </p>
       )}
     </section>
   )
@@ -235,6 +252,18 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
     setSelected(p)
     preview(p)
   }
+  useBoardSelection(({ plot, siteId }) => {
+    if (disabled) return false
+    if (buying) {
+      if (!choices.some((choice) => choice.plot === plot)) return false
+      choose({ plot })
+    } else {
+      if (!open.some((site) => site.plot === plot && site.id === siteId)) return false
+      setFocus(plot)
+      choose({ plot, siteId })
+    }
+    return true
+  })
   function cycle(step: number) {
     const index = choices.findIndex((p) => p.plot === selected?.plot && p.siteId === selected.siteId)
     const next =
@@ -259,9 +288,11 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
       >
         {buying ? (
           <p>
-            {choices.length
-              ? 'Tap a vacant plot to check its price and open sites.'
-              : 'No vacant properties remain.'}
+            {!choices.length
+              ? 'No vacant properties remain.'
+              : room.solo
+                ? 'Select a vacant plot on either map to see its price.'
+                : 'Tap a vacant plot to check its price and open sites.'}
           </p>
         ) : available.length > 1 ? (
           <label className="ph-field">
@@ -283,10 +314,14 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
               ))}
             </select>
           </label>
-        ) : last ? (
+        ) : last && (!room.solo || last.seatId === me.id) ? (
           <Result room={room} strike={last} compact />
         ) : (
-          <p>Tap an open site to preview it on the table.</p>
+          <p>
+            {room.solo
+              ? 'Select an open site on either map, then confirm.'
+              : 'Tap an open site to preview it on the table.'}
+          </p>
         )}
       </Intro>
       <FieldMap
@@ -452,6 +487,7 @@ export function Fire({ room, me, act, disabled, preview }: Table) {
 }
 
 export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { strike: Strike }) {
+  const driller = player(room, strike.seatId)
   const revealAt = strike.at + duration / 2
   const [revealed, setRevealed] = useState(() => now() >= revealAt)
   const button = useRef<HTMLButtonElement>(null)
@@ -464,12 +500,14 @@ export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { st
     button.current?.focus()
   }, [])
   return (
-    <div className="ph-reveal" role="dialog" aria-label="Drilling" aria-modal="true">
+    <div className="ph-reveal" role="dialog" aria-label="Drilling" aria-modal={!room.solo}>
       <div>
         <Intro
           label={'Plot ' + plotOfSite(strike.siteId) + ' · Site ' + strike.siteId}
-          title={player(room, strike.seatId)?.name + ' is drilling'}
-        />
+          title={driller?.name + ' is drilling'}
+        >
+          {driller?.bot && <Computer bot={driller.bot} />}
+        </Intro>
         <div aria-live="polite">
           {revealed ? (
             <Result room={room} strike={strike} />

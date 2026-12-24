@@ -33,6 +33,7 @@ import {
   type Context,
   type Posting,
 } from './state'
+export { chooseBotAction } from './bot'
 export { openRoom, upgrade, host, RuleError, type Context, type Game, type Move, type Posting } from './state'
 
 function activePlayer(game: Game, actor: string) {
@@ -275,9 +276,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
 
   check(phase !== 'finished', 'The game is over.')
-  if (move.type === 'pause') {
+  const controlsTable = actor === host || (game.solo && seats.some((s) => s.id === actor && !s.bot))
+  if (move.type === 'botSpeed') {
+    check(controlsTable && seats.some((s) => s.bot), 'Only the host can set the computer pace.')
+    check(move.speed === 'fast' || move.speed === 'normal', 'Invalid computer pace.')
+    game.botSpeed = move.speed
+  } else if (move.type === 'pause') {
     check(
-      actor === host && phase !== 'lobby' && game.paused !== move.paused,
+      controlsTable && phase !== 'lobby' && game.paused !== move.paused,
       'Only the host can pause or resume a live game.',
     )
     if (auction && !hold) {
@@ -351,22 +357,39 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     } else if (phase === 'lobby') {
       switch (move.type) {
+        case 'setBot': {
+          const computer = seats.find((s) => s.id === move.seatId && s.bot)
+          check(actor === host && computer, 'Only the host may adjust computer opponents.')
+          check(['easy', 'medium', 'hard'].includes(move.difficulty), 'Invalid computer difficulty.')
+          computer.bot = move.difficulty
+          break
+        }
+        case 'addBot':
         case 'join': {
-          check(seats.length < 4 && !seats.some((p) => p.id === actor), 'This room is full.')
-          check(!seats.some((s) => s.colour === move.colour), 'That colour is taken. Pick another.')
-          check(!seats.some((s) => s.name.toLowerCase() === move.name.toLowerCase()), 'That name is taken.')
-          seats.push({
-            id: actor,
-            colour: move.colour,
-            name: move.name,
-            company: move.company,
-            ready: false,
-            cash: 0,
-            plots: [],
-            eliminated: false,
-            unpaid: 0,
-          })
-          pay(bank, { to: actor, amount: startingCash, category: 'allocation', plot: null })
+          check(seats.length < 4, 'This room is full.')
+          let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'bot'>
+          if (move.type === 'join') {
+            check(!game.solo || seats.length === 0, 'Solo games cannot be joined.')
+            const { name, colour, company } = move
+            seat = { id: actor, name, colour, company }
+          } else {
+            check(actor === host && ctx.newSeatId, 'Only the host may add computers.')
+            check(seats.filter((s) => s.bot).length < 3, 'Leave a seat for a human player.')
+            check(['easy', 'medium', 'hard'].includes(move.difficulty), 'Invalid computer difficulty.')
+            // Keep the default red free for a joining player as long as possible.
+            const colour = (['white', 'yellow', 'blue', 'red'] as const).find(
+              (c) => !seats.some((s) => s.colour === c),
+            )!
+            const name = ['Tex', 'Pearl', 'Roy', 'Belle'].find(
+              (n) => !seats.some((s) => s.name.toLowerCase() === n.toLowerCase()),
+            )!
+            seat = { id: ctx.newSeatId(), name, colour, bot: move.difficulty }
+          }
+          check(!seats.some((s) => s.id === seat.id), 'Already seated.')
+          check(!seats.some((s) => s.colour === seat.colour), 'That colour is taken. Pick another.')
+          check(!seats.some((s) => s.name.toLowerCase() === seat.name.toLowerCase()), 'That name is taken.')
+          seats.push({ ...seat, ready: !!seat.bot, cash: 0, plots: [], eliminated: false, unpaid: 0 })
+          pay(bank, { to: seat.id, amount: startingCash, category: 'allocation', plot: null })
           break
         }
         case 'remove': {
@@ -377,13 +400,15 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           break
         }
         case 'ready':
-          check(me, 'Only players in the lobby can ready up.')
+          check(me && !me.bot, 'Only human players in the lobby can ready up.')
           me.ready = move.ready
           break
         case 'start': {
-          check(actor === host || seats[0]?.id === actor, 'Only the host or first player can start.')
+          const firstHuman = seats.find((s) => !s.bot)
+          check(firstHuman, 'At least one human player must join.')
+          check(actor === host || firstHuman.id === actor, 'Only the host or first player can start.')
           check(
-            seats.length >= 2 && seats.every((p) => p.ready && ctx.connected.has(p.id)),
+            seats.length >= 2 && seats.every((p) => p.ready && (p.bot || ctx.connected.has(p.id))),
             'All players must be connected and ready.',
           )
           const first = seats[ctx.random(seats.length)]

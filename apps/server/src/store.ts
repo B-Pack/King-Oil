@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { mapRevision } from '@king/config'
-import { apply, host, openRoom, RuleError, upgrade, type Game, type Posting } from '@king/engine'
+import { apply, host, openRoom, RuleError, upgrade, type Game, type Move, type Posting } from '@king/engine'
 import type { Access, Category, Command, LedgerRow, Outcome } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
@@ -24,6 +24,7 @@ function context(at: number, connected: ReadonlySet<string>, settings: number[])
   return {
     at,
     connected,
+    newSeatId: randomUUID,
     random: (upperExclusive: number) => randomInt(upperExclusive),
     drill({ ring, slot }: { ring: number; slot: number }) {
       const outcome = discs.drill({ ring, slot }, settings) as Outcome
@@ -224,31 +225,55 @@ export class Store {
 
       const at = Date.now()
       const actor = request.type === 'create' ? host : randomUUID()
-      let state: { game: Game; entries: Posting[] }
-      if (request.type === 'create') {
+      // A solo table has no host credential. Record the same seats, payments,
+      // readiness and first draw as a hosted table, all in this one transaction.
+      let game: Game
+      const commit = (
+        who: string,
+        action: Move | Exclude<Access, { type: 'resume' }>,
+        result: { game: Game; entries: Posting[] },
+      ) => {
+        this.record(result.game, result.entries, who, randomUUID(), JSON.stringify(action), at)
+        return result.game
+      }
+      if (request.type === 'join') {
+        const loaded = this.load(request.code)
+        game = commit(
+          actor,
+          request,
+          apply(loaded.game, actor, request, context(at, new Set(), loaded.settings)),
+        )
+      } else {
         let code: string
         do {
           code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
         } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
-        state = openRoom(code, request.publicCash)
+        const settings = discs.newSettings()
+        const opening = openRoom(code, request.publicCash)
+        game = opening.game
+        if (request.type === 'solo') {
+          game.solo = true
+          game.botSpeed = request.speed ?? 'normal'
+        }
         this.db
           .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
-          .run(
-            code,
-            JSON.stringify(state.game),
-            JSON.stringify(discs.newSettings()),
-            discs.version,
-            String(mapRevision),
-            at,
-          )
-      } else {
-        const { game, settings } = this.load(request.code)
-        state = apply(game, actor, request, context(at, new Set(), settings))
+          .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
+        commit(host, request, opening)
+        if (request.type === 'solo') {
+          const ctx = context(at, new Set([actor]), settings)
+          const step = (who: string, action: Move) => {
+            game = commit(who, action, apply(game, who, action, ctx))
+          }
+          const { name, colour, company, bots } = request
+          step(actor, { type: 'join', name, colour, company })
+          step(actor, { type: 'ready', ready: true })
+          for (const difficulty of bots) step(host, { type: 'addBot', difficulty })
+          step(actor, { type: 'start' })
+        }
       }
       const token = randomBytes(32).toString('base64url')
-      this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(state.game.code, actor, digest(token))
-      this.record(state.game, state.entries, actor, randomUUID(), JSON.stringify(request), at)
-      return { game: state.game, actor, token }
+      this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(game.code, actor, digest(token))
+      return { game, actor, token }
     })
   }
 

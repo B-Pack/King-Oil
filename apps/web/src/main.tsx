@@ -1,10 +1,24 @@
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BookOpen, Check, Minus, Plus, RotateCcw, Scan, Settings, Volume2, VolumeX, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Minus,
+  Plus,
+  RotateCcw,
+  Scan,
+  Settings,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
 import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
 import { useSession, preview, send, leave, now, resume, saved, warn } from './session'
-import { Inspect, GamePanel, Join, Title } from './Panel'
+import { Inspect, GamePanel, SoloBoardStatus, Title } from './Panel'
+import { PlayerSetup } from './Setup'
+import { BoardSelection, type BoardPick } from './BoardSelection'
 import { Guide } from './Guide'
 import { Report, useReport } from './Report'
 import { Motion, useDrawing } from './DrawOrder'
@@ -17,6 +31,7 @@ import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-600.css'
 import '@fontsource/dm-sans/latin-700.css'
 import './style.css'
+import './solo.css'
 
 const Board = lazy(() => import('./board/Board'))
 const Phone = lazy(() => import('./phone/Phone'))
@@ -70,6 +85,17 @@ function Wood() {
   )
 }
 
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setMatches(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
 function App() {
   const { room, seatId, connected, error, target } = useSession()
   const [prefs, setPrefs] = useState<Prefs>(() => ({
@@ -81,8 +107,12 @@ function App() {
   const [selection, select] = useState<Preview>(null)
   const [view, move] = useState<BoardProps['view']>({ mode: 'reset', key: 0 })
   const [skipped, skipTo] = useState(0)
-  const [narrow] = useState(() => window.matchMedia('(max-width:720px)').matches)
+  const narrow = useMediaQuery('(max-width: 720px)')
+  const onePane = useMediaQuery('(max-width: 880px), (max-aspect-ratio: 11/10)')
   const [explore, setExplore] = useState(false)
+  const [boardOpen, setBoardOpen] = useState(false)
+  const boardTrigger = useRef<HTMLElement | null>(null)
+  const picker = useRef<BoardPick | null>(null)
   const awaitingDraw = useDrawing(room, prefs.reduced)
   const report = useReport()
   const complete = room?.phase === 'finished' && !!room.report
@@ -93,7 +123,8 @@ function App() {
     } else useReport.getState().close()
   }, [complete])
   const last = room?.hold?.kind === 'drill' ? room.strikes.at(-1) : undefined
-  const duration = prefs.fast ? 1800 : 5000
+  const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
+  const duration = prefs.fast || fastBot ? 1800 : 5000
   const animation = last && last.at !== skipped && !prefs.reduced && now() < last.at + duration ? last : null
   const skip = () => skipTo(last?.at || 0)
   useEffect(() => {
@@ -105,6 +136,7 @@ function App() {
     const change = () => {
       navigate(location.hash)
       select(null)
+      setExplore(false)
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
@@ -123,13 +155,27 @@ function App() {
   useEffect(() => {
     select(null)
   }, [room?.revision])
+  useEffect(() => {
+    setBoardOpen(false)
+  }, [room?.code, onePane, room?.auction?.index, room?.offer?.by, complete])
+  function openBoard() {
+    if (document.activeElement instanceof HTMLElement) boardTrigger.current = document.activeElement
+    setBoardOpen(true)
+  }
+  useEffect(() => {
+    if (boardOpen) return
+    boardTrigger.current?.focus()
+    boardTrigger.current = null
+  }, [boardOpen])
   const toggle = (key: keyof Prefs) => {
     const value = { ...prefs, [key]: !prefs[key] }
     localStorage.setItem(prefsKey, JSON.stringify(value))
     setPrefs(value)
   }
   const controls = { settings: () => setModal('settings'), rules: () => setModal('rules') }
-  const active = target || selection
+  const solo = !!room?.solo && !!seatId
+  const active = solo ? (selection ?? target) : (target ?? selection)
+  const configuring = !room && route === '#/solo'
   const joining = !room && route.startsWith('#/join')
   const resuming = !room && route.startsWith('#/room/') && saved()?.code === route.slice(7)
   const screen: ScreenProps | null = room
@@ -141,7 +187,12 @@ function App() {
         reduced: prefs.reduced,
         connected,
         send,
-        preview,
+        preview: solo
+          ? (picked) => {
+              select(null)
+              preview(picked)
+            }
+          : preview,
         target,
         exit: leave,
         animation,
@@ -152,7 +203,21 @@ function App() {
       }
     : null
   const tv = !!room && !seatId
-  const showBoard = tv || !narrow || explore
+  const showBoard = solo ? !onePane || boardOpen : tv || !narrow || explore
+  const controller = screen && seatId && (
+    <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
+      <Phone {...screen} boardToggle={solo && onePane ? openBoard : undefined} />
+    </Suspense>
+  )
+  const desk = solo
+    ? onePane
+      ? 'solo single-pane'
+      : 'solo split'
+    : tv
+      ? 'live'
+      : configuring
+        ? 'configuring'
+        : ''
   const camera = (mode: BoardProps['view']['mode'], name: string, icon: ReactNode) => (
     <button
       aria-label={name}
@@ -167,10 +232,8 @@ function App() {
   )
   return (
     <Motion.Provider value={prefs.reduced}>
-      {screen && seatId ? (
-        <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
-          <Phone {...screen} />
-        </Suspense>
+      {controller && !solo ? (
+        controller
       ) : resuming ? (
         <div className="loading">
           <div>
@@ -182,51 +245,79 @@ function App() {
         </div>
       ) : (
         <>
-          <Wood />
+          {(!solo || showBoard) && <Wood />}
           {joining ? (
             <main className="join-wrap">
-              <Join code={route.split('/')[2]?.toUpperCase() ?? ''} />
+              <PlayerSetup mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
             </main>
           ) : (
-            <main className={'desk' + (tv ? ' live' : '') + (showBoard ? '' : ' compact')}>
-              <nav className="utility" aria-label="Table settings">
-                {tv && (
-                  <button onClick={controls.rules} title="How to play" aria-label="How to play">
-                    <BookOpen />
+            <div className={'desk ' + desk} role={solo ? undefined : 'main'}>
+              {!solo && (
+                <nav className="utility" aria-label="Table settings">
+                  {tv && (
+                    <button onClick={controls.rules} title="How to play" aria-label="How to play">
+                      <BookOpen />
+                    </button>
+                  )}
+                  <button
+                    aria-label={prefs.muted ? 'Unmute' : 'Mute'}
+                    title={prefs.muted ? 'Unmute' : 'Mute'}
+                    onClick={() => toggle('muted')}
+                  >
+                    {prefs.muted ? <VolumeX /> : <Volume2 />}
                   </button>
-                )}
-                <button
-                  aria-label={prefs.muted ? 'Unmute' : 'Mute'}
-                  title={prefs.muted ? 'Unmute' : 'Mute'}
-                  onClick={() => toggle('muted')}
-                >
-                  {prefs.muted ? <VolumeX /> : <Volume2 />}
-                </button>
-                <button aria-label="Settings" title="Settings" onClick={controls.settings}>
-                  <Settings />
-                </button>
-              </nav>
-              <div className="left">
-                {room ? (
-                  <GamePanel
-                    reduced={prefs.reduced}
-                    room={room}
-                    exit={leave}
-                    animation={animation}
-                    skip={skip}
-                    duration={duration}
-                  />
-                ) : (
-                  <Title rules={controls.rules} publicCash={prefs.publicCash} />
-                )}
-                {!showBoard && (
-                  <button className="peek" onClick={() => setExplore(true)}>
-                    Explore 3D board
+                  <button aria-label="Settings" title="Settings" onClick={controls.settings}>
+                    <Settings />
                   </button>
-                )}
-              </div>
+                </nav>
+              )}
+              {solo ? (
+                <div className="solo-controller" hidden={onePane && boardOpen}>
+                  <BoardSelection.Provider value={picker}>{controller}</BoardSelection.Provider>
+                </div>
+              ) : (
+                <div className="left">
+                  {room ? (
+                    <GamePanel
+                      reduced={prefs.reduced}
+                      room={room}
+                      exit={leave}
+                      animation={animation}
+                      skip={skip}
+                      duration={duration}
+                    />
+                  ) : configuring ? (
+                    <PlayerSetup mode="solo" publicCash={prefs.publicCash} />
+                  ) : (
+                    <Title rules={controls.rules} publicCash={prefs.publicCash} />
+                  )}
+                  {!showBoard && !configuring && (
+                    <button className="peek" onClick={() => setExplore(true)}>
+                      Explore 3D board
+                    </button>
+                  )}
+                </div>
+              )}
               {showBoard && (
-                <div className="playfield">
+                <div
+                  className="playfield"
+                  onKeyDown={(event) => {
+                    if (boardOpen && event.key === 'Escape') setBoardOpen(false)
+                  }}
+                >
+                  {solo && onePane && (
+                    <div className="board-head">
+                      <button
+                        autoFocus
+                        className="peek back-to-controls"
+                        data-testid="back-to-controls"
+                        onClick={() => setBoardOpen(false)}
+                      >
+                        <ArrowLeft size={18} /> Back to controls
+                      </button>
+                      <SoloBoardStatus room={room} />
+                    </div>
+                  )}
                   <div className="viewport">
                     <Suspense fallback={<div className="loading">Setting up the board…</div>}>
                       <Board
@@ -234,7 +325,7 @@ function App() {
                         target={active}
                         animation={animation}
                         now={now}
-                        onSelect={select}
+                        onSelect={(picked) => select(picked && picker.current?.(picked) ? null : picked)}
                         view={view}
                         duration={duration}
                         muted={prefs.muted}
@@ -247,7 +338,7 @@ function App() {
                     <Inspect
                       target={active}
                       seat={room?.seats.find((s) => s.plots.includes(active.plot))}
-                      clear={target ? undefined : () => select(null)}
+                      clear={active === selection ? () => select(null) : undefined}
                     />
                   )}
                   <nav className="toolbar" aria-label="Camera">
@@ -259,7 +350,7 @@ function App() {
                   </nav>
                 </div>
               )}
-            </main>
+            </div>
           )}
         </>
       )}

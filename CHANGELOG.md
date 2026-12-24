@@ -1,5 +1,13 @@
 # Changelog
 
+## Milestone 3 · Computer opponents
+
+- Added single-device solo play with one to three computer opponents and a choice of Easy, Medium or Hard for each.
+- Added computers to hosted games with up to four seats. The first human can start even if a computer joined first.
+- Connected the interactive 3D board to the solo controller. Added pause, adjustable computer speed and mobile board switching.
+- Automated computer decisions, trades in response to player offers, auctions and result confirmations on the server. Human results still wait for the active person.
+- Added tests for full games, computer permissions and finances, reloads, desktop and mobile solo games and mixed tables.
+
 ## Milestone 2 · Full local play
 
 - Enabled the first joined player and the TV host to start a ready table of two to four players. Added a synchronized first-purchase spinner.

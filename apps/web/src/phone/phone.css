@@ -40,6 +40,16 @@
   margin: auto;
   background: radial-gradient(ellipse at 50% 35%, #fff9e8, transparent 75%), var(--ph-paper);
 }
+.ph-stage {
+  position: relative;
+  min-height: 0;
+  flex: auto;
+}
+.ph-game {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .ph-shell :is(h1, h2, p) {
   margin: 0;
   line-height: 1.15;
@@ -127,6 +137,37 @@
   font-size: 14px;
   font-weight: 600;
 }
+.ph-bar.ph-solo {
+  justify-content: space-between;
+  gap: 4px;
+}
+.ph-solo button {
+  gap: 5px;
+  white-space: nowrap;
+}
+.ph-solo button[aria-pressed] {
+  position: relative;
+  padding-inline: 8px;
+}
+.ph-solo button[aria-pressed]::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid #faf3dc60;
+  border-radius: 6px;
+}
+.ph-solo button[aria-pressed='true']::before {
+  border-color: var(--ph-gold);
+  background: #e9af4918;
+}
+.ph-solo button[aria-pressed='true'],
+.ph-solo .ph-pause svg {
+  color: var(--ph-gold);
+}
+.ph-solo button[aria-pressed='true'] svg,
+.ph-solo .ph-pause svg {
+  fill: currentColor;
+}
 .ph-identity {
   justify-content: space-between;
 }
@@ -205,6 +246,41 @@
   padding: 9px 4px;
   font-weight: 700;
   font-size: 14px;
+}
+.ph-computer-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-bottom: 1px solid #ceb784;
+  background: #f4dfab;
+  font-size: 15px;
+}
+.ph-computer-turn b {
+  display: flex;
+  align-items: center;
+}
+.ph-computer-turn button {
+  flex: none;
+  gap: 2px;
+}
+.ph-shell .ph-computer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: inherit;
+  font: 600 16px/1.2 var(--ph-display);
+}
+.ph-computer svg {
+  flex: none;
+}
+.ph-callout .ph-computer {
+  margin-block: 3px;
 }
 .ph-scroll {
   flex: auto;
@@ -590,6 +666,23 @@
 }
 
 @media (max-width: 360px) {
+  .ph-bar.ph-solo {
+    gap: 2px;
+  }
+  .ph-solo button {
+    gap: 3px;
+  }
+  .ph-bar.ph-solo button > span,
+  .ph-solo .ph-pause svg {
+    display: none;
+  }
+  .ph-solo button[aria-pressed] {
+    padding-inline: 5px;
+  }
+  .ph-computer-turn {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
   .ph-selection b {
     font-size: 18px;
   }
@@ -909,6 +1002,17 @@
     display: flex;
     align-items: center;
     gap: 16px;
+  }
+  .ph-header:has(.ph-solo) {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .ph-header .ph-solo {
+    gap: 10px;
+  }
+  .ph-header:has(.ph-solo) .ph-identity {
+    min-width: 200px;
+    margin-right: 18px;
   }
   .ph-identity {
     flex: auto;

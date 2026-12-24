@@ -1,6 +1,14 @@
-# King Oil · Milestone 2
+# King Oil · Milestone 3
 
-Run a 3D table on a TV or computer and join from two to four phones. All players use one local server. Its SQLite database saves the board, private deck, disc positions, transactions and pending decisions.
+Play alone against **one to three computers** or mix friends and computer opponents at a shared table with up to four players. The same server runs both modes. SQLite saves the board, private deck, disc positions, transactions and pending decisions. Solo play needs a connection to that server.
+
+## Play solo
+
+1. Choose **Play solo** on a computer or phone. Pick a colour, one to three opponents and a level for each. Choose **Fast** for shorter computer turns. Press **Start solo game**.
+2. Watch the first-buyer draw. When your turn comes, select a vacant property on the map or the 3D board. Check the price and confirm the purchase. On a phone, tap **3D** to open the board and **Back to controls** to confirm a selection.
+3. Press **Continue** after your own results. Computers confirm theirs automatically. Use **Fast bots** to change their speed or **Pause** to freeze play, including a live auction. To resume, use the same address and browser profile.
+
+Easy picks from legal moves at random and bids conservatively. Medium seeks larger properties and productive wells. Hard also budgets for pipeline bills and evaluates likely returns on property deals. You can offer trades to all three. They see only information available to their seat.
 
 ## Start in VS Code on Windows
 
@@ -16,13 +24,13 @@ pnpm.cmd start
 
 If pnpm 11.25.0 is already installed, skip the second command. The .cmd forms work in both PowerShell and Command Prompt. On macOS or Linux, use the same commands without .cmd. An internet connection is needed for the initial package install. Leave the terminal open. Use Ctrl+C to stop and `pnpm.cmd start` to resume. Run `pnpm.cmd dev` to rebuild and start after edits.
 
-## Play locally
+## Host a shared game locally
 
 1. Open **http://localhost:3000** in a WebGL 2 browser. Use **Settings** to choose public or private cash before hosting. Select **Host game**.
-2. Connect two to four phones to the same trusted Wi-Fi. Each phone scans the QR or opens the TV's displayed address, selects **Join game** and enters the six characters. Pick distinct names and colours. For a one-computer rehearsal use separate browser profiles for each role.
-3. Everyone taps **I’m ready**. The first player who joined can tap **Start game** on their phone. The TV host can also start. The spinner selects the first buyer. **Only the selected player can tap Continue.** Buy one property apiece, proceeding clockwise.
+2. Connect one to four phones to the same trusted Wi-Fi. Use **Add computer** on the host screen to fill any spare seats. You need two to four seats total and at least one person. Change computer difficulty or remove seats before starting. Each phone scans the QR or opens the TV's displayed address, selects **Join game** and enters the six characters. Pick distinct names and colours. For a one-computer rehearsal use separate browser profiles for each role.
+3. Everyone with a phone taps **I’m ready**. The first human who joined can tap **Start game** on their phone. The TV host can also start. The spinner selects the first buyer. If a computer wins, it continues automatically. Otherwise only the selected person can tap **Continue**. Buy one property apiece, proceeding clockwise.
 4. The highest unique purchase starts regular play. Acknowledge any pipeline payments, draw a Wildcat, collect the award and declare your drill count. A fire card replaces these normal actions. Open **Rules** for advice about the current step.
-5. Pick a site and check the preview on the TV. Confirm the drill. After the animation only the active phone can tap **Continue**. Skipping the local animation, waiting, refreshing or restarting the server cannot advance play. Complete all declared drills, then buy land if offered or end the turn.
+5. Pick a site and check the preview on the TV. Confirm the drill. After your animation only your phone can tap **Continue**. Skipping the local animation, waiting, refreshing or restarting the server cannot advance play. Complete all declared drills, then buy land if offered or end the turn.
 6. Use **Properties** to negotiate, **Pipelines** to place lines and **Bank** to check payments. At game end, explore the report using its timeline, player filters and table.
 
 Drag to orbit, right-drag to pan, scroll or pinch to zoom, and double-tap to focus. Use the camera bar for overhead or reset. A 2D board is available when WebGL cannot start. Phone controllers use the matching lightweight map.

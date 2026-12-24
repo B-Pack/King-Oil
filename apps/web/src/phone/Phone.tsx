@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
+  Box,
   Building2,
   Check,
   ChevronRight,
   Droplet,
+  FastForward,
   Landmark,
   Layers,
   Map,
+  Pause,
+  Play,
   Settings,
   Waypoints,
   Wifi,
@@ -28,12 +32,15 @@ import {
   type Panel,
   type Tab,
   type Table,
+  Computer,
   Countdown,
   Intro,
   Piece,
   Result,
   money,
   player,
+  watchingEvent,
+  watchingPhase,
   wellCount,
 } from './shared'
 import './phone.css'
@@ -97,14 +104,18 @@ const prompts: Record<Snapshot['phase'], string> = {
   finished: 'Final results',
 }
 
-export default function Phone(props: ScreenProps) {
-  const { room, seatId, connected, rules, settings, animation, send, vibration, awaitingDraw } = props
+export default function Phone(props: ScreenProps & { boardToggle?: () => void }) {
+  const { room, seatId, connected, rules, settings, animation, send, vibration, awaitingDraw, boardToggle } =
+    props
   const [pending, setPending] = useState(false)
   const [status, showStatus] = useState(false)
   const me = player(room, seatId)
   const live = connected && !room.paused
   const mine = room.active === seatId && !awaitingDraw
   const lobby = room.phase === 'lobby'
+  const soloControls = room.solo && !lobby && room.phase !== 'finished'
+  const fast = room.botSpeed === 'fast'
+  const busy = !connected || pending
   const buzz = useRef('')
   useEffect(() => {
     const key = room.turn + '/' + room.active
@@ -112,9 +123,13 @@ export default function Phone(props: ScreenProps) {
     buzz.current = key
     if (vibration) navigator.vibrate?.([85, 60, 85])
   }, [mine, room.turn, room.active, live, vibration])
-  if (!me) return null
+  if (!me || me.bot) return null
   async function act(action: Action) {
-    if (!live || pending || (room.hold && (action.type !== 'continue' || !mine || animation))) return
+    if (busy) return
+    // Solo controls remain available during holds and while play is paused.
+    if (action.type === 'pause' || action.type === 'botSpeed') {
+      if (!soloControls) return
+    } else if (!live || (room.hold && (action.type !== 'continue' || !mine || animation))) return
     setPending(true)
     try {
       await send(action)
@@ -140,9 +155,10 @@ export default function Phone(props: ScreenProps) {
     room.auction ||
     room.hold?.kind === 'drawOrder' ||
     room.phase === 'finished'
+  const reveal = animation && <Reveal key={animation.at} {...props} strike={animation} />
   return (
     <div className="ph-shell" data-reduced={props.reduced}>
-      <div className="ph-controller" inert={!!animation}>
+      <div className="ph-controller" inert={!!animation && !room.solo}>
         <span role="status" className="ph-screen-reader">
           {mine &&
             live &&
@@ -156,11 +172,42 @@ export default function Phone(props: ScreenProps) {
           data-seat={awaitingDraw ? undefined : room.active}
           data-phase={room.phase}
         >
-          <div className="ph-bar">
-            <div className="ph-logo">KING OIL</div>
-            <button onClick={rules}>
+          <div className={soloControls ? 'ph-bar ph-solo' : 'ph-bar'}>
+            {soloControls ? (
+              <>
+                <button
+                  data-testid="solo-pause"
+                  className="ph-pause"
+                  aria-label={room.paused ? 'Resume play' : 'Pause game'}
+                  disabled={busy}
+                  onClick={() => act({ type: 'pause', paused: !room.paused })}
+                >
+                  {room.paused ? <Play size={17} /> : <Pause size={17} />}
+                  {room.paused ? 'Resume' : 'Pause'}
+                </button>
+                <button
+                  data-testid="phone-solo-speed"
+                  aria-pressed={fast}
+                  title={fast ? 'Switch to normal computer speed' : 'Speed up computer turns'}
+                  disabled={busy}
+                  onClick={() => act({ type: 'botSpeed', speed: fast ? 'normal' : 'fast' })}
+                >
+                  <FastForward size={17} />
+                  Fast bots
+                </button>
+              </>
+            ) : (
+              <div className="ph-logo">KING OIL</div>
+            )}
+            {boardToggle && (
+              <button data-testid="solo-board" onClick={boardToggle} aria-label="View 3D board">
+                <Box size={17} />
+                3D
+              </button>
+            )}
+            <button onClick={rules} aria-label="Rules">
               <BookOpen size={17} />
-              Rules
+              <span>Rules</span>
             </button>
             <button onClick={settings} aria-label="Settings">
               <Settings size={19} />
@@ -172,8 +219,7 @@ export default function Phone(props: ScreenProps) {
               aria-label={
                 'Connection · ' +
                 (connected ? 'Connected' : 'Offline') +
-                ' · Room ' +
-                room.code +
+                (room.solo ? ' · Solo game' : ' · Room ' + room.code) +
                 ' · ' +
                 me.name
               }
@@ -181,7 +227,8 @@ export default function Phone(props: ScreenProps) {
               onClick={() => showStatus(!status)}
             >
               <span className="ph-meta">
-                {connected ? <Wifi size={15} /> : <WifiOff size={15} />}Room {room.code}
+                {connected ? <Wifi size={15} /> : <WifiOff size={15} />}
+                {room.solo ? 'King Oil · Solo' : 'Room ' + room.code}
               </span>
               <strong>
                 <Piece seat={me} />
@@ -209,7 +256,7 @@ export default function Phone(props: ScreenProps) {
                     <Piece seat={s} />
                     {s.name}
                   </b>
-                  {s.connected ? 'Online' : 'Offline'}
+                  {s.bot ? <Computer bot={s.bot} /> : s.connected ? 'Online' : 'Offline'}
                 </div>
               ))}
             </div>
@@ -222,20 +269,27 @@ export default function Phone(props: ScreenProps) {
                 <WifiOff size={17} />
                 Reconnecting to the table…
               </>
+            ) : room.solo ? (
+              'Game paused'
             ) : (
               'Game paused by the host'
             )}
           </div>
         )}
-        {lobby ? (
-          <div className="ph-scroll">
-            <Lobby {...{ room, me, disabled, act }} />
+        <div className="ph-stage">
+          <div className="ph-game" inert={!!animation}>
+            {lobby ? (
+              <div className="ph-scroll">
+                <Lobby {...{ room, me, disabled, act }} />
+              </div>
+            ) : (
+              <Game key={follow ? step : 'watch'} {...props} {...{ me, disabled, act }} />
+            )}
           </div>
-        ) : (
-          <Game key={follow ? step : 'watch'} {...props} {...{ me, disabled, act }} />
-        )}
+          {room.solo && reveal}
+        </div>
       </div>
-      {animation && <Reveal key={animation.at} {...props} strike={animation} />}
+      {!room.solo && reveal}
     </div>
   )
 }
@@ -246,14 +300,30 @@ function Game(props: Omit<Table, 'navigate'>) {
   const main = turnTab(room)
   const tab = chosen ?? main
   const mine = room.active === me.id
+  const active = player(room, room.active)
   const alert = !!room.offer || !!room.auction || mine
   const prompt = room.hold ? 'Review result' : room.offer ? 'Private offer' : prompts[room.phase]
   function navigate(name: Tab) {
     if (name !== tab && mine) preview(null)
-    setChosen(name)
+    setChosen(name === main ? undefined : name)
   }
   return (
     <>
+      {!awaitingDraw && active?.bot && !room.offer && (
+        <div className="ph-computer-turn" data-testid="computer-turn">
+          <b aria-live="polite">
+            <Piece seat={active} />
+            {active.name}’s turn
+          </b>
+          {tab === main || alert ? (
+            <Computer bot={active.bot} />
+          ) : (
+            <button onClick={() => navigate(main)}>
+              Follow turn <ChevronRight size={17} />
+            </button>
+          )}
+        </div>
+      )}
       {!awaitingDraw && alert && tab !== main && (
         <button className="ph-return" data-testid="return-action" onClick={() => navigate(main)}>
           {room.auction && !room.hold ? (
@@ -357,8 +427,9 @@ function Purchase(props: Table) {
 }
 
 function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disabled'>) {
-  const complete = room.seats.length >= 2 && room.seats.every((s) => s.ready && s.connected)
-  const first = room.seats[0].id === me.id
+  const humans = room.seats.filter((s) => !s.bot)
+  const complete = room.seats.length >= 2 && humans.every((s) => s.ready && s.connected)
+  const first = humans[0]?.id === me.id
   return (
     <section className="ph-section ph-lobby">
       <Intro label={'Room ' + room.code} title="At the table">
@@ -373,18 +444,22 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
               {s.name}
               {s.id === me.id && ' (you)'}
             </b>
-            <span>
-              {!s.connected ? (
-                'Offline'
-              ) : s.ready ? (
-                <>
-                  <Check size={16} />
-                  Ready
-                </>
-              ) : (
-                'Joined'
-              )}
-            </span>
+            {s.bot ? (
+              <Computer bot={s.bot} />
+            ) : (
+              <span>
+                {!s.connected ? (
+                  'Offline'
+                ) : s.ready ? (
+                  <>
+                    <Check size={16} />
+                    Ready
+                  </>
+                ) : (
+                  'Joined'
+                )}
+              </span>
+            )}
           </div>
         ))}
         {room.seats.length === 1 && (
@@ -397,7 +472,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
         {complete
           ? first
             ? 'Everyone is ready. Draw for first pick.'
-            : 'The first player or TV host can start.'
+            : humans[0].name + ' or the TV host can start.'
           : me.ready
             ? 'Everyone must be online and ready.'
             : 'Tap ready when you’re set to play.'}
@@ -437,7 +512,7 @@ function Company({ room, me, exit }: Table) {
   const report = useReport((s) => s.open)
   return (
     <section className="ph-section ph-details">
-      <Intro label={'Room ' + room.code} title={me.company || 'Companies'}>
+      <Intro label={room.solo ? 'Solo game' : 'Room ' + room.code} title={me.company || 'Companies'}>
         <p>Bank reserves · {money(room.bank)}</p>
       </Intro>
       {room.phase === 'finished' && (
@@ -453,11 +528,13 @@ function Company({ room, me, exit }: Table) {
               {s.name}
               {s.id === me.id && ' (you)'}
             </b>
-            <span>{s.eliminated ? 'Bankrupt' : s.connected ? 'Online' : 'Offline'}</span>
+            {s.bot ? <Computer bot={s.bot} /> : <span>{s.connected ? 'Online' : 'Offline'}</span>}
           </div>
           {s.company && <p>{s.company}</p>}
           <div className="ph-row">
-            <span>{s.plots.length ? 'Plots ' + s.plots.join(', ') : 'No property'}</span>
+            <span>
+              {s.eliminated ? 'Bankrupt' : s.plots.length ? 'Plots ' + s.plots.join(', ') : 'No property'}
+            </span>
             {money(s.cash)}
           </div>
           <div className="ph-row">
@@ -494,7 +571,8 @@ function Watching({ room, me, target, animation }: Table) {
   const active = player(room, room.active)
   const mine = room.active === me.id
   const last = !animation && room.strikes.at(-1)
-  const title = mine || !active ? 'Drill sites' : active.name + '’s turn'
+  const title =
+    mine || !active ? 'Drill sites' : active.bot ? watchingPhase[room.phase] : active.name + '’s turn'
   const open = openSites(room, me.id).length
   return (
     <section className="ph-section">
@@ -504,7 +582,9 @@ function Watching({ room, me, target, animation }: Table) {
             ? open + (open === 1 ? ' open site' : ' open sites') + ' on your properties'
             : room.phase === 'drill'
               ? room.remaining + (room.remaining === 1 ? ' drill' : ' drills') + ' remaining'
-              : prompts[room.phase]}
+              : active?.bot
+                ? watchingEvent(room, active)
+                : watchingPhase[room.phase]}
         </p>
       </Intro>
       <FieldMap room={room} target={target} />

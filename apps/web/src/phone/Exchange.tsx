@@ -4,11 +4,13 @@ import { bidStep, openSites, plots, supply } from '@king/config'
 import { FieldMap } from './Map'
 import { FlowSummary } from './Pipelines'
 import {
+  Computer,
   Countdown,
   Intro,
   type Panel,
   type Controls,
   type Table,
+  computerLabel,
   counts,
   money,
   player,
@@ -125,7 +127,7 @@ export function Trade({ room, me, act, disabled }: Controls) {
                 {partners.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
-                    {!s.connected && ' · offline'}
+                    {s.bot ? ' · ' + computerLabel(s.bot) : !s.connected && ' · offline'}
                   </option>
                 ))}
               </select>
@@ -203,12 +205,13 @@ export function Offer({ room, me, act, disabled }: Controls) {
           {buying ? 'From ' : 'To '}
           {other.name} · {money(price)}
         </p>
+        {other.bot && <Computer bot={other.bot} />}
       </Intro>
       <Parcel room={room} plot={plot} />
       <Projection {...{ room, me, plot, buyer }} />
       {mine ? (
         <p>
-          Waiting for {other.name} to respond{other.connected ? '.' : ' · Offline'}
+          Waiting for {other.name} to respond{other.bot || other.connected ? '.' : ' · Offline'}
         </p>
       ) : (
         <>
@@ -337,6 +340,7 @@ export function Auction({ room, me, act, disabled, now }: Table) {
   const auction = room.auction!
   const { lots, index, bid, leader, passed } = auction
   const plot = lots[index]
+  const bidder = player(room, leader)
   const next = bid + bidStep
   const leading = leader === me.id
   const out = me.eliminated || passed.includes(me.id)
@@ -368,7 +372,8 @@ export function Auction({ room, me, act, disabled, now }: Table) {
         <Parcel room={room} plot={plot} />
       </Intro>
       <div className="ph-callout" aria-live="polite">
-        <b>{leader ? player(room, leader)?.name + ' leads at ' + money(bid) : 'No bids yet'}</b>
+        <b>{bidder ? bidder.name + ' leads at ' + money(bid) : 'No bids yet'}</b>
+        {bidder?.bot && <Computer bot={bidder.bot} />}
         <p>
           Next bid {money(next)} · Available {money(me.cash)}
         </p>

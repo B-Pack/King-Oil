@@ -392,3 +392,171 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     await stop()
   }
 })
+
+test('solo game on desktop with three difficulties waits for the human, plays the computers and resumes', async ({
+  page,
+}, info) => {
+  test.setTimeout(360000)
+  const stop = await start(info.outputPath('solo.sqlite'))
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const id = (name: string) => page.getByTestId(name)
+  try {
+    await page.setViewportSize({ width: 1360, height: 850 })
+    await page.goto(origin)
+    await id('play-solo').click({ timeout: 45000 })
+    await expect(id('bot-count-1')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByLabel('Player name').fill('Clara')
+    await page.getByLabel('Company name').fill('Prairie Oil')
+    await id('bot-count-3').click()
+    await id('solo-difficulty-1').selectOption('easy')
+    await expect(id('solo-difficulty-2')).toHaveValue('medium')
+    await id('solo-difficulty-3').selectOption('hard')
+    await id('solo-speed').selectOption('fast')
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    await page.waitForTimeout(1400)
+    await capture(page, 'solo-setup')
+    await id('start-solo').click()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    // A computer may have won the draw. Wait for our actual first decision.
+    const lot = page.locator('[data-testid^="plot-"]').first()
+    await expect(lot.or(id('continue')).first()).toBeVisible({ timeout: 40000 })
+    if (await id('continue').isVisible()) await id('continue').click()
+    await lot.click()
+    await expect(id('inspect')).toContainText('Plot')
+    await expect(id('buy')).toBeEnabled()
+    await capture(page, 'solo-land')
+    await id('buy').click()
+    await expect(id('continue')).toBeEnabled()
+    const balance = await id('cash').innerText()
+    expect(balance).not.toBe('$80,000')
+    await page.reload()
+    await expect(id('continue')).toBeEnabled({ timeout: 45000 })
+    await expect(id('cash')).toHaveText(balance)
+    await page.waitForTimeout(1800)
+    await expect(id('continue')).toBeEnabled()
+    await id('continue').click()
+    // The highest unique purchase wins. Computers may take complete turns before us.
+    await expect(id('draw')).toBeEnabled({ timeout: 85000 })
+    await id('draw').click()
+    await expect(id('continue')).toBeEnabled()
+    await capture(page, 'solo-card')
+    await id('continue').click()
+    await expect(id('declare-1').or(id('end'))).toBeVisible()
+    if (await id('declare-1').isVisible()) {
+      await id('declare-1').click()
+      await page.locator('[data-testid^="site-"]').first().click()
+      await id('drill').click()
+      await expect(id('continue')).toBeEnabled()
+      await id('continue').click()
+    }
+    await id('end').click()
+    await expect(id('computer-turn')).toBeVisible()
+    await expect(id('continue')).toHaveCount(0)
+    await id('solo-pause').click()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('phone-solo-speed').click()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'false')
+    await capture(page, 'solo-computer')
+    await id('solo-pause').click()
+    await expect(id('solo-pause')).toHaveAccessibleName('Pause game')
+    expect(errors).toEqual([])
+  } finally {
+    await page.close()
+    await stop()
+  }
+})
+
+test('solo phone switches between touch controls and the interactive 3D board', async ({ browser }, info) => {
+  const stop = await start(info.outputPath('pocket.sqlite'))
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const id = (name: string) => page.getByTestId(name)
+  try {
+    await page.goto(origin + '/#/solo')
+    await expect(id('solo-difficulty-1')).toHaveValue('medium')
+    await id('solo-difficulty-1').selectOption('easy')
+    await capture(page, 'solo-phone-setup')
+    await id('start-solo').tap()
+    await id('solo-pause').tap()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('phone-solo-speed').tap()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'true')
+    await id('solo-board').tap()
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    await page.getByLabel('Overhead view').tap({ timeout: 45000 })
+    await page.waitForTimeout(1500)
+    await capture(page, 'solo-phone-board')
+    await id('back-to-controls').tap()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('solo-pause').tap()
+    const lot = page.locator('[data-testid^="plot-"]').first()
+    await expect(lot.or(id('continue')).first()).toBeVisible()
+    if (await id('continue').isVisible()) await id('continue').tap()
+    await lot.tap()
+    await expect(id('buy')).toBeEnabled()
+    await capture(page, 'solo-phone-land')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await page.close()
+    await stop()
+  }
+})
+
+test('mixed games allow the first human to start after computers join the host table', async ({
+  browser,
+}, info) => {
+  const stop = await start(info.outputPath('mixed.sqlite'))
+  const tv = await browser.newPage({ viewport: { width: 1360, height: 850 } })
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+  const a = await browser.newPage(phone),
+    b = await browser.newPage(phone)
+  try {
+    await tv.goto(origin)
+    await expect(tv.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+    await tv.getByText('Host game', { exact: true }).click({ timeout: 45000 })
+    const code = (await tv.getByTestId('room-code').innerText()).trim()
+    const add = tv.getByTestId('add-bot'),
+      levels = tv.getByTestId('bot-difficulty')
+    await add.click()
+    await expect(levels).toHaveCount(1)
+    await levels.first().selectOption('hard')
+    await add.click()
+    await expect(levels).toHaveCount(2)
+    await tv.locator('.roster .remove').last().click()
+    await expect(levels).toHaveCount(1)
+    await add.click()
+    await expect(levels).toHaveCount(2)
+    await levels.last().selectOption('easy')
+    await tv.getByTestId('bot-speed').selectOption('fast')
+    for (const [p, name, colour] of [
+      [a, 'Clara', 'red'],
+      [b, 'Wyatt', 'blue'],
+    ] as const) {
+      await p.goto(origin + '/#/join/' + code)
+      await p.getByLabel('Player name').fill(name)
+      await p.getByRole('button', { name: colour, exact: true }).tap()
+      await p.getByRole('button', { name: 'Join room' }).tap()
+      await p.getByTestId('ready').tap()
+    }
+    await expect(add).toHaveCount(0)
+    await expect(levels.first()).toHaveValue('hard')
+    await expect(levels.last()).toHaveValue('easy')
+    await expect(b.getByTestId('start')).toHaveCount(0)
+    await expect(a.getByTestId('start')).toBeEnabled()
+    await capture(tv, 'mixed-lobby')
+    await capture(a, 'mixed-phone')
+    await a.getByTestId('start').tap()
+    for (const p of [a, b]) await expect(p.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+    await expect(tv.getByTestId('bot-speed')).toHaveValue('fast')
+    await expect(tv.locator('.roster .bot-level')).toHaveCount(2)
+    await expect(levels).toHaveCount(0)
+  } finally {
+    await Promise.all([tv.close(), a.close(), b.close()])
+    await stop()
+  }
+})

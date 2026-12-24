@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { Socket as NetworkSocket } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -5,11 +6,12 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { Server, type Socket } from 'socket.io'
-import { host, RuleError, validatePreview, type Game } from '@king/engine'
+import { chooseBotAction, host, RuleError, validatePreview, type Game } from '@king/engine'
 import type { Ack, ClientEvents, ServerEvents } from '@king/protocol'
 import { auctionDeadline, Store, type Session } from './store'
 import * as wire from './wire'
 import { socketConfig } from './config'
+import { computerDelay, nextComputer } from './computers'
 
 type Client = Socket<ClientEvents, ServerEvents>
 const web = fileURLToPath(new URL('../../web/dist/', import.meta.url))
@@ -81,6 +83,8 @@ export function createGameServer(path: string, options = socketConfig({})) {
 
   const sessions = new Map<Client, Session>()
   const previews = new Map<string, { source: Client; timer: NodeJS.Timeout }>()
+  let closing = false
+  const computers = new Map<string, { revision: number; timer: NodeJS.Timeout }>()
   const auctions = new Map<string, { deadline: number; timer: NodeJS.Timeout }>()
   const limits = new Map<string, () => boolean>()
   const sweep = setInterval(() => {
@@ -110,6 +114,64 @@ export function createGameServer(path: string, options = socketConfig({})) {
     const present = connected(game.code)
     for (const [client, session] of members(game.code))
       client.emit('snapshot', view(game, session.actor, present))
+    scheduleComputer(game, present)
+  }
+
+  function scheduleComputer(game: Game, present: ReadonlySet<string>) {
+    const { code, revision } = game
+    const actor = !closing && present.size ? nextComputer(game) : undefined
+    const pending = computers.get(code)
+    if (pending && actor && pending.revision === revision) return
+    clearTimeout(pending?.timer)
+    computers.delete(code)
+    if (!actor) return
+
+    const act = () => {
+      if (closing || computers.get(code)?.timer !== timer) return
+      computers.delete(code)
+      const online = connected(code)
+      if (!online.size) return
+      try {
+        checkDeadline(code)
+        const current = store.read(code)
+        if (revision !== current.revision || nextComputer(current) !== actor) {
+          scheduleComputer(current, online)
+          return
+        }
+        // Exactly the projection a connected phone for this seat would get.
+        // The strategy gets no deck, underlying discs or other players' ledgers.
+        const action = chooseBotAction(view(current, actor, online), actor, randomInt)
+        if (!action) throw new Error('No computer decision available.')
+        const result = store.command(
+          { code, actor },
+          {
+            revision,
+            id: 'computer-' + revision,
+            action,
+          },
+          online,
+        )
+        schedule(code, auctionDeadline(result.game))
+        clearPreview(code)
+        publish(result.game)
+      } catch {
+        // Re-read after a stale decision or transient database error. Never
+        // advance on error or replay a decision against a different revision.
+        console.error('Unable to commit a computer turn. Rechecking the table.')
+        const retry = setTimeout(() => {
+          if (closing || computers.get(code)?.timer !== retry) return
+          computers.delete(code)
+          try {
+            scheduleComputer(store.read(code), connected(code))
+          } catch {
+            // An expired room has no further work.
+          }
+        }, 2000)
+        computers.set(code, { revision, timer: retry.unref() })
+      }
+    }
+    const timer = setTimeout(act, computerDelay(game, Date.now()))
+    computers.set(code, { revision, timer: timer.unref() })
   }
 
   function clearPreview(code: string) {
@@ -267,7 +329,10 @@ export function createGameServer(path: string, options = socketConfig({})) {
   return {
     http,
     async close() {
+      closing = true
       clearInterval(sweep)
+      for (const { timer } of computers.values()) clearTimeout(timer)
+      computers.clear()
       for (const { timer } of previews.values()) clearTimeout(timer)
       for (const { timer } of auctions.values()) clearTimeout(timer)
       const deadline = setTimeout(() => {

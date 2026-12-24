@@ -3,6 +3,9 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Bot,
+  Plus,
+  UserRound,
   House,
   Monitor,
   Pause,
@@ -16,109 +19,15 @@ import {
   Flame,
 } from 'lucide-react'
 import { bands, colours, plots, sites, routes, wells, fireLoss, bidStep } from '@king/config'
-import type { Auction, Colour, Hold, Phase, Snapshot, Seat, Strike, Preview } from '@king/protocol'
+import type { Auction, Hold, Phase, Snapshot, Seat, Strike, Preview } from '@king/protocol'
 import { open, resume, saved, send, useSession, now } from './session'
 import { Engraving } from './Engraving'
 import { DrawOrder, useDrawing, Wildcat } from './DrawOrder'
 import { useReport } from './Report'
+import { DifficultySelect, ComputerSpeed, marks } from './Setup'
 import './table.css'
 
 export const money = (amount: number) => '$' + amount.toLocaleString('en-US')
-const marks = { red: '●', blue: '◆', yellow: '▲', white: '■' }
-export function Join({ code }: { code: string }) {
-  const [colour, set] = useState<Colour>('red')
-  const [name, setName] = useState('')
-  const [company, setCompany] = useState('')
-  const [invite, setCode] = useState(code)
-  const { busy } = useSession()
-  const last = saved()
-  return (
-    <form
-      className="paper join"
-      onSubmit={(e) => {
-        e.preventDefault()
-        open({ type: 'join', name: name.trim(), company: company.trim() || undefined, code: invite, colour })
-      }}
-    >
-      <div className="smallbrand">KING OIL</div>
-      <h1>Join a game</h1>
-      <label>
-        Room code
-        <input
-          autoComplete="off"
-          name="code"
-          placeholder="ABC123"
-          pattern="[A-Z2-9]{6}"
-          value={invite}
-          onChange={(e) =>
-            setCode(
-              e.target.value
-                .toUpperCase()
-                .replace(/[^A-Z2-9]/g, '')
-                .slice(0, 6),
-            )
-          }
-          required
-        />
-      </label>
-      <label>
-        Player name
-        <input
-          autoComplete="nickname"
-          name="name"
-          maxLength={24}
-          value={name}
-          placeholder="Your name"
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-      </label>
-      <label>
-        Company name (optional)
-        <input
-          autoComplete="organization"
-          name="company"
-          maxLength={40}
-          value={company}
-          placeholder="Your company"
-          onChange={(e) => setCompany(e.target.value)}
-        />
-      </label>
-      <fieldset>
-        <legend>Player colour</legend>
-        <div className="swatches">
-          {Object.keys(marks).map((key) => {
-            const value = key as Colour
-            return (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={value === colour}
-                aria-label={key}
-                onClick={() => set(value)}
-              >
-                <span style={{ color: colours[value] }}>{marks[value]}</span>
-                {key}
-              </button>
-            )
-          })}
-        </div>
-      </fieldset>
-      <button className="cta" disabled={busy || !name.trim() || invite.length !== 6}>
-        Join room <ArrowRight />
-      </button>
-      {last?.seatId && last.code === invite && (
-        <button className="plain" type="button" onClick={() => resume(last)}>
-          Resume my seat
-        </button>
-      )}
-      <a href="#/" className="plain">
-        Back to home
-      </a>
-    </form>
-  )
-}
-
 export function Title({ rules, publicCash }: { rules: () => void; publicCash: boolean }) {
   const busy = useSession((s) => s.busy)
   const last = saved()
@@ -130,14 +39,19 @@ export function Title({ rules, publicCash }: { rules: () => void; publicCash: bo
       <h1>KING OIL</h1>
       <Engraving />
       <div className="players">
-        2–4 PLAYERS <b>◆</b> 1 TV <b>◆</b> 2–4 PHONES
+        1–4 PLAYERS <b>◆</b> UP TO 3 COMPUTERS
       </div>
-      <button className="cta" disabled={busy} onClick={() => open({ type: 'create', publicCash })}>
-        <Monitor /> Host game
-      </button>
-      <a className="cta outline" href="#/join">
-        <Smartphone /> Join game
+      <a className="cta" href="#/solo" data-testid="play-solo">
+        <UserRound /> Play solo
       </a>
+      <div className="multiplayer">
+        <button className="cta outline" disabled={busy} onClick={() => open({ type: 'create', publicCash })}>
+          <Monitor /> Host game
+        </button>
+        <a className="cta outline" href="#/join">
+          <Smartphone /> Join game
+        </a>
+      </div>
       {last && (
         <button className="plain resume" onClick={() => resume(last)} disabled={busy}>
           <Play size={16} />
@@ -190,8 +104,8 @@ function Code({ code }: { code: string }) {
       )}
       <div>
         Room code<strong data-testid="room-code">{code}</strong>
+        {url && <small>{new URL(url).host}</small>}
       </div>
-      {url && <small>{new URL(url).host}</small>}
     </div>
   )
 }
@@ -205,6 +119,7 @@ function producing(room: Snapshot, seat: Seat) {
 }
 
 function Roster({ room }: { room: Snapshot }) {
+  const { connected, busy } = useSession()
   const lobby = room.phase === 'lobby'
   const bidding = room.phase === 'auction' && !room.hold
   const current = bidding ? room.auction?.leader : room.active
@@ -226,8 +141,22 @@ function Roster({ room }: { room: Snapshot }) {
               {marks[seat.colour]}
             </span>
             <div>
-              <strong title={seat.name}>{seat.name}</strong>
-              {lobby && seat.company && <small title={seat.company}>{seat.company}</small>}
+              <strong title={seat.name}>
+                {seat.name}
+                {!lobby && seat.bot && (
+                  <span className="bot-level">
+                    <Bot size={15} aria-label="Computer" /> {seat.bot}
+                  </span>
+                )}
+              </strong>
+              {lobby &&
+                (seat.bot ? (
+                  <small>
+                    <Bot size={15} aria-hidden /> Computer
+                  </small>
+                ) : (
+                  seat.company && <small title={seat.company}>{seat.company}</small>
+                ))}
               {!lobby && (
                 <small title={seat.plots.length ? 'Plots ' + seat.plots.join(', ') : undefined}>
                   {status ?? (
@@ -239,24 +168,35 @@ function Roster({ room }: { room: Snapshot }) {
                 </small>
               )}
             </div>
-            {!seat.connected && <WifiOff size={18} aria-label="Disconnected" />}
+            {!seat.bot && !seat.connected && <WifiOff size={18} aria-label="Disconnected" />}
             {lobby ? (
               <>
-                {seat.connected && (
-                  <small>
-                    {seat.ready ? (
-                      <>
-                        <Check size={15} />
-                        Ready
-                      </>
-                    ) : (
-                      'Joined'
-                    )}
-                  </small>
+                {seat.bot ? (
+                  <DifficultySelect
+                    label={'Difficulty for ' + seat.name}
+                    testId="bot-difficulty"
+                    value={seat.bot}
+                    disabled={!connected || busy}
+                    change={(difficulty) => send({ type: 'setBot', seatId: seat.id, difficulty })}
+                  />
+                ) : (
+                  seat.connected && (
+                    <small>
+                      {seat.ready ? (
+                        <>
+                          <Check size={15} />
+                          Ready
+                        </>
+                      ) : (
+                        'Joined'
+                      )}
+                    </small>
+                  )
                 )}
                 <button
                   aria-label={'Remove ' + seat.name}
                   className="remove"
+                  disabled={!connected || busy}
                   onClick={() => send({ type: 'remove', seatId: seat.id })}
                 >
                   <X size={16} />
@@ -270,9 +210,17 @@ function Roster({ room }: { room: Snapshot }) {
       })}
       {lobby && room.seats.length < 4 && (
         <div className="empty-seat">
-          {room.seats.length < 2
-            ? 'Waiting for player ' + (room.seats.length + 1) + '…'
-            : count(4 - room.seats.length, 'seat') + ' available'}
+          {count(4 - room.seats.length, 'seat')} open
+          {room.seats.filter((seat) => seat.bot).length < 3 && (
+            <button
+              className="add-computer"
+              data-testid="add-bot"
+              disabled={!connected || busy}
+              onClick={() => send({ type: 'addBot', difficulty: 'medium' })}
+            >
+              <Plus size={16} /> Add computer
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -329,6 +277,7 @@ const headings: Record<Hold['kind'], string> = {
 }
 
 function nextAction(room: Snapshot, active?: Seat) {
+  if (active?.bot && room.phase !== 'finished') return null
   switch (room.phase) {
     case 'land':
       return 'Choose your first property on your phone.'
@@ -376,6 +325,35 @@ function TimeLeft({ auction }: { auction: Auction }) {
     <strong role="timer" className={seconds <= 5 ? 'closing' : ''}>
       <Timer aria-hidden size={18} /> {seconds}s
     </strong>
+  )
+}
+
+export function SoloBoardStatus({ room }: { room: Snapshot }) {
+  const active = room.seats.find((seat) => seat.id === room.active)
+  const drawing = useDrawing(room)
+  const phase = room.hold ? headings[room.hold.kind] : phases[room.phase]
+  return (
+    <span className="solo-status" role="status">
+      {room.paused ? (
+        'Game paused'
+      ) : drawing ? (
+        'Drawing seats…'
+      ) : room.offer ? (
+        'Private offer'
+      ) : room.auction && !room.hold ? (
+        <>
+          Auction · <TimeLeft auction={room.auction} />
+        </>
+      ) : room.phase === 'finished' ? (
+        phase
+      ) : active?.bot ? (
+        <>
+          <Bot size={17} aria-hidden /> {active.name}’s turn · {phase}
+        </>
+      ) : (
+        'Your turn · ' + phase
+      )}
+    </span>
   )
 }
 
@@ -433,7 +411,7 @@ function HeldEvent({ room, active, drawing }: { room: Snapshot; active?: Seat; d
       {idle.length > 0 && (
         <small>{idle.map((r) => r.from + ' → ' + r.to).join(', ')} · Idle · same owner · $0</small>
       )}
-      {!drawing && active && (
+      {!drawing && active && !active.bot && (
         <div className="tv-wait">
           {active.connected ? <Smartphone aria-hidden size={16} /> : <WifiOff aria-hidden size={16} />}
           <span>
@@ -470,7 +448,8 @@ export function GamePanel({
     return () => clearTimeout(t)
   }, [animation, duration])
   const { phase, code, seats, bank, paused, hold } = room
-  const ready = seats.length >= 2 && seats.length <= 4 && seats.every((s) => s.ready && s.connected)
+  const humans = seats.filter((s) => !s.bot)
+  const ready = seats.length >= 2 && humans.length > 0 && humans.every((s) => s.ready && s.connected)
   const active = seats.find((s) => s.id === room.active)
   const ended = phase === 'finished' && !hold
   const auction = phase === 'auction' && !hold ? room.auction : null
@@ -487,6 +466,16 @@ export function GamePanel({
     phase === 'fire' || hold?.kind === 'fire' || (hold?.kind === 'card' && room.card?.kind === 'fire')
   const focus = hold?.kind === 'drawOrder' || hold?.kind === 'card' || auction
   const recent = room.events.at(-1) === hold?.message ? room.events.slice(0, -1) : room.events
+  const speed = !ended && seats.some((s) => s.bot) && (
+    <ComputerSpeed
+      testId="bot-speed"
+      value={room.botSpeed ?? 'normal'}
+      disabled={!connected || busy}
+      change={(speed) => send({ type: 'botSpeed', speed })}
+    />
+  )
+  const computerTurn = active?.bot && !auction && !drawing && !ended
+  const prompt = nextAction(room, active)
   return (
     <section className={'paper gamepanel tv-panel' + (reduced ? ' tv-static' : '')}>
       <header>
@@ -500,9 +489,10 @@ export function GamePanel({
       {phase === 'lobby' ? (
         <>
           <h2>Join the table</h2>
-          <p>Scan on each phone or enter the room code.</p>
+          <p>Scan or enter the code on each phone.</p>
           <Code code={code} />
           <Roster room={room} />
+          {speed}
           <button
             className="cta"
             onClick={() => send({ type: 'start' })}
@@ -513,8 +503,12 @@ export function GamePanel({
           </button>
           <small>
             {ready
-              ? 'Everyone is ready. Start here or on ' + seats[0].name + '’s phone.'
-              : '2–4 players. Everyone must be ready.'}
+              ? 'Start here or on ' + humans[0].name + '’s phone.'
+              : !humans.length
+                ? 'At least one player must join by phone.'
+                : seats.length < 2
+                  ? 'Add a computer or invite another player.'
+                  : 'All phone players must be online and ready.'}
           </small>
         </>
       ) : (
@@ -525,6 +519,11 @@ export function GamePanel({
             {heading}
           </div>
           <h2 data-testid="tv-turn">{title}</h2>
+          {computerTurn && (
+            <div className="computer-turn" data-testid="computer-turn">
+              <Bot size={18} aria-hidden /> Computer turn · {active.bot}
+            </div>
+          )}
           {paused && (
             <strong role="status" className="tv-danger">
               Game paused
@@ -546,7 +545,7 @@ export function GamePanel({
           ) : auction ? (
             <Lot room={room} auction={auction} />
           ) : (
-            <p className="tv-next">{nextAction(room, active)}</p>
+            prompt && <p className="tv-next">{prompt}</p>
           )}
           {!animation && (
             <>
@@ -569,6 +568,7 @@ export function GamePanel({
               )}
             </>
           )}
+          {speed}
           {ended ? (
             <button className="cta" onClick={() => showReport()}>
               View report

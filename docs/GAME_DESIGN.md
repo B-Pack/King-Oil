@@ -2,11 +2,25 @@
 
 ## Setup and confirmations
 
-Two to four companies join in seat order. Everyone must be present and ready. The TV host and the first remaining seat may start. Permissions for pause, resume and lobby removal stay with the TV. The server chooses a uniformly random seat once. All screens animate a wheel towards that seat using the same timestamp. This replaces the fixed initial buyer from Milestone 1.
+Two to four companies play in seat order. At a hosted table, each human must be connected and ready. Computers are ready on entry. The TV host and first remaining human may start. Only the host can change the lobby, pause or resume a shared game. The server chooses a uniformly random seat once. All screens animate a wheel towards that seat using the same timestamp. This replaces the fixed initial buyer from Milestone 1.
 
 Buy clockwise from the winner. The first regular turn goes to the highest uniquely priced purchase. If no price is unique, draw among the highest tied players. Turns continue clockwise around solvent seats.
 
-Each gameplay reveal is committed with a pending acknowledgement. The active seat must press Continue on its own phone. This includes the initial draw, property purchases, cards, each drill, fire and line loss, charges, sales and auction results. During the result of a sale the active turn owner confirms. After an auction the winning bidder confirms, or the next solvent player confirms an unbid retirement. Leaving the table, fast playback, reduced motion, local skip and elapsed time cannot release a result. A paused table cannot accept Continue. Cosmetic camera moves and the introductory disc spin do not change the turn.
+Each gameplay reveal is committed with a pending acknowledgement. An active human must press Continue on their own device. This includes the initial draw, property purchases, cards, each drill, fire and line loss, charges, sales and auction results. During the result of a sale the active turn owner confirms. After an auction the winning bidder confirms, or the next solvent player confirms an unbid retirement. Leaving the table, fast playback, reduced motion, local skip and elapsed time cannot release a result. A paused table cannot accept Continue. Cosmetic camera moves and the introductory disc spin do not change the turn.
+
+## Solo play and computer opponents
+
+One human can start a private solo game against one to three computers without a second screen. The default opponent is Medium. A hosted table can mix people and computers up to four seats, with at least one human. Computers take the first available colour in white, yellow, blue, red order and an unused name. A host can change difficulty or remove a seat in the lobby. The normal allocation and refund rules apply. The spinner, starting property rule, Wildcat deck, drilling costs, auction deadlines and victory conditions are identical for all players.
+
+| Level | Choices from the same visible position |
+|---|---|
+| Easy | Random legal plots, drill counts and sites. Conservative bids, capped at half the computer's valuation. |
+| Medium | Prefers larger plots, concentrates wells, normally commits one or two drills, and targets productive neighbours with pipelines. |
+| Hard | Budgets for upcoming pipeline charges, considers royalty income and how a sale would change routes, and weighs well support thresholds and nearby competitors. |
+
+A computer can accept or decline a player's offer. Medium and Hard can counter near their valuations. Computers do not initiate trade negotiations. A computer unable to pay a mandatory bill declares bankruptcy. A person in debt can still negotiate an emergency sale with a computer. Computers bid in $500 increments or pass, never bid against themselves, and acknowledge only their own awards.
+
+The solo player or shared host can change the computer pace at any time during play. The computer waits 3.5 seconds on its opening draw. It allows 5.8 seconds for a normal drill or 2.3 seconds with Fast bots enabled. Human Continue, the separate local drill preference and the auction clock remain independent. Pause freezes the auction clock. Disconnecting alone stops computer decisions when the room empties but leaves an unpaused auction deadline in effect.
 
 ## Money and Wildcat
 

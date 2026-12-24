@@ -4,7 +4,7 @@ One Node process owns Socket.IO and a static Vite build on the same origin. SQLi
 
 The pure engine receives outcomes from the adapter after target validation. The web app imports only the protocol and configuration. Site IDs reference the same normalized map on both screens. R3F uses the XZ plane with north towards negative Z. Phone SVG uses north up. Board extent is 0 to 1000 on each axis with centre (500, 500). Stable edges identify future pipeline routes.
 
-A six-character code invites a phone. A different random capability authenticates each seat and the host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. Only an authenticated Continue from the active seat clears it.
+A six-character code invites a phone. A different random capability authenticates each human seat and the shared host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. A human result requires Continue from the authenticated active seat. Computers can acknowledge only their own holds.
 
 ## Components
 
@@ -15,6 +15,10 @@ A six-character code invites a phone. A different random capability authenticate
 | `packages/config/src/rules.ts` | Public card inventory, charges, live routes, property and socket queries, pipeline geometry |
 | `packages/protocol` | Public snapshot and Socket.IO event types, with no persistence schema |
 | `packages/engine` | Pure copy-on-write transition, eligibility and signed financial postings |
+| `packages/engine/src/bot.ts` | One decision from a projected seat snapshot using injected randomness |
+| `apps/server/src/computers.ts` | Eligible computer seat and visibility time for results |
+| `apps/web/src/Setup.tsx` | Solo settings and shared player entry |
+| `apps/web/src/BoardSelection.ts` | Pass 3D picks to the mounted legal-choice selector for a preview |
 | `apps/server/src/wire.ts` | Strict input schemas and explicit public or private projection |
 | `apps/server/src/store.ts` | SQLite transactions, room versioning, credential digests, receipt replay and disc lookups |
 | `apps/server/src/server.ts` | Socket binding, validation, presence, ephemeral previews and post-commit fan-out |
@@ -22,6 +26,14 @@ A six-character code invites a phone. A different random capability authenticate
 | `apps/web/src/board` | Lazy Three.js renderer, off-axis TV camera, relief, perforated insert, rig and pieces |
 | `apps/web/src/phone` | Independent touch controller, SVG site selection and private balance display |
 | `tools/audit.ts` | Offline full-grid and measured-map audit and local overlay |
+
+## Computer turns
+
+Solo creation records the room, funded seats, human readiness and opening draw in one SQLite transaction. There is one human credential and no host login. Hosted lobbies use the same transitions. `Seat.bot` is optional so existing rooms remain human-only. No database migration is required to load a Milestone 2 room.
+
+Publishing a committed state checks whether a computer is due to act. Holds belong to the active seat. Pending offers belong to the other party. In an auction the server looks clockwise from the high bidder for a solvent computer still entitled to bid. At most one computer timer is pending per room. The callback rereads the state and checks presence, auction expiry, revision and eligibility before asking the strategy for a single action. It submits the action through the normal command store with a per-revision receipt. A stale decision is discarded. No browser schedules computer turns.
+
+The strategy takes only the public protocol snapshot projected for its own seat. It has no reference to the database, hidden game state or drill adapter. The server cancels computer work on pause, an empty room, game end or shutdown. Reconnecting rebuilds the timer from the saved state. Auction deadlines remain absolute except when paused. Online presence counts actual authenticated sessions separately from the always-ready computer badges.
 
 ## A confirmed drill
 

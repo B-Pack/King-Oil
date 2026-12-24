@@ -18,13 +18,19 @@ Health returns `{"ok":true}`. Outside production a direct loopback request can a
 
 ## Authority and recovery
 
-A code invites players into a lobby for two to four seats. The host and each seat receive distinct 256-bit bearer credentials. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
+A code invites players into a lobby for two to four seats. The shared host and each human receive distinct 256-bit bearer credentials. Computers have no credentials. Solo creates a private room with a single human credential. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
 
 The server validates origin, payload, role, phase, revision and target. There is a limit of 60 access requests per IP per minute and 80 messages per socket per five seconds. A preview clears on cancellation, committed play, source disconnect or after 15 seconds. It has no ledger entry and never samples a well. The server prunes rooms after seven days without activity or a connected client.
 
 The SQLite store uses WAL and a synchronous transaction per durable mutation. `rooms` contains the authoritative snapshot, immutable map revision, simulator version and three secret disc settings. `credentials` contains role digests. `events` orders accepted requests by room and revision, with action ID, actor, turn and timestamp. `ledger` joins events by room and revision, recording signed amounts and running balances in sequence. The bank opens at $692,000. Joining allocates $80,000 to each seat and lobby removal reverses the allocation. Cash visibility affects the projection only. Public costs and purchases can still be used to infer balances.
 
 Resending an accepted command with the same actor, ID and action returns its original revision. No payment or animation repeats. During reconnect the latest committed state replaces the client's view. Settings remain fixed. A save with an unknown map or simulator version is rejected. Keep a matching checkout with backups until explicit version migration is available.
+
+## Solo and lobby commands
+
+`access` accepts `solo` with the human name, colour, optional company, public cash preference, an array of one to three difficulty values in `bots` and optional `speed`. This immediately opens the first draw. A hosted lobby accepts host-only `addBot`, `setBot` and `remove` actions. Levels are `easy`, `medium` and `hard`. The solo human or shared host can send `botSpeed` with `normal` or `fast` and can pause or resume. These controls never release a result. Human-only rooms from Milestone 2 use the same storage layout.
+
+The process must remain available for solo play. On an authorized upgrade, update the API before serving the matching web build. The Milestone 2 API will reject the new commands.
 
 ## Backup and restore
 

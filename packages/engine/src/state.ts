@@ -22,6 +22,7 @@ export type Move =
 export interface Context {
   connected: ReadonlySet<string>
   at: number
+  newSeatId?: () => string
   random: (upperExclusive: number) => number
   drill: (site: Site) => { outcome: Outcome; cost: number }
 }

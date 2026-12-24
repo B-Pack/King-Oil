@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { bands, colours, plots, plotOfSite, sites, wells } from '@king/config'
-import type { Action, Auction, Seat, Snapshot, Strike } from '@king/protocol'
+import { Bot } from 'lucide-react'
+import { bands, colours, fireLoss, plots, plotOfSite, sites, wells } from '@king/config'
+import type { Action, Auction, Difficulty, Seat, Snapshot, Strike } from '@king/protocol'
 import type { ScreenProps } from '../contract'
 
 export type Tab = 'Company' | 'Wildcat' | 'Drilling' | 'Properties' | 'Pipelines' | 'Bank'
@@ -23,6 +24,28 @@ export const plotOf = (id: number) => plots.find((p) => p.id === id)!
 export const holesOf = (plot: number) => sites.filter((s) => s.plot === plot)
 export const wellCount = (room: Snapshot, seat: Seat) =>
   seat.plots.reduce((sum, plot) => sum + wells(room, plot), 0)
+export const watchingPhase: Record<Snapshot['phase'], string> = {
+  lobby: 'Waiting for players',
+  land: 'Choosing a property',
+  draw: 'Drawing a Wildcat',
+  declare: 'Choosing a drill count',
+  drill: 'Choosing a drill site',
+  purchase: 'Considering a purchase',
+  end: 'Finishing the turn',
+  fire: 'Choosing wells to cap',
+  removePipes: 'Removing excess lines',
+  debt: 'Settling a bill',
+  auction: 'Auction',
+  finished: 'Final results',
+}
+// A fire card addresses its owner directly. Other seats see who must act.
+export function watchingEvent(room: Snapshot, active: Seat) {
+  if (room.card?.kind === 'fire' && (room.hold?.kind === 'card' || (!room.hold && room.phase === 'fire'))) {
+    const loss = fireLoss(wellCount(room, active))
+    if (loss) return active.name + ' must cap ' + loss + (loss === 1 ? ' well.' : ' wells.')
+  }
+  return room.hold?.message ?? room.events.at(-1)
+}
 export const isProducing = (strike: Strike) => !strike.capped && strike.outcome !== 'dry'
 export function counts(room: Snapshot, plot: number) {
   const drilled = room.strikes.filter((s) => plotOfSite(s.siteId) === plot).length
@@ -37,6 +60,17 @@ export const tradingPhase = ({ room, me }: Panel) =>
 
 const symbols = { red: '●', blue: '◆', yellow: '▲', white: '■' }
 const results = { shallow: 'Shallow oil', medium: 'Medium oil', deep: 'Deep oil', dry: 'Dry hole' }
+const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+export const computerLabel = (bot: Difficulty) => 'Computer · ' + difficulties[bot]
+export function Computer({ bot }: { bot: Difficulty }) {
+  return (
+    <span className="ph-computer">
+      <Bot size={17} aria-hidden="true" />
+      {computerLabel(bot)}
+    </span>
+  )
+}
+
 export function Piece({ seat }: { seat: Seat }) {
   return (
     <span role="img" aria-label={seat.colour} className="ph-piece" style={{ color: colours[seat.colour] }}>

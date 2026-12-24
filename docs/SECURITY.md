@@ -4,11 +4,13 @@ Use synthetic names on a trusted network. The development host listens on all in
 
 ## Trust boundary
 
-The room code is an invitation. Separate random host and seat credentials identify authorized sessions. The database stores digests. Each browser profile remembers its most recent credential in local storage, so a new room in that profile replaces the previous recovery shortcut. Do not share profiles, browser storage, database files, network traces or backups. An active lobby seat can be removed by its host. There is no account-based recovery after local data loss.
+The room code is an invitation. Separate random shared-host and human-seat credentials identify authorized sessions. The database stores digests. Each browser profile remembers its most recent credential in local storage, so a new room in that profile replaces the previous recovery shortcut. Do not share profiles, browser storage, database files, network traces or backups. An active lobby seat can be removed by its host. There is no account-based recovery after local data loss.
 
 Only the server imports the simulation during a game. It samples the three hidden settings once and resolves confirmed sites against its own map. The app receives public geometry and already-committed outcomes. Previews carry only the plot and optional site ID. A result is committed and delivered before playback, so inspecting the network can reveal the committed result sooner than the animation. Other sites remain unresolved. The shuffled deck, cursor, invoice queue and live standings history stay private. Offers appear only on participating phones. A finished game publishes the shared scoring timeline, while the itemized ledger stays private. The proposed patterns and mapping are reproducible from source, so this is a casual local game with no guarantee against statistical inference.
 
 The server validates shapes, identity, host permissions, phase, turn, site availability, price and revision. The synchronous SQLite transaction covers state, action receipt and paired entries. Replays cannot bill twice. The server sends an explicit view per role. Inspection of one's own screen cannot reveal another credential or a private ledger. Private cash masks summary fields but does not hide public payments.
+
+Computer seats are server identities without credentials. The host can add or change them only before play. The client cannot nominate an acting seat. Each decision uses the same allowlisted snapshot that a person in that seat could receive. Secret settings and the future deck are unavailable even at Hard difficulty. Solo rooms are closed to joins. No disconnected human can be replaced by a computer, and a pending human result always requires the original credential.
 
 ## Files and release checks
 
