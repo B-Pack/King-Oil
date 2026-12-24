@@ -29,7 +29,7 @@ The [calibration report](CALIBRATION.md) covers the measurements and per-plot di
 - Rules and Socket.IO tests cover first access to auctions by human bidders, 15-second expiry, passing, reopening on a new plot, the legacy shared clock, timer opt-in, pause, restart, forfeit charges, fire losses, bankruptcy and the explicit fine. A skip across two computer turns stops at the next person and retains the transactions.
 - Chromium tests cover the timed mixed lobby, phone 3D drilling and Wildcat controls, keeping the previous plot, turn totals, property zoom, the Bank tab during a computer drill, catching up through History, the fine, registration during play, standings, recorded results and clearing the lobby shortcut.
 - Account tests use an in-memory mailbox. They cover registration, code expiry, failed guesses, password reset, invalidated sessions, allowed origins, history ownership, logout, restart and cleanup. Real email delivery requires a verified sender and a controlled inbox.
-- The Compose template passed offline validation. The private listener passed a solo and mixed lobby check using the configured HTTPS origin, HTTP polling and WebSocket. This is a private test environment with its own saves.
+- A separate touch test selected land in portrait mode, confirmed in landscape and returned to portrait with the same balance and pending result. A clean archive installed, built, served the web bundle and shut down successfully. The Compose template passed offline validation. The private listener passed a solo and mixed lobby check using the configured HTTPS origin, HTTP polling and WebSocket. This is a private test environment with its own saves.
 
 ## Computer play evidence
 

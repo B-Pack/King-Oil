@@ -2,7 +2,7 @@
 
 ## Milestone 4 · Live testing branch
 
-The owner requested a pull request for testing. Review [milestone-4](https://github.com/B-Pack/King-Oil/tree/milestone-4) against `main`. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below. PR checks run automatically. Production activation is separate. The public release remains Milestone 2.
+[PR #3](https://github.com/B-Pack/King-Oil/pull/3) proposes `milestone-4` against `main` for live testing. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below. PR checks run automatically. Production activation is separate. The public release remains Milestone 2.
 
 - Play from the 3D controller, inspect individual plots, keep the last drill selection and follow computers without leaving the Bank or another reference tab. Use **Skip computers** and **History** for a recap. Company initials appear on lines. Payments, purchases, bankruptcy and construction have board feedback. Mobile vibration depends on device support.
 - Review the [rules](docs/GAME_DESIGN.md) for sequential 15-second auction windows, the irreversible pass for a single plot, manual no-site fines, the optional five-minute limit with a $10,000 penalty, computer trade pricing and final rankings. Three drilling modes start at 45.5%, 51.7% and 57.7% oil. Hard preserves the supplied model.

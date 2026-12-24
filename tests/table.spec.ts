@@ -562,12 +562,20 @@ test('mixed games allow the first human to start after computers join the host t
     await expect(b.getByTestId('start')).toHaveCount(0)
     await expect(a.getByTestId('start')).toBeEnabled()
     await tv.getByTestId('drilling-level').selectOption('medium')
-    await tv.getByTestId('idle-option').check()
     await expect(a.getByTestId('drill-odds')).toContainText('51.7%')
+    // The host checkbox reflects the committed socket snapshot. Playwright's
+    // check() asserts synchronously, before that response can arrive.
+    const inactivity = tv.getByTestId('idle-option')
+    await expect(inactivity).not.toBeChecked()
+    await inactivity.click()
+    await expect(inactivity).toBeChecked()
     await capture(tv, 'mixed-lobby')
     await capture(a, 'mixed-phone')
     await a.getByTestId('start').tap()
-    for (const p of [a, b]) await expect(p.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+    for (const p of [a, b]) {
+      await expect(p.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+      await expect(p.getByRole('button', { name: 'Pause game' })).toBeEnabled()
+    }
     await expect(tv.getByTestId('bot-speed')).toHaveValue('fast')
     // The spinner replaces the TV roster until the winning seat confirms.
     // A computer acknowledges its own draw. A human must tap Continue.
