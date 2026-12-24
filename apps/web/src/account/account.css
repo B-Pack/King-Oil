@@ -1,0 +1,115 @@
+.acct,
+.acct form {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.acct {
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.acct label {
+  display: grid;
+  gap: 5px;
+  font-weight: 700;
+}
+.acct input {
+  background: #fffbeb;
+  border: 1px solid #8a865d;
+  border-radius: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font-weight: 500;
+}
+.acct input[readonly] {
+  background: transparent;
+}
+.acct small {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+}
+.acct [role='alert'] {
+  color: #862617;
+  font-weight: 600;
+}
+.acct-actions,
+.acct-login,
+.acct h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.acct-login {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+.acct-link {
+  min-height: 44px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.acct h3 {
+  font:
+    700 26px/1 'Barlow Condensed',
+    sans-serif;
+  margin: 0;
+  justify-content: flex-start;
+}
+.acct ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 3px double var(--green);
+}
+.acct li {
+  border-bottom: 1px solid var(--rule);
+}
+.acct summary {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.acct summary::-webkit-details-marker {
+  display: none;
+}
+.acct details[open] summary svg {
+  transform: rotate(180deg);
+}
+.acct-place {
+  padding: 5px;
+  line-height: 1;
+  background: #e6d9b8;
+  border-radius: 4px;
+  text-align: center;
+  font:
+    700 23px/1 'Barlow Condensed',
+    sans-serif;
+}
+.acct-place small {
+  font:
+    600 12px/1.2 'DM Sans',
+    sans-serif;
+}
+.acct-first {
+  background: var(--green);
+  color: var(--paper);
+}
+.acct-details {
+  margin: 0 0 12px 66px;
+  font-size: 14px;
+}

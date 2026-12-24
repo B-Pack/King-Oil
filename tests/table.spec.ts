@@ -43,7 +43,15 @@ async function finishFrame(tv: Page) {
 }
 async function start(db: string) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/index.ts'], {
-    env: { ...process.env, PORT: String(port), HOST: '0.0.0.0', DATABASE_PATH: db, NODE_ENV: 'test' },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '0.0.0.0',
+      DATABASE_PATH: db,
+      NODE_ENV: 'test',
+      RESEND_API_KEY: '',
+      ACCOUNT_EMAIL_FROM: '',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await Promise.race([
@@ -340,7 +348,9 @@ test('live auction alerts over phone rules and an interactive postgame report', 
       leader: null,
       passed: [],
       pausedAt: null,
-      deadline: Date.now() + 30000,
+      bidder: a.seatId,
+      bankrupt: c.seatId,
+      deadline: Date.now() + 15000,
     }
     const set = sql.prepare('update rooms set snapshot=? where code=?')
     set.run(JSON.stringify(current), code)
@@ -350,6 +360,8 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     expect(b.seatId).toBeTruthy()
     await open(phone, a)
     await expect(phone.getByTestId('bid')).toHaveText('Bid $500')
+    await expect(phone.getByTestId('bankruptcy-notice')).toContainText('Harper went bankrupt')
+    await expect(phone.getByTestId('auction-bidder')).toHaveText('Your turn to bid')
     await capture(phone, 'fixture-12-auction')
     await phone.getByRole('button', { name: 'Rules' }).tap()
     const alert = phone.getByRole('button', { name: /Return to auction/ })
@@ -358,6 +370,7 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     await alert.tap()
     await phone.getByTestId('bid').tap()
     await expect(phone.getByTestId('bid')).toBeDisabled()
+    await expect(phone.getByTestId('auction-bidder')).toHaveText('Wyatt is bidding')
     await open(spectator, end)
     const report = spectator.getByRole('dialog', { name: 'Game report' })
     await expect(report).toBeVisible()
@@ -389,6 +402,408 @@ test('live auction alerts over phone rules and an interactive postgame report', 
   } finally {
     for (const s of sockets) s.disconnect()
     await Promise.all([phone.close(), spectator.close()])
+    await stop()
+  }
+})
+
+test('solo game on desktop with three difficulties waits for the human, plays the computers and resumes', async ({
+  page,
+}, info) => {
+  test.setTimeout(360000)
+  const stop = await start(info.outputPath('solo.sqlite'))
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const id = (name: string) => page.getByTestId(name)
+  try {
+    await page.setViewportSize({ width: 1360, height: 850 })
+    await page.goto(origin)
+    await id('play-solo').click({ timeout: 45000 })
+    await expect(id('bot-count-1')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByLabel('Player name').fill('Clara')
+    await page.getByLabel('Company name').fill('Prairie Oil')
+    await id('bot-count-3').click()
+    await id('solo-difficulty-1').selectOption('easy')
+    await expect(id('solo-difficulty-2')).toHaveValue('medium')
+    await id('solo-difficulty-3').selectOption('hard')
+    await id('solo-speed').selectOption('fast')
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    await page.waitForTimeout(1400)
+    await capture(page, 'solo-setup')
+    await id('start-solo').click()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    // A computer may have won the draw. Wait for our actual first decision.
+    const lot = page.locator('[data-testid^="plot-"]').first()
+    await expect(lot.or(id('continue')).first()).toBeVisible({ timeout: 40000 })
+    if (await id('continue').isVisible()) await id('continue').click()
+    await lot.click()
+    await expect(id('inspect')).toContainText('Plot')
+    await expect(id('buy')).toBeEnabled()
+    await capture(page, 'solo-land')
+    await id('buy').click()
+    await expect(id('continue')).toBeEnabled()
+    const balance = await id('cash').innerText()
+    expect(balance).not.toBe('$80,000')
+    await page.reload()
+    await expect(id('continue')).toBeEnabled({ timeout: 45000 })
+    await expect(id('cash')).toHaveText(balance)
+    await page.waitForTimeout(1800)
+    await expect(id('continue')).toBeEnabled()
+    await id('continue').click()
+    // The highest unique purchase wins. Computers may take complete turns before us.
+    await expect(id('draw')).toBeEnabled({ timeout: 85000 })
+    await id('draw').click()
+    await expect(id('continue')).toBeEnabled()
+    await capture(page, 'solo-card')
+    await id('continue').click()
+    await expect(id('declare-1').or(id('end'))).toBeVisible()
+    if (await id('declare-1').isVisible()) {
+      await id('declare-1').click()
+      await page.locator('[data-testid^="site-"]').first().click()
+      await id('drill').click()
+      await expect(id('continue')).toBeEnabled()
+      await id('continue').click()
+    }
+    await id('end').click()
+    await expect(id('computer-turn')).toBeVisible()
+    await expect(id('continue')).toHaveCount(0)
+    await id('solo-pause').click()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('phone-solo-speed').click()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'false')
+    await capture(page, 'solo-computer')
+    await id('solo-pause').click()
+    await expect(id('solo-pause')).toHaveAccessibleName('Pause game')
+    expect(errors).toEqual([])
+  } finally {
+    await page.close()
+    await stop()
+  }
+})
+
+test('solo phone switches between touch controls and the interactive 3D board', async ({ browser }, info) => {
+  const stop = await start(info.outputPath('pocket.sqlite'))
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const id = (name: string) => page.getByTestId(name)
+  try {
+    await page.goto(origin + '/#/solo')
+    await expect(id('solo-difficulty-1')).toHaveValue('medium')
+    await id('solo-difficulty-1').selectOption('easy')
+    await capture(page, 'solo-phone-setup')
+    await id('start-solo').tap()
+    await id('solo-pause').tap()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('phone-solo-speed').tap()
+    await expect(id('phone-solo-speed')).toHaveAttribute('aria-pressed', 'true')
+    await id('solo-board').tap()
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    await page.getByLabel('Overhead view').tap({ timeout: 45000 })
+    await page.waitForTimeout(1500)
+    await capture(page, 'solo-phone-board')
+    await id('back-to-controls').tap()
+    await expect(id('solo-pause')).toHaveAccessibleName('Resume play')
+    await id('solo-pause').tap()
+    const lot = page.locator('[data-testid^="plot-"]').first()
+    await expect(lot.or(id('continue')).first()).toBeVisible()
+    if (await id('continue').isVisible()) await id('continue').tap()
+    await lot.tap()
+    await expect(id('buy')).toBeEnabled()
+    await capture(page, 'solo-phone-land')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await page.close()
+    await stop()
+  }
+})
+
+test('mixed games allow the first human to start after computers join the host table', async ({
+  browser,
+}, info) => {
+  const stop = await start(info.outputPath('mixed.sqlite'))
+  const tv = await browser.newPage({ viewport: { width: 1360, height: 850 } })
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+  const a = await browser.newPage(phone),
+    b = await browser.newPage(phone)
+  try {
+    await tv.goto(origin)
+    await expect(tv.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+    await tv.getByText('Host game', { exact: true }).click({ timeout: 45000 })
+    const code = (await tv.getByTestId('room-code').innerText()).trim()
+    const add = tv.getByTestId('add-bot'),
+      levels = tv.getByTestId('bot-difficulty')
+    await add.click()
+    await expect(levels).toHaveCount(1)
+    await levels.first().selectOption('hard')
+    await add.click()
+    await expect(levels).toHaveCount(2)
+    await tv.locator('.roster .remove').last().click()
+    await expect(levels).toHaveCount(1)
+    await add.click()
+    await expect(levels).toHaveCount(2)
+    await levels.last().selectOption('easy')
+    await tv.getByTestId('bot-speed').selectOption('fast')
+    for (const [p, name, colour] of [
+      [a, 'Clara', 'red'],
+      [b, 'Wyatt', 'blue'],
+    ] as const) {
+      await p.goto(origin + '/#/join/' + code)
+      await p.getByLabel('Player name').fill(name)
+      await p.getByRole('button', { name: colour, exact: true }).tap()
+      await p.getByRole('button', { name: 'Join room' }).tap()
+      await p.getByTestId('ready').tap()
+    }
+    await expect(add).toHaveCount(0)
+    await expect(levels.first()).toHaveValue('hard')
+    await expect(levels.last()).toHaveValue('easy')
+    await expect(b.getByTestId('start')).toHaveCount(0)
+    await expect(a.getByTestId('start')).toBeEnabled()
+    await tv.getByTestId('drilling-level').selectOption('medium')
+    await expect(a.getByTestId('drill-odds')).toContainText('51.7%')
+    // The host checkbox reflects the committed socket snapshot. Playwright's
+    // check() asserts synchronously, before that response can arrive.
+    const inactivity = tv.getByTestId('idle-option')
+    await expect(inactivity).not.toBeChecked()
+    await inactivity.click()
+    await expect(inactivity).toBeChecked()
+    await capture(tv, 'mixed-lobby')
+    await capture(a, 'mixed-phone')
+    await a.getByTestId('start').tap()
+    for (const p of [a, b]) {
+      await expect(p.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+      await expect(p.getByRole('button', { name: 'Pause game' })).toBeEnabled()
+    }
+    await expect(tv.getByTestId('bot-speed')).toHaveValue('fast')
+    // The spinner replaces the TV roster until the winning seat confirms.
+    // A computer acknowledges its own draw. A human must tap Continue.
+    const badges = tv.locator('.roster .bot-level')
+    const winner = await Promise.race([
+      badges
+        .first()
+        .waitFor()
+        .then(() => null),
+      ...[a, b].map(async (p) => {
+        const button = p.getByTestId('continue')
+        await button.waitFor()
+        return button
+      }),
+    ])
+    if (winner) await winner.tap()
+    await expect(badges).toHaveCount(2)
+    await expect(levels).toHaveCount(0)
+  } finally {
+    await Promise.all([tv.close(), a.close(), b.close()])
+    await stop()
+  }
+})
+
+// Seed only the browser test's disposable SQLite database. The web build and
+// server deliberately have no API for forcing draws, wells or player balances.
+async function mobileSave(page: Page, path: string, phase: 'drill' | 'fine' | 'end' | 'draw') {
+  const socket = io(origin, { transports: ['websocket'], reconnection: false })
+  const result: Reply = await socket.timeout(6000).emitWithAck('access', {
+    type: 'solo',
+    name: 'Clara',
+    company: 'Prairie Oil',
+    bots: ['hard'],
+    drilling: 'easy',
+    publicCash: false,
+    colour: 'red',
+  })
+  if (!result.ok || !result.snapshot || !result.seatId || !result.token)
+    throw Error('Solo fixture not created.')
+  const { code } = result.snapshot
+  socket.disconnect()
+  const db = new DatabaseSync(path)
+  try {
+    const game = JSON.parse(String(db.prepare('select snapshot from rooms where code=?').get(code)!.snapshot))
+    const [person, computer] = game.seats
+    person.plots = phase === 'fine' ? [] : [1, 2]
+    computer.plots = [3]
+    game.turn = 8
+    game.active = person.id
+    game.phase = phase
+    game.hold = null
+    game.remaining = phase === 'drill' ? 2 : 0
+    game.card = { kind: 'royalty', rate: 3000, max: 2, purchase: false }
+    game.deck = [{ kind: 'depletion', max: 1, rate: 500, purchase: false }, game.card]
+    game.cursor = 0
+    game.activity = []
+    if (phase === 'draw') {
+      game.deck = [game.card]
+      person.cash += game.bank - 500
+      game.bank = 500
+      game.strikes = [{ siteId: '1-01', seatId: person.id, at: 1, outcome: 'shallow', cost: 2000 }]
+    }
+    db.prepare('update rooms set snapshot=? where code=?').run(JSON.stringify(game), code)
+  } finally {
+    db.close()
+  }
+  await page.addInitScript((session) => localStorage.setItem('king-oil:seat', JSON.stringify(session)), {
+    code,
+    seatId: result.seatId,
+    token: result.token,
+  })
+  await page.goto(origin + '/#/room/' + code)
+  await expect(page.getByTestId('active-player')).toHaveAttribute('data-phase', phase)
+  return code
+}
+const pocket = {
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+  reducedMotion: 'reduce' as const,
+}
+
+test('mobile 3D stays playable for drilling and cards with a remembered plot and full recap', async ({
+  browser,
+}, info) => {
+  const db = info.outputPath('integrated.sqlite')
+  const stop = await start(db)
+  const p = await browser.newPage(pocket)
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const id = (name: string) => p.getByTestId(name)
+  try {
+    await mobileSave(p, db, 'drill')
+    await expect(id('drill-odds')).toContainText('57.7%')
+    await id('drill-plot').selectOption('2')
+    await id('site-2-01').tap()
+    await id('drill').tap()
+    await id('continue').tap()
+    await expect(id('drill-plot')).toHaveValue('2')
+    await id('solo-board').tap()
+    await expect(p.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+    await p.getByLabel('Next choice').tap({ timeout: 45000 })
+    await expect(id('drill')).toBeEnabled()
+    await capture(p, 'm4-phone-board')
+    await id('drill').tap()
+    await id('continue').tap()
+    await expect(id('turn-summary')).toContainText('2-01')
+    await expect(id('turn-summary')).toContainText('2-02')
+    await expect(id('turn-summary')).toContainText('Paid')
+    await expect(id('back-to-controls')).toBeVisible()
+    await id('end').tap()
+    await expect(id('active-player')).toContainText('Tex')
+    await id('skip-bots').tap()
+    await expect(id('draw')).toBeEnabled()
+    await id('draw').tap()
+    await expect(id('wildcat-card')).toBeVisible()
+    await expect(id('continue')).toBeEnabled()
+    await expect(id('back-to-controls')).toBeVisible()
+    await capture(p, 'm4-card-board')
+    await id('back-to-controls').tap()
+    await id('phone-properties').tap()
+    await id('inspect-plot-2').tap()
+    await expect(p.getByText('Site 2-01', { exact: true })).toBeVisible()
+    await capture(p, 'm4-property-detail')
+    await id('all-plots').tap()
+    await expect(id('inspect-plot-2')).toBeVisible()
+    expect(errors).toEqual([])
+  } finally {
+    await p.close()
+    await stop()
+  }
+})
+
+test('reviewing the bank shields the player from other turns and supports catch-up, history and returning', async ({
+  browser,
+}, info) => {
+  const db = info.outputPath('review.sqlite')
+  const stop = await start(db)
+  const p = await browser.newPage({ ...pocket, reducedMotion: 'no-preference' })
+  const id = (name: string) => p.getByTestId(name)
+  try {
+    await mobileSave(p, db, 'end')
+    await id('end').tap()
+    await id('phone-bank').tap()
+    await expect(id('active-player')).toContainText('Tex')
+    await expect(id('computer-turn')).toBeVisible()
+    await expect(id('phone-bank')).toHaveAttribute('aria-current', 'page')
+    await expect(id('active-player')).toHaveAttribute('data-phase', 'drill')
+    await p.waitForTimeout(1300)
+    await expect(p.getByRole('dialog', { name: 'Drilling' })).toHaveCount(0)
+    await capture(p, 'm4-pinned-bank')
+    await id('skip-bots').tap()
+    await expect(id('return-action')).toContainText('Your turn')
+    await expect(id('phone-bank')).toHaveAttribute('aria-current', 'page')
+    await expect(id('draw')).toHaveCount(0)
+    await id('turn-history').tap()
+    await expect(id('activity-log')).toContainText('Tex')
+    await expect(id('activity-log')).toContainText('depletion')
+    await expect(id('activity-log')).toContainText('found')
+    await capture(p, 'm4-recap')
+    await id('close-history').tap()
+    await id('return-action').tap()
+    await expect(id('draw')).toBeEnabled()
+  } finally {
+    await p.close()
+    await stop()
+  }
+})
+
+test('an explicit fine precedes the charge and still requires human acknowledgement', async ({
+  browser,
+}, info) => {
+  const db = info.outputPath('fine.sqlite')
+  const stop = await start(db)
+  const p = await browser.newPage(pocket)
+  const id = (name: string) => p.getByTestId(name)
+  try {
+    await mobileSave(p, db, 'fine')
+    await expect(id('cash')).toHaveText('$80,000')
+    await expect(id('pay-fine')).toBeEnabled()
+    await expect(p.getByRole('alert')).toContainText('at least one well')
+    await capture(p, 'm4-fine')
+    await id('pay-fine').tap()
+    await expect(id('cash')).toHaveText('$70,000')
+    await id('continue').tap()
+    await expect(id('end')).toBeEnabled()
+  } finally {
+    await p.close()
+    await stop()
+  }
+})
+
+test('signing in during play keeps a finished game in history and removes the resume invitation', async ({
+  browser,
+}, info) => {
+  const db = info.outputPath('history.sqlite')
+  const stop = await start(db)
+  const p = await browser.newPage(pocket)
+  const id = (name: string) => p.getByTestId(name)
+  try {
+    const code = await mobileSave(p, db, 'draw')
+    await p.getByLabel('Settings', { exact: true }).tap()
+    await id('account-open').tap()
+    await id('account-register').tap()
+    await id('account-email').fill('solo@example.com')
+    await id('account-password').fill('Disposable only test ' + code)
+    await id('account-submit').tap()
+    await expect(id('account-history')).toBeVisible()
+    await p.getByRole('button', { name: 'Done', exact: true }).tap()
+    await id('draw').tap()
+    await id('continue').tap()
+    await expect(p.getByRole('dialog', { name: 'Game report' })).toBeVisible()
+    await expect(p.locator('.score-grid')).toContainText('1st')
+    await expect(p.locator('.score-grid')).toContainText('2nd')
+    await capture(p, 'm4-standings')
+    await expect.poll(() => p.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
+    await id('report-lobby').tap()
+    await expect(id('play-solo')).toBeVisible()
+    await expect(p.getByText('Resume ' + code)).toHaveCount(0)
+    await id('account-open').tap()
+    await expect(id('account-game')).toContainText('Clara')
+    await expect(id('account-game')).toContainText('1st')
+    await id('account-game').locator('summary').tap()
+    await capture(p, 'm4-history')
+    await id('account-logout').tap()
+    await expect(id('account-password')).toBeVisible()
+  } finally {
+    await p.close()
     await stop()
   }
 })

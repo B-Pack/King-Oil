@@ -12,7 +12,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { plots, sites, type Plot } from '@king/config'
+import { colours, owner, plots, sites, type Plot } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { table, plotShape } from './mould'
 import type { Bar } from './layout'
@@ -82,6 +82,7 @@ function pipe() {
   return mergeGeometries([section(3.05, 19, 0), section(3.8, 2, -9), section(4.1, 3.5, 8.25)])
 }
 function Pipeline({
+  company,
   bar,
   shape,
   reduced,
@@ -89,6 +90,7 @@ function Pipeline({
   now,
 }: {
   bar: Bar
+  company?: string
   shape: ReturnType<typeof pipe>
   reduced: boolean
   payment?: number
@@ -114,8 +116,10 @@ function Pipeline({
     const time = performance.now()
     const t = reduced ? 1 : Math.min(1, (time - fade.current.at) / 450)
     material.current!.opacity = MathUtils.lerp(fade.current.from, idle ? 0.3 : 1, t)
-    const placement = reduced || fall.current === null ? 1 : Math.min(1, (time - fall.current) / 350)
-    body.current!.position.y = 4.1 + 28 * (1 - placement * placement)
+    const placement = reduced || fall.current === null ? 1 : Math.min(1, (time - fall.current) / 720)
+    body.current!.position.y = 4.1 + 31 * (1 - placement) ** 2
+    body.current!.scale.x = 0.03 + 0.97 * MathUtils.smoothstep(placement, 0, 0.85)
+    body.current!.rotation.z = (1 - placement) * 0.45
     if (t < 1 || placement < 1) invalidate()
   })
   return (
@@ -124,8 +128,118 @@ function Pipeline({
         <mesh geometry={shape}>
           <meshPhongMaterial ref={material} color={colour} shininess={75} transparent depthWrite={!idle} />
         </mesh>
+        {!idle && company && <Mark name={company} />}
       </group>
       {!reduced && !idle && payment !== undefined && <Coins at={payment} now={now} />}
+    </group>
+  )
+}
+
+// Enamel initials are applied to the collar of each company's pipes.
+function Mark({ name }: { name: string }) {
+  const texture = useMemo(() => {
+    const stamp = document.createElement('canvas')
+    stamp.width = 192
+    stamp.height = 96
+    const ctx = stamp.getContext('2d')!
+    ctx.fillStyle = '#12382c'
+    ctx.fillRect(0, 0, 192, 96)
+    ctx.strokeStyle = '#e7c779'
+    ctx.lineWidth = 10
+    ctx.strokeRect(2, 2, 188, 92)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fff6d6'
+    ctx.font = '900 76px Georgia, serif'
+    const initials = name
+      .trim()
+      .split(/\s+/u)
+      .slice(0, 2)
+      .map((w) => Array.from(w)[0])
+      .join('')
+    ctx.fillText(initials.toUpperCase(), 96, 75, 168)
+    const badge = new CanvasTexture(stamp)
+    badge.colorSpace = SRGBColorSpace
+    return badge
+  }, [name])
+  useEffect(() => () => texture.dispose(), [texture])
+  return (
+    <mesh position={[0, 3.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[10, 5]} />
+      <meshBasicMaterial map={texture} />
+    </mesh>
+  )
+}
+
+// The centre housing stands for the bank. For sales, the two companies'
+// representative holdings anchor the transfer on either side of the deal.
+function Transfer({ room, now }: { room: Snapshot; now: () => number }) {
+  const entry = room.activity?.at(-1)
+  const movement = entry?.payments.at(-1)
+  const tokens = useRef<Group>(null)
+  const anchor = (id: string, isBuyer: boolean) => {
+    const player = room.seats.find((s) => s.id === id)
+    if (!player) return table(500, 500, 68)
+    const plot = (isBuyer ? entry?.plot : undefined) ?? player.plots[0] ?? entry?.plot
+    if (plot) return table(...plots[plot - 1].label, 30)
+    return table(175 + room.seats.indexOf(player) * 200, 950, 30)
+  }
+  const start = movement && anchor(movement.from, movement.to !== 'bank')
+  const end = movement && anchor(movement.to, movement.from === 'bank')
+  useFrame(({ invalidate }) => {
+    if (!tokens.current || !entry || !start || !end) return
+    const elapsed = now() - entry.at
+    tokens.current.children.forEach((coin, i) => {
+      const t = MathUtils.clamp((elapsed - i * 130) / 990, 0, 1)
+      coin.visible = t > 0 && t < 1
+      coin.position.set(
+        MathUtils.lerp(start[0], end[0], t),
+        MathUtils.lerp(start[1], end[1], t) + Math.sin(t * Math.PI) * 113,
+        MathUtils.lerp(start[2], end[2], t),
+      )
+      coin.rotation.x = t * Math.PI * 3
+      coin.scale.setScalar(Math.min(1, t * 8, (1 - t) * 8))
+    })
+    if (elapsed < 1400) invalidate()
+  })
+  if (
+    !movement ||
+    !entry ||
+    movement.category === 'payment' ||
+    entry.kind === 'drill' ||
+    now() - entry.at > 1400
+  )
+    return null
+  return (
+    <group ref={tokens}>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i}>
+          <cylinderGeometry args={[12, 12, 3.2, 24]} />
+          <meshPhongMaterial color="#ffcd47" emissive="#89500f" shininess={80} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Deed({ at, now, plot, colour }: { plot: Plot; colour: string } & Effect) {
+  const ring = useRef<Group>(null)
+  useFrame(({ invalidate }) => {
+    const t = MathUtils.clamp((now() - at) / 1300, 0, 1)
+    ring.current!.visible = t < 1
+    ring.current!.scale.setScalar(0.2 + 1.6 * t)
+    ring.current!.position.y = 2 + 30 * Math.sin(t * Math.PI)
+    if (t < 1) invalidate()
+  })
+  return (
+    <group ref={ring} position={table(...plot.label)} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh>
+        <ringGeometry args={[22, 26, 48]} />
+        <meshBasicMaterial color={colour} side={DoubleSide} />
+      </mesh>
+      <mesh>
+        <ringGeometry args={[26, 28, 48]} />
+        <meshBasicMaterial color="#fff0ba" side={DoubleSide} />
+      </mesh>
     </group>
   )
 }
@@ -213,8 +327,14 @@ export function BoardEvents({
   const shape = useMemo(pipe, [])
   useEffect(() => () => shape.dispose(), [shape])
   const { hold } = room
+  const deed = hold?.plot && ['lot', 'land', 'sale'].includes(hold.kind) ? plots[hold.plot - 1] : undefined
+  const buyer = deed && owner(room, deed.id)
   return (
     <>
+      {!reduced && !room.skipping && <Transfer room={room} now={now} />}
+      {!reduced && !room.skipping && deed && hold && buyer && (
+        <Deed plot={deed} at={hold.at} now={now} colour={colours[buyer.colour]} />
+      )}
       {room.closed.map((id) => (
         <Closed
           key={id}
@@ -230,6 +350,7 @@ export function BoardEvents({
           <Pipeline
             key={bar.key}
             bar={bar}
+            company={owner(room, bar.from)?.company || owner(room, bar.from)?.name}
             reduced={reduced}
             shape={shape}
             now={now}

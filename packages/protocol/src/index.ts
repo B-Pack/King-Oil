@@ -1,6 +1,9 @@
 export type Colour = 'red' | 'blue' | 'yellow' | 'white'
 export type Outcome = 'shallow' | 'medium' | 'deep' | 'dry'
+export type Difficulty = 'easy' | 'medium' | 'hard'
+export type BotSpeed = 'normal' | 'fast'
 export interface Seat {
+  bot?: Difficulty
   id: string
   name: string
   colour: Colour
@@ -30,6 +33,7 @@ export type Phase =
   | 'end'
   | 'fire'
   | 'removePipes'
+  | 'fine'
   | 'debt'
   | 'auction'
   | 'finished'
@@ -54,6 +58,8 @@ export interface Hold {
   sites?: string[]
 }
 export interface Auction {
+  bidder?: string
+  bankrupt?: string
   lots: number[]
   index: number
   leader: string | null
@@ -81,6 +87,7 @@ export type Category =
   | 'depletion'
   | 'trade'
   | 'auction'
+  | 'inactivity'
   | 'bankruptcy'
   | 'fee'
 export interface Debt {
@@ -129,11 +136,32 @@ export interface Frame {
   drills?: Pick<Strike, 'seatId' | 'outcome'>[]
 }
 export interface Report {
+  places?: Record<string, number>
   reason: 'bank' | 'solvent'
   winners: string[]
   history: Frame[]
 }
+export interface Activity {
+  revision: number
+  at: number
+  turn: number
+  seatId: string
+  text: string
+  kind: string
+  plot?: number
+  siteId?: string
+  payments: { from: string; to: string; amount: number; category: Category }[]
+}
 export interface Snapshot {
+  drilling?: Difficulty
+  odds?: number
+  inactivity?: boolean
+  idleDeadline?: number
+  idlePausedAt?: number
+  skipping?: boolean
+  activity?: Activity[]
+  solo?: boolean
+  botSpeed?: BotSpeed
   code: string
   revision: number
   phase: Phase
@@ -157,6 +185,12 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | { type: 'payFine' }
+  | { type: 'skipBots' }
+  | { type: 'options'; drilling: Difficulty; inactivity: boolean }
+  | { type: 'addBot'; difficulty: Difficulty }
+  | { type: 'setBot'; seatId: string; difficulty: Difficulty }
+  | { type: 'botSpeed'; speed: BotSpeed }
   | { type: 'continue' }
   | { type: 'draw' }
   | { type: 'declare'; count: number }
@@ -176,6 +210,16 @@ export type Action =
   | { type: 'drill'; siteId: string }
 export type Command = { id: string; revision: number; action: Action }
 export type Access =
+  | {
+      type: 'solo'
+      name: string
+      colour: Colour
+      company?: string
+      publicCash: boolean
+      bots: Difficulty[]
+      speed?: BotSpeed
+      drilling?: Difficulty
+    }
   | { type: 'create'; publicCash: boolean }
   | { type: 'join'; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }
@@ -185,6 +229,7 @@ export type Reply =
   | { ok: true; revision: number; token?: string; seatId?: string; snapshot?: Snapshot }
 export type Ack = (reply: Reply) => void
 export interface ClientEvents {
+  resumable: (request: Extract<Access, { type: 'resume' }>, ack: (active: boolean) => void) => void
   access: (request: Access, ack: Ack) => void
   command: (command: Command, ack: Ack) => void
   preview: (target: Preview) => void

@@ -6,7 +6,9 @@ export const pipePrice = 25000
 export const wellValue = 4000
 export const noSiteFee = 10000
 export const bidStep = 500
-export const auctionMs = 30000
+export const auctionMs = 15000
+export const inactivityMs = 300000
+export const inactivityFee = 10000
 export const extensionMs = 5000
 export const drillPrice = { shallow: 2000, medium: 4000, deep: 6000, dry: 6000 }
 export const fireLoss = (n: number) => Math.min(3, Math.ceil(n / 5))

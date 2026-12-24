@@ -14,6 +14,8 @@ services:
       DATABASE_PATH: /app/data/king-oil.sqlite
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://oil.packfam.ca}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      ACCOUNT_EMAIL_FROM: ${ACCOUNT_EMAIL_FROM:-}
       SOCKET_PATH: ${SOCKET_PATH:-/socket.io/}
     ports:
       - "127.0.0.1:3000:3000"

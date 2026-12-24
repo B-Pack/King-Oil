@@ -1,0 +1,223 @@
+.solo .solo-controller {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: clamp(380px, 33vw, 510px);
+  height: min(95dvh, 1024px);
+  border-radius: 11px;
+  box-shadow:
+    0 2px #c29661,
+    0 5px #855028,
+    1px 9px 12px #250c0066,
+    3px 24px 45px #260e005e;
+}
+.solo-controller > .ph-shell {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+}
+.desk.solo.single-pane {
+  min-height: 100dvh;
+  padding: 0;
+}
+.single-pane .solo-controller {
+  width: 100%;
+  height: 100dvh;
+  border-radius: 0;
+  box-shadow: none;
+}
+.desk.mobile-board {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  justify-content: flex-start;
+  gap: 0;
+  overflow: hidden;
+  --board-h: min(42dvh, 100vw);
+}
+.mobile-board .playfield {
+  flex: none;
+  order: -1;
+  width: 100%;
+  height: var(--board-h);
+  max-height: none;
+  position: relative;
+}
+.mobile-board .viewport {
+  inset: env(safe-area-inset-top) 0 0;
+}
+.mobile-board .viewport > div:has(canvas) {
+  position: relative !important;
+}
+.mobile-board .viewport .loading {
+  min-height: 100%;
+}
+.mobile-board .solo-controller {
+  height: calc(100dvh - var(--board-h));
+}
+.mobile-board .ph-controller {
+  max-width: 100%;
+}
+.mobile-board .ph-header {
+  padding-top: 0;
+}
+.mobile-board .toolbar {
+  bottom: 6px;
+  right: 6px;
+  left: auto;
+  top: auto;
+  transform: none;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+  background: #1b2a22ba;
+}
+.mobile-board .toolbar i {
+  display: none;
+}
+.mobile-board .toolbar button {
+  width: 38px;
+  height: 38px;
+}
+.mobile-board .toolbar svg {
+  width: 17px;
+}
+.mobile-board .inspect {
+  bottom: 6px;
+  max-width: 72%;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.mobile-board .inspect small {
+  display: none;
+}
+.action-ribbon {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: absolute;
+  top: max(2.4%, env(safe-area-inset-top));
+  width: max-content;
+  max-width: 72%;
+  z-index: 2;
+  border: 1px solid #d2a65991;
+  border-radius: 10px;
+  background: #112f27f2;
+  color: #f8edce;
+  box-shadow: 0 5px 18px #21130938;
+  padding: 10px 16px;
+  font:
+    500 14px/1.35 'DM Sans',
+    sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.action-ribbon > svg {
+  flex: none;
+  filter: drop-shadow(0 0 1px #fff9df);
+}
+.action-ribbon > div {
+  min-width: 0;
+}
+.action-ribbon strong {
+  display: block;
+  color: #ffdd91;
+}
+.action-ribbon .cash-path {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cash-path i {
+  display: flex;
+  position: relative;
+  width: 22px;
+}
+.cash-path span {
+  max-width: 16ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cash-path b {
+  white-space: nowrap;
+}
+.action-ribbon.urgent {
+  background: #822d1afa;
+  border-color: #ffa37f;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-ribbon:not(.quiet) {
+    animation: reveal-slip 0.36s ease-out both;
+  }
+  .action-ribbon.urgent:not(.quiet) {
+    animation: reveal-slip 0.5s cubic-bezier(0.35, 1.6, 0.6, 1);
+  }
+  .action-ribbon:not(.quiet) .cash-path i:after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    width: 10px;
+    height: 10px;
+    background: #e5a832;
+    box-shadow: inset 0 0 0 2px #ffe68f;
+    border-radius: 50%;
+    animation: transfer-coins 0.8s ease-in-out 3 both;
+  }
+  .tv-panel:not(.tv-static) .tv-company {
+    animation: reveal-slip 0.4s ease-out both;
+  }
+}
+@keyframes reveal-slip {
+  from {
+    opacity: 0;
+    transform: translateY(-15px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes transfer-coins {
+  0% {
+    opacity: 0;
+    transform: translateX(-9px) rotateY(0);
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(21px) rotateY(360deg);
+  }
+}
+.mobile-board .action-ribbon {
+  top: calc(4px + env(safe-area-inset-top));
+  font-size: 11px;
+  max-width: 94%;
+  padding: 5px 10px;
+}
+.mobile-board .action-ribbon > div > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mobile-board .cash-path span {
+  max-width: 10ch;
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .desk.mobile-board {
+    flex-direction: row;
+  }
+  .mobile-board .playfield {
+    width: 47%;
+    height: 100%;
+  }
+  .mobile-board .solo-controller {
+    width: 53%;
+    height: 100%;
+  }
+}

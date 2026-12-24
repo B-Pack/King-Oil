@@ -1,3 +1,4 @@
+import { oilOdds } from './drilling'
 import { z } from 'zod'
 import { bidStep, supply } from '@king/config'
 import type { Game } from '@king/engine'
@@ -17,6 +18,13 @@ const label = z
   .min(1)
   .regex(/^[^\p{Cc}\p{Cf}]+$/u)
 const distinct = (ids: string[]) => new Set(ids).size === ids.length
+const difficulty = z.enum(['easy', 'medium', 'hard'])
+const speed = z.enum(['normal', 'fast'])
+const player = {
+  name: label.max(24),
+  company: label.max(40).optional(),
+  colour: z.enum(['red', 'blue', 'yellow', 'white']),
+}
 export const access = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('create'), publicCash: z.boolean() }),
   z.strictObject({
@@ -27,9 +35,15 @@ export const access = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('join'),
     code,
-    name: label.max(24),
-    company: label.max(40).optional(),
-    colour: z.enum(['red', 'blue', 'yellow', 'white']),
+    ...player,
+  }),
+  z.strictObject({
+    type: z.literal('solo'),
+    ...player,
+    publicCash: z.boolean(),
+    bots: z.array(difficulty).min(1).max(3),
+    speed: speed.optional(),
+    drilling: difficulty.optional(),
   }),
 ])
 
@@ -38,6 +52,10 @@ export const command = z.strictObject({
   id: z.string().regex(/^[\w.:-]{1,96}$/),
   revision: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('options'), drilling: difficulty, inactivity: z.boolean() }),
+    z.strictObject({ type: z.literal('addBot'), difficulty }),
+    z.strictObject({ type: z.literal('setBot'), seatId: z.uuid(), difficulty }),
+    z.strictObject({ type: z.literal('botSpeed'), speed }),
     z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
     z.strictObject({ type: z.literal('remove'), seatId: z.uuid() }),
     z.strictObject({ type: z.literal('pause'), paused: z.boolean() }),
@@ -51,7 +69,19 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('counter'), price }),
     z.strictObject({ type: z.literal('bid'), amount: price }),
     z.strictObject({
-      type: z.enum(['start', 'continue', 'draw', 'end', 'accept', 'cancelOffer', 'bankrupt', 'pay', 'pass']),
+      type: z.enum([
+        'skipBots',
+        'payFine',
+        'start',
+        'continue',
+        'draw',
+        'end',
+        'accept',
+        'cancelOffer',
+        'bankrupt',
+        'pay',
+        'pass',
+      ]),
     }),
   ]),
 })
@@ -68,6 +98,18 @@ export function snapshot(
   const finished = phase === 'finished' && !game.hold
   return {
     code,
+    solo: game.solo,
+    drilling: game.drilling ?? 'hard',
+    odds: oilOdds(game),
+    inactivity: game.inactivity,
+    idleDeadline: game.idleDeadline,
+    idlePausedAt: game.idlePausedAt,
+    skipping: game.skipping,
+    activity: game.activity?.map((row) => ({
+      ...row,
+      payments: row.payments.filter((p) => p.category !== 'bankruptcy' || publicCash || p.from === actor),
+    })),
+    botSpeed: game.botSpeed,
     revision,
     phase,
     paused,
@@ -85,7 +127,8 @@ export function snapshot(
     offer: offer && (actor === offer.seller || actor === offer.buyer) ? offer : null,
     ledger,
     report: finished ? game.report : null,
-    seats: game.seats.map(({ id, name, company, colour, ready, cash, plots, eliminated, unpaid }) => ({
+    seats: game.seats.map(({ id, name, company, colour, ready, cash, plots, eliminated, unpaid, bot }) => ({
+      bot,
       id,
       name,
       company,
@@ -94,7 +137,7 @@ export function snapshot(
       plots,
       eliminated,
       unpaid,
-      connected: connected.has(id),
+      connected: !!bot || connected.has(id),
       cash: publicCash || id === actor || finished ? cash : null,
     })),
     strikes: game.strikes.map(({ siteId, seatId, cost, outcome, at, capped }) => ({

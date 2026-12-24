@@ -1,0 +1,260 @@
+import {
+  bidStep,
+  canPipe,
+  capacity,
+  drillPrice,
+  edges,
+  fireLoss,
+  inventory,
+  noSiteFee,
+  openSites,
+  owner,
+  pipePrice,
+  pipeRates,
+  plotOfSite,
+  plots,
+  routes,
+  wells,
+  wellValue,
+} from '@king/config'
+import type { Action, Snapshot } from '@king/protocol'
+
+type Random = (upperExclusive: number) => number
+
+// Randomize ties without sorting or changing any arrays on the projected board.
+function best<T>(options: T[], score: (option: T) => number, random: Random) {
+  const values = options.map(score)
+  const high = Math.max(...values)
+  const tied = options.filter((_, i) => values[i] === high)
+  return tied[random(tied.length)]
+}
+
+const maxBill = Math.max(...Object.values(drillPrice))
+// Expected royalty per well per draw, rounded to a legal price increment.
+const royalties = inventory.reduce((sum, card) => sum + (card.kind === 'royalty' ? card.rate : 0), 0)
+const typicalRoyalty = Math.round(royalties / inventory.length / bidStep) * bidStep
+const neighbors = plots.map(({ id }) =>
+  [...new Set(edges.filter((e) => e.a === id || e.b === id).map((e) => (e.a === id ? e.b : e.a)))].sort(
+    (a, b) => a - b,
+  ),
+)
+
+// This policy only receives the same view a phone in this seat would receive.
+// Timing, auction expiry, drill results and command validation live elsewhere.
+export function chooseBotAction(room: Snapshot, seatId: string, random: Random): Action | null {
+  const { active, phase, hold, auction, offer, pipes, strikes } = room
+  const me = room.seats.find((s) => s.id === seatId)
+  if (
+    !me?.bot ||
+    me.eliminated ||
+    me.cash === null ||
+    room.paused ||
+    phase === 'lobby' ||
+    phase === 'finished'
+  )
+    return null
+  if (hold) return active === seatId ? { type: 'continue' } : null
+  if (!offer && !auction && active !== seatId) return null
+
+  const { cash, plots: owned } = me
+  const easy = me.bot === 'easy'
+  const hard = me.bot === 'hard'
+  const lines = routes(room)
+  const bills = (rs: typeof lines) => rs.reduce((n, r) => n + (r.target === seatId ? r.amount : 0), 0)
+  const income = (rs: typeof lines) => rs.reduce((n, r) => n + (r.source === seatId ? r.amount : 0), 0)
+  // Never budget future receipts against the next mandatory settlement.
+  const reserve = (rs = lines) => maxBill * (easy ? 1 : 2) + (hard ? bills(rs) : 0)
+
+  function valuation(plot: number, buyer: string) {
+    const production = wells(room, plot)
+    const assets =
+      plots[plot - 1].price + production * wellValue + pipes.filter((p) => p.from === plot).length * pipePrice
+    const after = routes(room, { plot, buyer })
+    const buying = buyer === seatId
+    // Hard also prices several rounds of changes to royalties and both pipe
+    // endpoints, including profitable lines that would become idle.
+    const change = income(after) - income(lines) - bills(after) + bills(lines)
+    // Estimate how long royalties and changed pipe flows can actually pay
+    // off. Project gross bank awards, ignoring private hands and deck order.
+    const fieldProduction = room.strikes.filter((s) => !s.capped && s.outcome !== 'dry').length
+    const rounds = Math.min(
+      hard ? 3 : 1,
+      room.bank / Math.max(typicalRoyalty, fieldProduction * typicalRoyalty),
+    )
+    const revenue = production * typicalRoyalty + (buying ? change : -change)
+    const remaining =
+      plots[plot - 1].price / 1000 - strikes.filter((s) => plotOfSite(s.siteId) === plot).length
+    const alternatives = openSites(room, seatId).filter((s) => s.plot !== plot).length
+    const scarce = remaining > 0 && alternatives < 2 ? noSiteFee * Math.min(2, remaining) : 0
+    // Give an undeveloped field less speculative value than a proven one.
+    // Value the chance of crossing a pipeline threshold, and subtract the
+    // cost of existing neighbours able to build a line into this field.
+    const potential =
+      capacity(production + Math.floor((remaining * (room.odds ?? 45.5)) / 100)) - capacity(production)
+    const adjacent = neighbors[plot - 1].filter((n) => owner(room, n) && !owned.includes(n))
+    const exposure = adjacent.filter(
+      (n) => capacity(wells(room, n)) > pipes.filter((p) => p.from === n).length,
+    ).length
+    const opportunities = adjacent.reduce((best, n) => Math.max(best, wells(room, n)), 0)
+    const risk = hard ? Math.min(3, exposure) * production * 500 : 0
+    const option =
+      hard && cash > pipePrice + reserve(after) ? Math.min(2, potential) * opportunities * 500 : 0
+    const future = easy ? 0 : rounds * revenue + option - risk
+    const price = assets + future + (buying ? Math.min(scarce, noSiteFee) : scarce)
+    const rounded = Math.round(price / bidStep) * bidStep
+    if (buying) return Math.min(cash - reserve(after), rounded)
+    return Math.max(bidStep, rounded)
+  }
+
+  if (offer) {
+    const { buyer, seller, price, plot, by } = offer
+    if (by === seatId || (buyer !== seatId && seller !== seatId)) return null
+    const value = valuation(plot, buyer)
+    if (buyer === seatId ? price <= value : price >= value) return { type: 'accept' }
+    // Walk away from lowball offers. On close calls, counter at the
+    // reservation price and leave a margin on larger disagreements.
+    const gap = Math.abs(price - value)
+    if (!easy && value >= bidStep && gap <= value * (hard ? 0.4 : 0.5)) {
+      const margin = hard ? Math.floor(gap / (bidStep * 4)) * bidStep : 0
+      return { type: 'counter', price: buyer === seatId ? value - margin : value + margin }
+    }
+    return { type: 'cancelOffer' }
+  }
+  if (auction) {
+    if (auction.bidder && auction.bidder !== seatId) return null
+    if (auction.pausedAt !== null || auction.leader === seatId || auction.passed.includes(seatId)) return null
+    const amount = auction.bid + bidStep
+    const limit = valuation(auction.lots[auction.index], seatId)
+    return amount <= (easy ? limit / 2 : limit) ? { type: 'bid', amount } : { type: 'pass' }
+  }
+
+  if (phase === 'fine') return { type: 'payFine' }
+  if (phase === 'debt' && room.debt) return cash >= room.debt.amount ? { type: 'pay' } : { type: 'bankrupt' }
+  if (phase === 'draw') return { type: 'draw' }
+
+  const perWell = (plot: number) => lines.reduce((n, r) => n + (r.to === plot ? r.rate : 0), 0)
+  if (phase === 'fire') {
+    const live = strikes.filter(
+      (s) => !s.capped && s.outcome !== 'dry' && owned.includes(plotOfSite(s.siteId)),
+    )
+    const count = fireLoss(live.length)
+    const selected: string[] = []
+    while (selected.length < count) {
+      // Re-evaluate support after each victim, before picking the next one.
+      const victim = best(
+        live,
+        (s) => {
+          if (easy) return 0
+          const plot = plotOfSite(s.siteId)
+          const n = live.filter((well) => plotOfSite(well.siteId) === plot).length
+          const outgoing = pipes.filter((p) => p.from === plot).length
+          const lostLine = capacity(n - 1) < Math.min(capacity(n), outgoing)
+          return (hard ? perWell(plot) : 0) - (lostLine ? pipePrice : 0)
+        },
+        random,
+      )
+      selected.push(victim.siteId)
+      live.splice(live.indexOf(victim), 1)
+    }
+    return { type: 'fire', sites: selected }
+  }
+
+  if (phase === 'removePipes') {
+    const ids: string[] = []
+    for (const plot of owned) {
+      const outgoing = pipes.filter((p) => p.from === plot)
+      const supported = capacity(wells(room, plot))
+      while (outgoing.length > supported) {
+        const remove = best(
+          outgoing,
+          ({ to }) => {
+            if (easy || owned.includes(to)) return 0
+            const n = outgoing.filter((p) => p.to === to).length
+            return -wells(room, to) * (pipeRates[n] - pipeRates[n - 1])
+          },
+          random,
+        )
+        ids.push(remove.id)
+        outgoing.splice(outgoing.indexOf(remove), 1)
+      }
+    }
+    return { type: 'removePipes', ids }
+  }
+
+  const open = openSites(room, seatId)
+  if (phase === 'declare' && room.card && open.length) {
+    const max = Math.min(room.card.max, open.length)
+    if (easy) return { type: 'declare', count: 1 + random(max) }
+    const budget = cash - (hard ? bills(lines) + maxBill : 0)
+    // Hard eases off after the first few wells so royalties can fund
+    // additional drilling and sites last between buying opportunities.
+    const production = owned.reduce((n, plot) => n + wells(room, plot), 0)
+    const pace = hard && (production >= 2 || budget < 8 * maxBill) ? 1 : 2
+    const count = Math.max(1, Math.min(max, pace, Math.floor(budget / maxBill)))
+    return { type: 'declare', count }
+  }
+  if (phase === 'drill' && room.remaining && open.length) {
+    const chosen = best(
+      open,
+      ({ plot }) => {
+        if (easy) return 0
+        const n = wells(room, plot)
+        if (!hard) return n
+        // Concentrate on reaching the next support threshold, avoiding sites
+        // where a new well would increase an opponent's receipts.
+        return (n < 6 ? n * 500 : 0) - 3 * perWell(plot)
+      },
+      random,
+    )
+    return { type: 'drill', siteId: chosen.id }
+  }
+
+  if (phase === 'land' || (phase === 'purchase' && open.length <= (easy ? 2 : 4))) {
+    const available = plots.filter(
+      ({ id, price }) =>
+        !room.closed.includes(id) && !owner(room, id) && price <= cash - (phase === 'land' ? 0 : reserve()),
+    )
+    if (available.length) {
+      const chosen = best(
+        available,
+        ({ id, price }) => {
+          if (!hard) return easy ? 0 : price
+          // Prefer the highest unique opening price. Avoid expanding next to
+          // established producers who could immediately charge us per well.
+          const tied =
+            phase === 'land' && room.seats.some((s) => s.plots.some((p) => plots[p - 1].price === price))
+          const threat = neighbors[id - 1].filter((p) => !owned.includes(p) && wells(room, p) >= 3).length
+          return (cash < 35000 ? -price : price) - threat * maxBill - (tied ? 1500 : 0)
+        },
+        random,
+      )
+      return { type: 'buy', plot: chosen.id }
+    }
+  }
+
+  if (phase === 'end' || phase === 'purchase') {
+    // Spend only after completing binding drills. A pipe hold returns to the
+    // same phase so a second line is reconsidered against the new balance.
+    if (cash >= pipePrice + reserve() + (hard ? maxBill * 2 : 0)) {
+      const options = owned.flatMap((from) =>
+        neighbors[from - 1]
+          .filter((to) => canPipe(room, from, to) && wells(room, to) > 0)
+          .map((to) => ({ from, to })),
+      )
+      if (options.length) {
+        const chosen = best(
+          options,
+          ({ from, to }) => {
+            if (easy) return 0
+            const count = pipes.filter((p) => p.from === from && p.to === to).length
+            return wells(room, to) * (hard ? pipeRates[count + 1] - pipeRates[count] : pipeRates[1])
+          },
+          random,
+        )
+        return { type: 'pipe', ...chosen }
+      }
+    }
+    return { type: 'end' }
+  }
+  return null
+}

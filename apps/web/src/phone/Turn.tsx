@@ -5,6 +5,7 @@ import {
   capacity,
   drillPrice,
   fireLoss,
+  noSiteFee,
   openSites,
   owner,
   plotOfSite,
@@ -12,13 +13,16 @@ import {
   wells,
 } from '@king/config'
 import type { Hold, Preview, Snapshot, Strike } from '@king/protocol'
+import { useBoardSelection } from '../BoardSelection'
 import type { ScreenProps } from '../contract'
 import { DrawOrder, Wildcat } from '../DrawOrder'
 import { Engraving } from '../Engraving'
 import { FieldMap } from './Map'
+import { TurnSummary } from './Activity'
 import {
   type Controls,
   type Table,
+  Computer,
   Intro,
   Result,
   counts,
@@ -26,6 +30,8 @@ import {
   money,
   player,
   plotOf,
+  watchingEvent,
+  watchingPhase,
   wellCount,
 } from './shared'
 
@@ -40,12 +46,13 @@ const captions: Record<Hold['kind'], string> = {
   sale: 'Property sold',
   lot: 'Lot sold',
   retire: 'Property closed',
-  fee: 'No open sites',
+  fee: 'No-site fine',
 }
 
 export function Intermission({ room, me, act, disabled, awaitingDraw, animation }: Table) {
   const hold = room.hold!
   const mine = room.active === me.id
+  const active = player(room, room.active)
   const last = room.strikes.at(-1)
   const order = hold.kind === 'drawOrder'
   const siteId = hold.kind === 'drill' ? last?.siteId : undefined
@@ -68,13 +75,22 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
           ) : (
             <>
               <Intro label={room.turn ? 'Turn ' + room.turn : 'Opening round'} title={captions[hold.kind]} />
-              <FieldMap
-                room={room}
-                focus={siteId ? plot : undefined}
-                target={plot ? { plot, siteId } : null}
-                highlight={hold.sites}
-                route={route}
-              />
+              {hold.kind === 'fee' ? (
+                <p>
+                  There are no open sites to drill.{' '}
+                  {room.card?.purchase
+                    ? 'One property may still be purchased.'
+                    : 'No property purchase this turn.'}
+                </p>
+              ) : (
+                <FieldMap
+                  room={room}
+                  focus={siteId ? plot : undefined}
+                  target={plot ? { plot, siteId } : null}
+                  highlight={hold.sites}
+                  route={route}
+                />
+              )}
             </>
           )}
           <div role="status" className="ph-stack">
@@ -82,7 +98,9 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
             <b>
               {siteId && !room.debt
                 ? 'Site ' + siteId + ' · ' + (last?.outcome === 'dry' ? 'Capped' : 'Producing')
-                : hold.message}
+                : !mine && active
+                  ? watchingEvent(room, active)
+                  : hold.message}
             </b>
             {room.remaining > 0 && <small>{remainingText(room)} committed</small>}
           </div>
@@ -96,11 +114,49 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
             disabled={disabled}
             onClick={() => act({ type: 'continue' })}
           >
-            Continue <ChevronRight size={20} />
+            {hold.kind === 'fee' ? 'Acknowledge' : 'Continue'} <ChevronRight size={20} />
           </button>
+        ) : active?.bot ? (
+          <p>{room.paused ? 'Computer turn paused.' : 'The computer will continue automatically.'}</p>
         ) : (
-          <p aria-live="polite">Waiting for {player(room, room.active)?.name} to continue.</p>
+          <p aria-live="polite">Waiting for {active?.name} to continue.</p>
         ))}
+    </section>
+  )
+}
+
+export function Fine({ room, me, disabled, act }: Controls) {
+  return (
+    <section className="ph-section ph-fine">
+      <Intro label={'Turn ' + room.turn + ' · No open sites'} title="You can’t drill">
+        <p>
+          {me.plots.length ? 'Every site you own is producing or capped.' : 'You don’t own any properties.'}
+        </p>
+      </Intro>
+      <div className="ph-callout" role="alert">
+        <strong>You must drill at least one well, but you have no open sites.</strong>
+        <p>Mandatory fine · {money(noSiteFee)}</p>
+        <p>
+          {room.card?.purchase
+            ? 'After paying, you may buy a property.'
+            : 'This Wildcat does not allow a property purchase.'}
+        </p>
+      </div>
+      {(me.cash ?? 0) < noSiteFee && (
+        <p>
+          {me.plots.length
+            ? 'You can try selling a property to cover the shortfall.'
+            : 'You don’t have enough cash or property to cover the fine.'}
+        </p>
+      )}
+      <button
+        className="ph-action"
+        data-testid="pay-fine"
+        disabled={disabled}
+        onClick={() => act({ type: 'payFine' })}
+      >
+        Pay fine · {money(noSiteFee)}
+      </button>
     </section>
   )
 }
@@ -118,17 +174,29 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
   const ending = activeTurn && phase === 'end'
   const drawing = activeTurn && phase === 'draw'
   const declaring = activeTurn && phase === 'declare'
+  if (ending)
+    return (
+      <section className="ph-section ph-details">
+        <Intro label={'Turn ' + room.turn + ' · Summary'} title="Finish your turn">
+          <p>You can still trade property or buy pipelines.</p>
+        </Intro>
+        <TurnSummary room={room} me={me} />
+        <div className="ph-sticky">
+          <End {...{ act, disabled }} />
+        </div>
+      </section>
+    )
   const title = drawing
     ? 'Draw a Wildcat'
     : declaring
       ? 'Declare your drills'
-      : ending
-        ? 'Finish your turn'
-        : mine
-          ? 'Current Wildcat'
-          : active
-            ? active.name + '’s turn'
-            : 'Wildcat deck'
+      : mine
+        ? 'Current Wildcat'
+        : active
+          ? active.bot
+            ? watchingPhase[phase]
+            : active.name + '’s turn'
+          : 'Wildcat deck'
   return (
     <section className="ph-section">
       <Intro label={'Turn ' + room.turn + (mine ? ' · Your turn' : '')} title={title}>
@@ -151,9 +219,7 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
       {last && !declaring && <Result compact room={room} strike={last} />}
       {drawing ? (
         <>
-          <p>
-            Royalties depend on all your producing wells. You can trade land or lay pipelines before drawing.
-          </p>
+          <p>Before drawing, you can trade land or lay pipelines.</p>
           <button
             className="ph-action"
             data-testid="draw"
@@ -168,9 +234,7 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
           <p>
             {open === 1
               ? 'You have one open site. Commit to drilling it this turn.'
-              : 'Choose a binding total for this turn. You can split the drills across your ' +
-                open +
-                ' open sites.'}
+              : 'Commit to a total. You can split the drills across your ' + open + ' open sites.'}
           </p>
           <div className="ph-buttons">
             {Array.from({ length: n }, (_, i) => i + 1).map((count) => (
@@ -187,17 +251,18 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
             ))}
           </div>
         </>
-      ) : ending ? (
-        <>
-          <p>You may still trade land or buy eligible pipelines before passing play.</p>
-          <End {...{ act, disabled }} />
-        </>
       ) : activeTurn && phase === 'drill' ? (
         <button className="ph-secondary" onClick={() => navigate('Drilling')}>
           {remainingText(room)} remaining <ChevronRight />
         </button>
       ) : (
-        <p>{!mine && active ? 'Waiting for ' + active.name + '.' : 'Follow the turn on the table.'}</p>
+        <p>
+          {!mine && active
+            ? active.bot
+              ? watchingEvent(room, active)
+              : 'Waiting for ' + active.name + '.'
+            : 'Follow the turn on the table.'}
+        </p>
       )}
     </section>
   )
@@ -216,14 +281,16 @@ function End({ act, disabled, skip = false }: Pick<Controls, 'act' | 'disabled'>
   )
 }
 
-export function Selector({ room, me, act, preview, disabled, trade }: Table & { trade?: () => void }) {
+export function Selector({ room, me, act, preview, disabled, trade, in3D }: Table & { trade?: () => void }) {
   const [selected, setSelected] = useState<Preview>(null)
   const [focus, setFocus] = useState<number>()
   const buying = room.phase !== 'drill'
   const optional = room.phase === 'purchase'
   const open = openSites(room, me.id)
   const available = me.plots.filter((id) => open.some((s) => s.plot === id))
-  const current = focus ?? available[0]
+  const previous = room.strikes.findLast((s) => s.seatId === me.id)
+  const lastPlot = previous && plotOfSite(previous.siteId)
+  const current = focus ?? (lastPlot && available.includes(lastPlot) ? lastPlot : available[0])
   const choices: NonNullable<Preview>[] = buying
     ? plots.filter((p) => !owner(room, p.id) && !room.closed.includes(p.id)).map((p) => ({ plot: p.id }))
     : open.filter((s) => s.plot === current).map((s) => ({ plot: s.plot, siteId: s.id }))
@@ -235,6 +302,18 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
     setSelected(p)
     preview(p)
   }
+  useBoardSelection(({ plot, siteId }) => {
+    if (disabled) return false
+    if (buying) {
+      if (!choices.some((choice) => choice.plot === plot)) return false
+      choose({ plot })
+    } else {
+      if (!open.some((site) => site.plot === plot && site.id === siteId)) return false
+      setFocus(plot)
+      choose({ plot, siteId })
+    }
+    return true
+  })
   function cycle(step: number) {
     const index = choices.findIndex((p) => p.plot === selected?.plot && p.siteId === selected.siteId)
     const next =
@@ -258,11 +337,7 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
         title={buying ? 'Choose a property' : 'Drill plot ' + current}
       >
         {buying ? (
-          <p>
-            {choices.length
-              ? 'Tap a vacant plot to check its price and open sites.'
-              : 'No vacant properties remain.'}
-          </p>
+          <p>{!choices.length ? 'No vacant properties remain.' : 'Tap a vacant plot to check its price.'}</p>
         ) : available.length > 1 ? (
           <label className="ph-field">
             Drill on
@@ -283,7 +358,7 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
               ))}
             </select>
           </label>
-        ) : last ? (
+        ) : last && (!room.solo || last.seatId === me.id) ? (
           <Result room={room} strike={last} compact />
         ) : (
           <p>Tap an open site to preview it on the table.</p>
@@ -306,7 +381,7 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
                 {!selected
                   ? buying
                     ? 'Select a plot'
-                    : 'Select a site · ' + choices.length + ' open'
+                    : (in3D ? 'Plot ' + current : 'Select a site') + ' · ' + choices.length + ' open'
                   : buying
                     ? 'Plot ' + selected.plot
                     : 'Site ' + selected.siteId}
@@ -354,6 +429,7 @@ export function Selector({ room, me, act, preview, disabled, trade }: Table & { 
           </div>
         </div>
       )}
+      {optional && <TurnSummary room={room} me={me} compact />}
       {optional && (
         <div className="ph-buttons">
           <button className="ph-link" data-testid="private-trade" onClick={trade}>
@@ -452,6 +528,7 @@ export function Fire({ room, me, act, disabled, preview }: Table) {
 }
 
 export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { strike: Strike }) {
+  const driller = player(room, strike.seatId)
   const revealAt = strike.at + duration / 2
   const [revealed, setRevealed] = useState(() => now() >= revealAt)
   const button = useRef<HTMLButtonElement>(null)
@@ -464,12 +541,14 @@ export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { st
     button.current?.focus()
   }, [])
   return (
-    <div className="ph-reveal" role="dialog" aria-label="Drilling" aria-modal="true">
+    <div className="ph-reveal" role="dialog" aria-label="Drilling">
       <div>
         <Intro
           label={'Plot ' + plotOfSite(strike.siteId) + ' · Site ' + strike.siteId}
-          title={player(room, strike.seatId)?.name + ' is drilling'}
-        />
+          title={driller?.name + ' is drilling'}
+        >
+          {driller?.bot && <Computer bot={driller.bot} />}
+        </Intro>
         <div aria-live="polite">
           {revealed ? (
             <Result room={room} strike={strike} />

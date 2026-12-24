@@ -1,8 +1,28 @@
 # Development status
 
-## Milestone 2 · Pull request and deployment preparation
+## Milestone 4 · Live testing branch
 
-[PR #2](https://github.com/B-Pack/King-Oil/pull/2) proposes `milestone-2` against `main`, which already contains Milestone 1. The game changes are in `04cc96c`. The follow-up work updates CI for this repository’s Git object format and adds native server image tests. The owner authorized a Milestone 2 VPS test. Cutover is pending the separate infrastructure handoff and working deployment access. No host changes have been made.
+[PR #3](https://github.com/B-Pack/King-Oil/pull/3) proposes `milestone-4` against `main` for live testing. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below. PR checks run automatically. Production activation is separate. The public release remains Milestone 2.
+
+- Play from the 3D controller, inspect individual plots, keep the last drill selection and follow computers without leaving the Bank or another reference tab. Use **Skip computers** and **History** for a recap. Company initials appear on lines. Payments, purchases, bankruptcy and construction have board feedback. Mobile vibration depends on device support.
+- Review the [rules](docs/GAME_DESIGN.md) for sequential 15-second auction windows, the irreversible pass for a single plot, manual no-site fines, the optional five-minute limit with a $10,000 penalty, computer trade pricing and final rankings. Three drilling modes start at 45.5%, 51.7% and 57.7% oil. Hard preserves the supplied model.
+- Guest play remains the default. [Account & history](docs/ACCOUNTS.md) supports email and password, email verification, recovery and results for authenticated participation. Finished games disappear from Resume. Configure a verified sender on the server before public registration. Development without mail uses a separate database for disposable test accounts. Friends and Steam linking are design proposals only.
+- The private testing preview uses a separate SQLite file. Its previous contents were backed up with the SQLite online API before restart. The new server passed health, solo recovery, mixed start, odds, time settings, private cash and both transport checks. See [test evidence](docs/TESTING.md) for the build, rules and browser runs.
+
+## Milestone 3 · Solo and mixed play
+
+The owner moved computer opponents ahead of the hardware review. The `milestone-3` branch builds on the merged Milestone 2 code. It was tested privately before inclusion in Milestone 4. The owner confirmed the Milestone 2 site is live, and the public HTTPS address served the game page.
+
+- **Play solo** opens a private room immediately with one human and one to three computers. Choose Easy, Medium or Hard for each one. Desktop has the 3D table and controller together. Phones can switch between the controls and 3D board. A map pick previews a choice and still needs confirmation.
+- **Host game → Add computer** fills vacant seats before play. Each room needs at least one human and holds at most four companies. The host and first human to join can start the ready table. The opening spinner includes all companies. Computers confirm their own results only. No timeout can confirm a human result.
+- Computer turns run in the server and use the ordinary transaction path. No computer receives a login, a private deck, another company's private ledger or disc positions. They respond to offers and handle auctions. They do not initiate trades. Solo and hosted games both require the server. Pause before breaking away from an auction to freeze its deadline.
+- Passed the frozen install, production build, ESLint, strict TypeScript, 65 tests in seven suites, all six Chromium browser tests, the original disc CLI and the unchanged map audit. In a separate development exercise 360 simulated games finished. The owner-only preview passed solo recovery and mixed starts over polling and WebSocket after workspace wake. See [test evidence](docs/TESTING.md).
+
+## Milestone 2 · Public deployment
+
+[PR #2](https://github.com/B-Pack/King-Oil/pull/2) merged into `main` at `ea43f2b`. The game changes are in `04cc96c`. The follow-up work updates CI for this repository’s Git object format and adds native server image tests. The owner authorized a Milestone 2 VPS test. The infrastructure handoff has been reviewed. The [release workflow](https://github.com/B-Pack/King-Oil/actions/runs/51376477511) published `v0.2.0-rc.1` for ARM64 and AMD64. The release candidate, PR and main passed CI. The published image also passed the local UID 1000, polling and WebSocket tests. The owner approved public access. GitHub [deployed the frontend](https://github.com/B-Pack/King-Oil/actions/runs/51472708670) from the separate `gh-pages` branch at `9cb5a40`. Only 21 compiled web files, `CNAME` and `.nojekyll` went into the publication. Pages reports a successful build and the custom domain `oil.packfam.ca`.
+
+The public API now returns a successful game health response. Headless Chromium used the exact published files from a local copy at the intended HTTPS origin against the live API. The QR destination, two independent controllers, first-player start, spinner, purchases, card, confirmed drill, reload with the same cash, active-only Continue and next turn passed. Both polling and WebSocket traffic were observed. No direct host access was needed for these external tests. The host image digest has not been independently inspected.
 
 - Two to four players can join a shared 3D table. The first remaining joined player or TV host can start once every seat is connected and ready. A synchronized spinner chooses the first buyer. The highest unique starting purchase determines the first regular turn.
 - The server persists every pending reveal. Only the active phone can press Continue. Time, local skip, reduced motion, pausing, reconnecting and restarting leave that decision with the player. A lost phone must reconnect using the same browser profile and origin.
@@ -14,8 +34,8 @@
 
 1. Read `AGENTS.md`, `King-Oil-Codex-Update.md` and the [roadmap](docs/ROADMAP.md). Follow the [VS Code and local play instructions](README.md) with Node 24 and pnpm 11.25.0. Preserve the SQLite database before upgrading. A practice save retains cash, land and drilled sites. Regular play resumes at a fresh Wildcat.
 2. Run `pnpm check`, `pnpm build`, `node King-Oil-Discs.mjs`, `pnpm audit:map` and `pnpm test:e2e`. Use the original checkout with `refs/01-board.webp` for the numbered photo overlay. The standalone ZIP excludes the raw photographs.
-3. Collect feedback and physical readings. Keep map and disc changes versioned for old saves. Milestone 3 covers two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal.
-4. For the authorized Milestone 2 deployment, verify the [release workflow](docs/DEPLOYMENT.md) and read the infrastructure handoff before cutover. Check the saved version and backup first. Record the deployed digest and verification outcome after cutover.
+3. Review the Milestone 4 PR, confirm the phone turn banner and vibration on hardware, and test auctions, inactivity, trade responses and both board views with multiple people. The original hardware review remains open, including two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal. Keep map and disc changes versioned for old saves.
+4. Keep Milestone 2 live until release approval. For an authorized release, review the combined Milestone 4 branch, decide on mail configuration and data retention, test a versioned ARM64 and AMD64 image, back up the database, verify the matching API first, then update the frontend. Old hosted rooms remain human-only unless the host adds computers before starting. Refresh older clients for the new commands, screens and auction rules. Keep account mail secrets outside the browser and repository.
 
 ## Milestone 1 · Reviewed and published
 

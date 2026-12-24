@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { create } from 'zustand'
 import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined } from 'lucide-react'
-import { colours, wellValue, pipePrice } from '@king/config'
+import { ordinal, colours, wellValue, pipePrice } from '@king/config'
 import type { Frame, Seat, Snapshot, Standing } from '@king/protocol'
+import { leave } from './session'
 import './report.css'
 
 export const useReport = create<{ visible: boolean; open: () => void; close: () => void }>((set) => ({
@@ -185,14 +186,32 @@ export function Report({ room }: { room: Snapshot }) {
       <h3>
         {names(report.winners)} {report.winners.length === 1 ? 'wins' : 'tie'}
       </h3>
+      <button
+        className="cta end-lobby"
+        data-testid="report-lobby"
+        onClick={() => {
+          useReport.getState().close()
+          leave()
+        }}
+      >
+        Back to lobby
+      </button>
       <div className="score-grid">
         {history
           .at(-1)!
           .players.slice()
-          .sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || worth(b) - worth(a))
+          .sort(
+            (a, b) =>
+              (report.places?.[a.seatId] ?? 0) - (report.places?.[b.seatId] ?? 0) ||
+              Number(a.eliminated) - Number(b.eliminated) ||
+              worth(b) - worth(a),
+          )
           .map((p) => (
             <article key={p.seatId}>
-              <b>{names([p.seatId])}</b>
+              <b>
+                {report.places && ordinal(report.places[p.seatId]) + ' · '}
+                {names([p.seatId])}
+              </b>
               <strong>{p.eliminated ? 'Bankrupt' : cash(worth(p))}</strong>
               {!p.eliminated && (
                 <>

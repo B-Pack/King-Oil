@@ -1,9 +1,11 @@
+import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
 import type { Action, Access, Preview, Snapshot, ClientEvents, ServerEvents, Reply } from '@king/protocol'
 
 const socket: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
   autoConnect: false,
+  auth: (done) => done({ account: accountToken() }),
   path: import.meta.env.VITE_SOCKET_PATH || '/socket.io/',
 })
 const savedKey = 'king-oil:seat'
@@ -35,6 +37,32 @@ export const preview = (target: Preview) => {
   if (state().connected && socket.connected) socket.volatile.emit('preview', target)
 }
 
+// A room may finish while its player is on the home screen. This check
+// neither joins the table nor advances it, even during a computer turn.
+export async function resumable(session: Session) {
+  const check: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
+    path: import.meta.env.VITE_SOCKET_PATH || '/socket.io/',
+    forceNew: true,
+    reconnection: false,
+  })
+  try {
+    const valid = await check
+      .timeout(4500)
+      .emitWithAck('resumable', { type: 'resume', code: session.code, token: session.token })
+    if (!valid && saved()?.token === session.token) localStorage.removeItem(savedKey)
+    return valid
+  } catch {
+    return true
+  } finally {
+    check.disconnect()
+  }
+}
+export function refreshLogin() {
+  if (credential) socket.disconnect().connect()
+}
+function clearFinished(room: Snapshot) {
+  if (room.phase === 'finished' && saved()?.code === room.code) localStorage.removeItem(savedKey)
+}
 export function leave() {
   credential = null
   pending = null
@@ -63,7 +91,8 @@ async function authenticate(access: Access) {
     if (!token) throw Error()
     const { code } = result.snapshot
     credential = { code, token, seatId: result.seatId ?? null }
-    localStorage.setItem(savedKey, JSON.stringify(credential))
+    if (result.snapshot.phase === 'finished') clearFinished(result.snapshot)
+    else localStorage.setItem(savedKey, JSON.stringify(credential))
     update({ room: result.snapshot, seatId: credential.seatId, connected: true, error: '', target: null })
     location.hash = '/room/' + code
   } catch {
@@ -95,7 +124,10 @@ socket.on('connect_error', () => {
 socket.on('disconnect', () => update({ connected: false, target: null, busy: false }))
 socket.on('snapshot', (room) => {
   const last = state().room
-  if (last?.code === room.code && room.revision >= last.revision) update({ room })
+  if (last?.code === room.code && room.revision >= last.revision) {
+    clearFinished(room)
+    update({ room })
+  }
 })
 socket.on('preview', (target) => update({ target }))
 socket.on('removed', () => {

@@ -1,0 +1,85 @@
+import type { Report, Standing } from '@king/protocol'
+import type { Game, Move, Posting } from './state'
+
+// Solvent companies rank by final net worth. Bankrupt players follow in
+// reverse elimination order, even if their unsold land was valuable.
+export function places(report: Report): Record<string, number> {
+  const final = report.history.at(-1)?.players ?? []
+  const exits = new Map<string, number>()
+  for (const frame of report.history)
+    for (const p of frame.players) {
+      if (p.eliminated && !exits.has(p.seatId)) exits.set(p.seatId, frame.revision)
+    }
+  function higher(q: Standing, p: Standing) {
+    if (p.eliminated !== q.eliminated) return p.eliminated
+    if (p.eliminated) return exits.get(q.seatId)! > exits.get(p.seatId)!
+    return q.cash + q.unpaid + q.assets > p.cash + p.unpaid + p.assets
+  }
+  return Object.fromEntries(final.map((p) => [p.seatId, 1 + final.filter((q) => higher(q, p)).length]))
+}
+
+// Only committed, public events go into this feed. Copy payment direction and
+// amount once, never balances, private offer messages or the ledger itself.
+export function recordActivity(
+  input: Game,
+  game: Game,
+  actor: string,
+  move: Move,
+  entries: Posting[],
+  at: number,
+) {
+  if (game.report) game.report.places = places(game.report)
+  if (game.phase === 'lobby') return
+  const messages = game.events.slice(input.events.length)
+  const newHold =
+    game.hold && game.hold.at === at && game.hold.message !== input.hold?.message ? game.hold : null
+  const bankrupt = game.seats.find((s, i) => s.eliminated && !input.seats[i]?.eliminated)
+  const acting = game.seats.find((s) => s.id === actor)
+  if (move.type === 'end' && acting) messages.unshift(acting.name + ' ended the turn.')
+  if (!messages.length && !entries.length) return
+  const incoming = game.turn !== input.turn && game.seats.find((seat) => seat.id === game.active)
+  const boundary = incoming ? messages.indexOf(incoming.name + ' begins turn ' + game.turn + '.') : -1
+  const activity = (input.activity ?? []).filter((row) => row.turn >= game.turn - 5)
+  function append(turn: number, seatId: string, kind: string, lines: string[], plot?: number) {
+    const payments = entries
+      .filter((p) => p.amount < 0 && (p.turn ?? game.turn) === turn)
+      .map((p) => ({
+        from: p.participant,
+        to: p.counterparty!,
+        amount: -p.amount,
+        category: p.category,
+      }))
+    if (!lines.length && !payments.length) return
+    activity.push({
+      revision: game.revision,
+      at,
+      turn,
+      seatId,
+      kind,
+      plot,
+      siteId: move.type === 'drill' ? move.siteId : undefined,
+      text: lines.join(' ') || 'Payment settled.',
+      payments,
+    })
+  }
+  const plot = newHold?.plot ?? input.auction?.lots[input.auction.index]
+  if (boundary >= 0) {
+    append(
+      input.turn,
+      input.active ?? actor,
+      bankrupt ? 'bankruptcy' : move.type,
+      messages.slice(0, boundary),
+    )
+    append(game.turn, game.active!, newHold?.kind ?? 'turn', messages.slice(boundary), plot)
+  } else {
+    const id =
+      bankrupt?.id ??
+      (newHold ? game.active : undefined) ??
+      acting?.id ??
+      input.auction?.bidder ??
+      input.active ??
+      game.active
+    if (id) append(game.turn, id, bankrupt ? 'bankruptcy' : (newHold?.kind ?? move.type), messages, plot)
+  }
+  game.activity = activity
+}

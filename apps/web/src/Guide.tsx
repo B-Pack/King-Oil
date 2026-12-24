@@ -22,8 +22,9 @@ const topics = [
   {
     title: 'Set up the table',
     text: [
-      'Host on a TV or computer. Two to four players join by QR or room code. Choose different colours and tap Ready. The host or the first person who joined can start when everyone is ready and connected.',
-      'The spinner chooses the first buyer. Buy clockwise from that seat. Only the active player can tap Continue on their phone. If a phone disconnects, resume with the same browser.',
+      'Choose Play solo to face one to three computers on this device. Pick a level for each opponent. On a small screen, tap 3D to explore the board and Back to controls to play.',
+      'For a shared table, choose Host game. Friends join by QR or room code and tap Ready. Add computers to any open seats, up to four players in total. The host or first human to join can start once every person is ready and connected.',
+      'The spinner chooses the first buyer. Buy clockwise. Press Continue on your own device after each result. Computers confirm only their own results. Resume a disconnected seat in the same browser.',
       'The bank starts with ' +
         cash(supply) +
         '. Give each player ' +
@@ -49,14 +50,16 @@ const topics = [
       'Declare how many holes you will drill. Finish that commitment, then buy a property if the card allows it. End your turn when ready. If you have no open site, pay ' +
         cash(noSiteFee) +
         ' instead of drilling.',
+      'If there are no open sites, review the warning and tap Pay fine. With the optional five-minute limit, inaction on your turn costs $10,000 and forfeits the turn. Any player at a timed table can pause the clock.',
       'You may add eligible pipelines during your own turn, including after a strike. First finish mandatory payments and acknowledge the last result.',
     ],
   },
   {
     title: 'Drilling for oil',
     text: [
-      'Declare at least one drill and at most the smaller of the card limit and your open sites. You may split the drills across properties. Pick each site after seeing the previous result. Confirm the TV highlight before you drill.',
+      'Declare at least one drill and at most the smaller of the card limit and your open sites. You may split the drills across properties. Pick each site after seeing the previous result. Check the highlighted site before you drill.',
       'Count bands above the rig. An oil strike gets a derrick. A dry hole gets a permanent cap. Used sites cannot be drilled again. You may risk drilling below $6,000. You owe only the actual bill.',
+      'The odds beside the board estimate the chance of finding oil at a random remaining site. They use all public discoveries, including wells later capped by fire. Easy and Medium have more deep oil. Hard · Original uses the supplied model.',
       'The underground model uses three simulated discs. All strikes count equally for royalties, even at different depths.',
     ],
   },
@@ -94,7 +97,7 @@ const topics = [
       'If a bill exceeds your cash, sell land to raise funds. You still owe the bill. If you cannot pay, declare bankruptcy. Your remaining cash goes to the bank. Creditors receive nothing for the unpaid bill.',
       'Unless only one player remains, each lot opens at ' +
         cash(bidStep) +
-        '. Bid one step or pass for this lot. The leader cannot raise their own bid. Bidding lasts 30 seconds with five extra seconds for a late bid. Only the winner pays. Unbid land closes permanently.',
+        '. Bid one step or pass for this lot. The leader cannot raise their own bid. Each eligible person gets 15 seconds to bid before computers enter. The order repeats after raises. Pass or let time run out and you are out for that plot. Only the winner pays. Unbid land closes permanently.',
     ],
   },
   {
@@ -109,6 +112,14 @@ const topics = [
       'For example, $60,000 cash plus a $12,000 property, four wells, one line and a $2,000 unpaid award is $115,000. Unpaid awards add to the score without creating money.',
     ],
   },
+  {
+    title: 'Computer players',
+    text: [
+      'Easy chooses properties and sites at random and bids cautiously. Medium prefers larger plots and productive neighbours. Hard plans for bills, future royalties and rival pipelines.',
+      'All three levels play with the information a person in that seat can see. You can send a private offer to a computer. Medium and Hard may counter. Computers never start a negotiation.',
+      'Turn on Fast bots to shorten computer turns. Skip computers goes to the next human decision. Open Turn history to review the action. You still confirm your own results and the auction clock runs at the same speed. In solo play, tap Pause before a break to stop play and freeze any bidding deadline. At a shared table the host can pause.',
+    ],
+  },
 ]
 const context: Record<Phase, number> = {
   lobby: 0,
@@ -121,6 +132,7 @@ const context: Record<Phase, number> = {
   fire: 4,
   removePipes: 4,
   debt: 6,
+  fine: 2,
   auction: 6,
   finished: 7,
 }
@@ -246,6 +258,24 @@ function Diagram({ page }: { page: number }) {
           </text>
         </>
       )}
+      {page === 8 && (
+        <>
+          {['YOU', 'EASY', 'MEDIUM', 'HARD'].map((level, i) => (
+            <g key={level} transform={'translate(' + (41 + 79 * i) + ' 26)'}>
+              <circle
+                r="14"
+                fill={['#b43924', '#faf4d9', '#edb61d', '#2464ac'][i]}
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+              <text y="37">{level}</text>
+            </g>
+          ))}
+          <text x="160" y="91">
+            ONE SOLO TABLE
+          </text>
+        </>
+      )}
     </svg>
   )
 }
@@ -315,8 +345,10 @@ export function Guide({ room, close }: { room: Snapshot | null; close: () => voi
         <button disabled={page === 0} onClick={() => open(page - 1)}>
           <ChevronLeft size={16} /> Previous
         </button>
-        <button onClick={() => open(active)}>{active === page ? page + 1 + ' / 8' : 'Current turn'}</button>
-        <button disabled={page === 7} onClick={() => open(page + 1)}>
+        <button onClick={() => open(active)}>
+          {active === page ? page + 1 + ' / ' + topics.length : 'Current turn'}
+        </button>
+        <button disabled={page === topics.length - 1} onClick={() => open(page + 1)}>
           Next <ChevronRight size={16} />
         </button>
       </nav>

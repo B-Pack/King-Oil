@@ -1,6 +1,6 @@
 # Local game server
 
-Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Rebuild after web changes. One process serves only `apps/web/dist`, Socket.IO and `GET /health`. On a trusted LAN, open the TV at the computer's Wi-Fi address so a phone can use the same URL. HTTP on a LAN exposes traffic to anyone able to observe that connection. Use a trusted network, synthetic player names and a fresh room for local tests.
+Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Rebuild after web changes. One process serves `apps/web/dist`, Socket.IO, the optional `/account/` endpoints and `GET /health`. On a trusted LAN, open the TV at the computer's Wi-Fi address so a phone can use the same URL. HTTP on a LAN exposes traffic to anyone able to observe that connection. Use a trusted network, synthetic player names and a fresh room for local tests.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Re
 | `SOCKET_PATH` | `/socket.io/` | Absolute Socket.IO path, which must match the client and proxy path. |
 | `ALLOWED_ORIGINS` | empty | Comma-separated list of exact browser origins with scheme and optional port. No wildcards or paths. |
 | `PUBLIC_WEB_URL` | empty | The site's origin is used when `ALLOWED_ORIGINS` is empty. A repository subpath is permitted in this URL. |
+| `RESEND_API_KEY` | unset | Optional server secret for verification and password recovery. Never pass it to the web build. |
+| `ACCOUNT_EMAIL_FROM` | unset | Verified sender address. Production registration and recovery require both settings. See [accounts](ACCOUNTS.md). |
 | `NODE_ENV` | unset | Set to `production` to require an explicit origin allowlist or public web URL. |
 
 Local development also accepts same-origin and originless handshakes for browser and scripted tests. Production rejects absent or unlisted handshake origins even when Host matches. A reverse proxy must forward the original browser Origin, HTTP polling and WebSocket upgrades to the configured socket path. The browser bundle must connect to the corresponding API origin and socket path. The local HTTP server does not terminate TLS. Production-mode tests use loopback sockets only.
@@ -18,13 +20,21 @@ Health returns `{"ok":true}`. Outside production a direct loopback request can a
 
 ## Authority and recovery
 
-A code invites players into a lobby for two to four seats. The host and each seat receive distinct 256-bit bearer credentials. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
+A code invites players into a lobby for two to four seats. The shared host and each human receive distinct 256-bit bearer credentials. Computers have no credentials. Solo creates a private room with a single human credential. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
 
 The server validates origin, payload, role, phase, revision and target. There is a limit of 60 access requests per IP per minute and 80 messages per socket per five seconds. A preview clears on cancellation, committed play, source disconnect or after 15 seconds. It has no ledger entry and never samples a well. The server prunes rooms after seven days without activity or a connected client.
 
 The SQLite store uses WAL and a synchronous transaction per durable mutation. `rooms` contains the authoritative snapshot, immutable map revision, simulator version and three secret disc settings. `credentials` contains role digests. `events` orders accepted requests by room and revision, with action ID, actor, turn and timestamp. `ledger` joins events by room and revision, recording signed amounts and running balances in sequence. The bank opens at $692,000. Joining allocates $80,000 to each seat and lobby removal reverses the allocation. Cash visibility affects the projection only. Public costs and purchases can still be used to infer balances.
 
 Resending an accepted command with the same actor, ID and action returns its original revision. No payment or animation repeats. During reconnect the latest committed state replaces the client's view. Settings remain fixed. A save with an unknown map or simulator version is rejected. Keep a matching checkout with backups until explicit version migration is available.
+
+## Solo and lobby commands
+
+`access` accepts `solo` with the human name, colour, optional company, public cash preference, an array of one to three difficulty values in `bots` and optional `speed` and `drilling`. This immediately opens the first draw. A hosted lobby accepts host-only `addBot`, `setBot` and `remove` actions. Levels are `easy`, `medium` and `hard`. The solo human or shared host can send `botSpeed` with `normal` or `fast` and can pause or resume. These controls never release a result. Human-only rooms from Milestone 2 use the same storage layout.
+
+The hosted `options` command selects drilling difficulty and whether to enforce inactivity. The server requires at least two human seats at start for inactivity. On timed tables players may pause as well. Bids go to one eligible seat at a time. Only the server may expire a bid or a turn. See [rules](GAME_DESIGN.md).
+
+The process must remain available for solo play. On an authorized upgrade, update the API before serving the matching web build. The Milestone 2 API will reject the new commands.
 
 ## Backup and restore
 

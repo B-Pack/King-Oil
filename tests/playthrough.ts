@@ -105,13 +105,20 @@ export function playthrough(count: number, expand: boolean, seed: number, buildP
       case 'end':
         step({ type: 'end' })
         break
+      case 'fine':
+        step({ type: 'payFine' })
+        break
       case 'debt':
         step({ type: 'bankrupt' })
         break
       case 'auction': {
         const lot = game.auction!
         const bidder = game.seats.find(
-          (p) => !p.eliminated && p.id !== lot.leader && !lot.passed.includes(p.id),
+          (p) =>
+            (!lot.bidder || p.id === lot.bidder) &&
+            !p.eliminated &&
+            p.id !== lot.leader &&
+            !lot.passed.includes(p.id),
         )!
         if (!lot.bid && expand && bidder.cash > 6000) step({ type: 'bid', amount: 500 }, bidder.id)
         else step({ type: 'pass' }, bidder.id)

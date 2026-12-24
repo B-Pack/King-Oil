@@ -16,6 +16,12 @@ The owner authorized a Milestone 2 test on the VPS. The existing host-managed Cl
 - `infrastructure/compose.yaml` represents the agreed service, external network, origin list, health check and SQLite volume. Validate the template offline with `KING_OIL_VERSION=0.0.0-review docker compose --env-file infrastructure/.env.example -f infrastructure/compose.yaml config --quiet`. Keep real environment files on the host. Never commit credentials or use a floating image tag.
 - The app listens on port 3000 inside the container. The sole host bind is loopback port 3000. The existing tunnel owns HTTPS and public routing. No second listener, Caddy, DNS, OCI, host firewall or tunnel changes. No other host services are in scope.
 
+## Testing the combined Milestone 3 and 4 changes
+
+Run the matching API and web revisions together. The previous API does not implement solo games, timed decisions or accounts. An authorized upgrade should start with a verified online database backup. Startup adds account tables and an optional ledger turn column. Preserve the old code and backup for rollback. Do not import development accounts into production.
+
+Guest play continues when the mail service is disabled. For public registration and email recovery, use the [sender setup](ACCOUNTS.md#operator-setup) and verify that the API routes `/account/` with no caching. The Compose template accepts optional server mail variables. Keep credentials out of shared configuration files, CI logs and the browser.
+
 ## Release gates for the owner
 
 Confirm the approved handoff and existing service files. Check for the temporary service occupying the port. Preserve its files and follow the handoff's replacement sequence only during an authorized cutover. Confirm a verified SQLite online backup and the previous known-good version before changing anything. The host backup policy is 14 days. See [server recovery](SERVER.md) for local backup and restore rehearsal.

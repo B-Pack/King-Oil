@@ -4,7 +4,7 @@ One Node process owns Socket.IO and a static Vite build on the same origin. SQLi
 
 The pure engine receives outcomes from the adapter after target validation. The web app imports only the protocol and configuration. Site IDs reference the same normalized map on both screens. R3F uses the XZ plane with north towards negative Z. Phone SVG uses north up. Board extent is 0 to 1000 on each axis with centre (500, 500). Stable edges identify future pipeline routes.
 
-A six-character code invites a phone. A different random capability authenticates each seat and the host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. Only an authenticated Continue from the active seat clears it.
+A six-character code invites a phone. A different random capability authenticates each human seat and the shared host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. A human result requires Continue from the authenticated active seat. Computers can acknowledge only their own holds.
 
 ## Components
 
@@ -15,6 +15,10 @@ A six-character code invites a phone. A different random capability authenticate
 | `packages/config/src/rules.ts` | Public card inventory, charges, live routes, property and socket queries, pipeline geometry |
 | `packages/protocol` | Public snapshot and Socket.IO event types, with no persistence schema |
 | `packages/engine` | Pure copy-on-write transition, eligibility and signed financial postings |
+| `packages/engine/src/bot.ts` | One decision from a projected seat snapshot using injected randomness |
+| `apps/server/src/computers.ts` | Eligible computer seat and visibility time for results |
+| `apps/web/src/Setup.tsx` | Solo settings and shared player entry |
+| `apps/web/src/BoardSelection.ts` | Pass 3D picks to the mounted legal-choice selector for a preview |
 | `apps/server/src/wire.ts` | Strict input schemas and explicit public or private projection |
 | `apps/server/src/store.ts` | SQLite transactions, room versioning, credential digests, receipt replay and disc lookups |
 | `apps/server/src/server.ts` | Socket binding, validation, presence, ephemeral previews and post-commit fan-out |
@@ -22,6 +26,22 @@ A six-character code invites a phone. A different random capability authenticate
 | `apps/web/src/board` | Lazy Three.js renderer, off-axis TV camera, relief, perforated insert, rig and pieces |
 | `apps/web/src/phone` | Independent touch controller, SVG site selection and private balance display |
 | `tools/audit.ts` | Offline full-grid and measured-map audit and local overlay |
+
+## Player views and accounts
+
+The phone keeps one controller mounted across 2D and 3D. A selected reference tab stays open while the server advances. The header follows the active seat while cash and bank history still belong to the viewer. The active seat can acknowledge from either layout.
+
+The engine builds a bounded public activity feed from committed messages and paired payments. The server masks private bankruptcy amounts. The feed drives the turn recap, history and board effects. Separate posting turns distinguish a forfeited turn from the next company’s invoices committed in the same revision. The server calculates live oil odds using public strikes and potential rotations in `apps/server/src/drilling.ts`. No room settings or site predictions enter the response.
+
+An optional account token accompanies a socket connection. After authenticating the seat, the server can link it to a signed-in account. On completion the same transaction stores the final personal summary. The lobby checks for an unfinished room using the saved credential before offering resume. See [account security and mail](ACCOUNTS.md).
+
+## Computer turns
+
+Solo creation records the room, funded seats, human readiness and opening draw in one SQLite transaction. There is one human credential and no host login. Hosted lobbies use the same transitions. `Seat.bot` is optional so existing rooms remain human-only. Startup adds the nullable ledger posting turn and account tables. Existing rooms keep their rules defaults and old final reports derive ranks from saved history.
+
+Publishing a committed state checks whether a computer is due to act. Holds belong to the active seat. Pending offers belong to the other party. In an auction only the designated bidder can act. Old shared-clock lots retain their original selection until they close. At most one computer timer is pending per room. The callback rereads the state and checks presence, auction expiry, revision and eligibility before asking the strategy for a single action. It submits the action through the normal command store with a per-revision receipt. A stale decision is discarded. No browser schedules computer turns.
+
+The strategy takes only the public protocol snapshot projected for its own seat. It has no reference to the database, hidden game state or drill adapter. The server cancels computer work on pause, an empty room, game end or shutdown. Reconnecting rebuilds the timer from the saved state. Auction deadlines remain absolute except when paused. Online presence counts actual authenticated sessions separately from the always-ready computer badges.
 
 ## A confirmed drill
 
@@ -36,7 +56,7 @@ A six-character code invites a phone. A different random capability authenticate
 
 The pure engine receives random integer and drill functions from the Node adapter. It shuffles the fixed inventory on the server, advances a private cursor and persists it alongside the deck. The opening spinner's destination comes from the stored first seat. The client's reduced motion option bypasses the spin visually. It still requires Continue.
 
-An auction stores the seller's remaining property order, lot index, passed seats, high bidder, bid, absolute deadline and any pause time. A timer only wakes up the server. The database transaction rechecks the current deadline and state. Startup reloads unresolved auctions. A bid, pass or internal expiry can settle the lot once. A new deadline is armed only after the result is acknowledged. The server never trusts a client clock or accepts a client expiry command.
+An auction stores the seller, remaining property order, lot index, exclusive bidder, passed seats, high bidder, bid, absolute deadline and any pause time. A timer only wakes up the server. The database transaction rechecks the current deadline and state. Startup reloads unresolved auctions and opted-in inactivity deadlines. Timeout is a separate internal command that can forfeit a turn even with a pending reveal. A bid, pass or internal expiry can settle the lot once. Each eligible bidder gets a new deadline. The next lot waits for the previous result to clear. The server never trusts a client clock or accepts a client expiry command.
 
 The active player may negotiate a single offer with a second seat. Only those two see the live offer. Acceptance revalidates funds, ownership and declared drills. Charges use the current directed graph of holdings, production and pipeline capacity. Committed rows preserve the historical origin, destination, rate, line count and well count so later changes do not rewrite bills.
 
@@ -44,4 +64,4 @@ Each significant transition appends a standings frame ordered by revision and tu
 
 Milestone 1 saves are recognized by the absence of a deck. The upgrade retains site IDs, original drill settings, assets and balances, converts the single plot to a holding list and starts a fresh card sequence. The ledger schema gains nullable route columns. The imported state is the first chart point. The original transactions remain available in Bank.
 
-The local design serializes all writes in one Node process. It assumes a single writer and does not coordinate broadcasts or presence across replicas. A future multi-process deployment needs shared ownership of room sequencing and delivery. The HTTP API, client and storage have no deployment dependency on external services for this milestone.
+The local design serializes all writes in one Node process. It assumes a single writer and does not coordinate broadcasts or presence across replicas. A future multi-process deployment needs shared ownership of room sequencing and delivery. Gameplay and guest access run independently of email delivery.
