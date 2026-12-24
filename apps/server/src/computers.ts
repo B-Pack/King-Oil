@@ -9,6 +9,7 @@ export function nextComputer(game: Game) {
   if (game.hold) return computer(game.active)
   if (offer) return computer(offer.by === offer.buyer ? offer.seller : offer.buyer)
   if (!auction) return computer(game.active)
+  if (auction.bidder) return computer(auction.bidder)
   // Give each opponent a chance to bid, including those on either side of
   // the highest bidder. Passed seats stay out for this lot.
   const start = seats.findIndex((s) => s.id === auction.leader) + 1
@@ -19,6 +20,7 @@ export function nextComputer(game: Game) {
 }
 
 export function computerDelay(game: Game, now: number) {
+  if (game.skipping && !game.auction && !game.offer) return 35
   const fast = game.botSpeed === 'fast'
   if (!game.hold) {
     if (game.auction) return fast ? 500 : 1000

@@ -1,3 +1,4 @@
+import { places } from './activity'
 import { plots, supply, wells, wellValue, pipePrice, inventory, owner, plotOfSite } from '@king/config'
 import type { Action, Card, Colour, Debt, Frame, Outcome, Seat, Snapshot, Standing } from '@king/protocol'
 import type { Site } from '@king/config'
@@ -14,11 +15,15 @@ export type Game = Omit<Snapshot, 'seats' | 'ledger'> & {
   cursor: number
   queue: Debt[]
   nextTurn: string | null
+  openingSkipped?: string[]
   history: Frame[]
   netPipes: Record<string, number>
 }
 export type Move =
-  Action | { type: 'join'; name: string; colour: Colour; company?: string } | { type: 'expire' }
+  | Action
+  | { type: 'join'; name: string; colour: Colour; company?: string }
+  | { type: 'expire' }
+  | { type: 'timeout' }
 export interface Context {
   connected: ReadonlySet<string>
   at: number
@@ -26,7 +31,13 @@ export interface Context {
   random: (upperExclusive: number) => number
   drill: (site: Site) => { outcome: Outcome; cost: number }
 }
-export type Posting = Omit<Debt, 'to'> & { participant: string; counterparty: string | null; balance: number }
+export type Posting = Omit<Debt, 'to'> & {
+  participant: string
+  counterparty: string | null
+  balance: number
+  // A forfeit can also start the next turn and charge its first invoice.
+  turn?: number
+}
 
 export function openRoom(code: string, publicCash: boolean) {
   const game: Game = {
@@ -71,7 +82,10 @@ export function openRoom(code: string, publicCash: boolean) {
 // Earlier practice sessions kept only their latest balance and one holding.
 // Carry that baseline forward without inventing a Wildcat or retroactive fees.
 export function upgrade(raw: Game): Game {
-  if (Array.isArray(raw.deck)) return raw
+  if (Array.isArray(raw.deck)) {
+    if (raw.report && !raw.report.places) raw.report.places = places(raw.report)
+    return raw
+  }
   const game = { ...openRoom(raw.code, raw.publicCash).game, ...raw }
   game.seats = raw.seats.map((s) => {
     const { plot, ...seat } = s as Player & { plot?: number }
@@ -145,7 +159,7 @@ export function changeOwner(game: Game, plot: number, buyer?: Player) {
 
 // All movement is double-entry. In particular an entitlement in excess of the
 // bank is not money. Only the amount physically paid appears in the cash books.
-export function post(game: Game, entries: Posting[], from: string, charge: Debt) {
+export function post(game: Game, entries: Posting[], from: string, charge: Debt, turn?: number) {
   const { amount, to, ...fields } = charge
   check(Number.isSafeInteger(amount) && amount >= 0 && from !== to, 'Invalid amount or participant.')
   for (const [id, other, delta] of [
@@ -159,7 +173,14 @@ export function post(game: Game, entries: Posting[], from: string, charge: Debt)
     if (seat) seat.cash = balance
     else game.bank = balance
     if (charge.category === 'payment') game.netPipes[id] = (game.netPipes[id] ?? 0) + delta
-    entries.push({ ...fields, participant: id, counterparty: other, amount: delta, balance })
+    entries.push({
+      ...fields,
+      participant: id,
+      counterparty: other,
+      amount: delta,
+      balance,
+      ...(turn === undefined ? {} : { turn }),
+    })
   }
 }
 export const money = (amount: number) => '$' + amount.toLocaleString('en-US')

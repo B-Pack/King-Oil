@@ -514,7 +514,9 @@ it('serializes simultaneous opening bids, recovers an expired winning lot once, 
   for (const player of [tv, a]) expect((await player.command('bid', revision, bid)).ok).toBe(false)
   const responses = await Promise.all([b.command('bid', revision, bid), c.command('bid', revision, bid)])
   expect(responses.filter((r) => r.ok)).toEqual([{ ok: true, revision: revision + 1 }])
-  const [winner, other] = responses[0].ok ? [b, c] : [c, b]
+  expect(room.auction?.bidder).toBe(b.seatId)
+  expect(responses[0].ok).toBe(true)
+  const [winner, other] = [b, c]
   expect(winner.room.auction).toMatchObject({ leader: winner.seatId, bid: 500 })
   expect((await winner.command('raise', revision + 1, { type: 'bid', amount: 1000 })).ok).toBe(false)
   expect((await winner.command('pass', revision + 1, { type: 'pass' })).ok).toBe(false)
@@ -558,7 +560,7 @@ it('serializes simultaneous opening bids, recovers an expired winning lot once, 
 })
 
 it('freezes bidding across a paused restart and schedules the remaining interval on resume', async () => {
-  const { tv, b, code } = await openAuction()
+  const { tv, b, c, code } = await openAuction()
   const paused = await move(tv, { type: 'pause', paused: true })
   expect(paused.auction!.pausedAt).toBeTypeOf('number')
   expect((await b.command('bid', paused.revision, { type: 'bid', amount: 500 })).ok).toBe(false)
@@ -573,11 +575,19 @@ it('freezes bidding across a paused restart and schedules the remaining interval
   const resumed = await move(display, { type: 'pause', paused: false })
   expect(resumed.auction!.pausedAt).toBeNull()
   expect(resumed.auction!.deadline).toBeGreaterThan(Date.now())
-  await expect.poll(() => display.room.hold?.kind, { timeout: 2500 }).toBe('retire')
-  expect(display.room).toMatchObject({ closed: [1], bank: paused.bank, revision: resumed.revision + 1 })
+  await expect.poll(() => display.room.auction?.bidder, { timeout: 2500 }).toBe(c.seatId)
+  expect(display.room.auction?.passed).toEqual([b.seatId])
+  const last = await enter({ type: 'resume', code, token: c.token })
+  const retired = await move(last, { type: 'pass' })
+  expect(retired).toMatchObject({
+    hold: { kind: 'retire' },
+    closed: [1],
+    bank: paused.bank,
+    revision: resumed.revision + 2,
+  })
 })
 
-it('extends a last-second bid and closes after restart without any connected players', async () => {
+it('gives the next player a full window after a last-second bid and closes after restart without any connected players', async () => {
   const { b, code } = await openAuction()
   await server.close()
   const deadline = Date.now() + 3000
@@ -586,8 +596,10 @@ it('extends a last-second bid and closes after restart without any connected pla
   })
   await start()
   const bidder = await enter({ type: 'resume', code, token: b.token })
+  const before = Date.now()
   const bid = await move(bidder, { type: 'bid', amount: 500 })
-  expect(bid.auction!.deadline).toBe(deadline + 5000)
+  expect(bid.auction!.deadline).toBeGreaterThanOrEqual(before + 15000)
+  expect(bid.auction!.deadline).toBeLessThanOrEqual(Date.now() + 15000)
   await server.close()
   fixture(code, (game) => {
     game.auction!.deadline = Date.now() + 200
@@ -679,7 +691,10 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
   ])
   await move(phone, action)
   await move(phone, { type: 'draw' })
-  expect((await move(phone, action)).hold?.kind).toBe('fee')
+  const warning = await move(phone, action)
+  expect(warning.phase).toBe('fine')
+  expect(warning.ledger[0].category).not.toBe('fee')
+  expect((await move(phone, { type: 'payFine' })).hold?.kind).toBe('fee')
   await move(phone, action)
   const next = await move(phone, { type: 'end' })
   expect(next).toMatchObject({ active: a.seatId, turn: 3, phase: 'draw', hold: null })
@@ -1019,4 +1034,114 @@ it('bids on behalf of one solvent computer, settles once after a human pass and 
       db.prepare("SELECT amount FROM ledger WHERE category='auction' AND participant=?").all(bot.id),
     ),
   ).toEqual([{ amount: -500 }])
+})
+
+it('uses a persistent inactivity timer and records a forfeit on the correct turn, even across restart', async () => {
+  const { tv, a, b, code } = await lobby()
+  await move(tv, { type: 'options', drilling: 'medium', inactivity: true })
+  await buyLand(tv, [a, b])
+  expect(a.room.drilling).toBe('medium')
+  expect(a.room.idleDeadline).toBeGreaterThan(Date.now() + 295000)
+  await move(b, { type: 'pause', paused: true })
+  await server.close()
+  fixture(code, (g) => {
+    g.idlePausedAt = Date.now() - 300000
+    g.idleDeadline = g.idlePausedAt + 260
+  })
+  await start()
+  const phone = await enter({ type: 'resume', code, token: b.token })
+  expect(phone.room.paused).toBe(true)
+  const resumed = await move(phone, { type: 'pause', paused: false })
+  expect(resumed.idleDeadline).toBeGreaterThan(Date.now())
+  await expect.poll(() => phone.room.active).toBe(b.seatId)
+  const first = await enter({ type: 'resume', code, token: a.token })
+  expect(first.room.turn).toBe(2)
+  expect(first.room.ledger[0]).toMatchObject({ turn: 1, amount: -10000, category: 'inactivity' })
+  const row = first.room.activity?.find((row) => row.kind === 'timeout')
+  expect(row).toMatchObject({ turn: 1, seatId: a.seatId, payments: [{ amount: 10000, to: 'bank' }] })
+  expect(phone.room.ledger.some((row) => row.category === 'inactivity')).toBe(false)
+  // @ts-expect-error A forged server deadline event must also fail runtime validation.
+  const forged = await first.command('bad-timeout', first.room.revision, { type: 'timeout' })
+  expect(forged.ok).toBe(false)
+})
+
+it('skips through two computers, preserves their public transactions and waits at the next human action', async () => {
+  const human = await enter({ ...solo, bots: ['medium', 'hard'], drilling: 'easy' })
+  const { code, seats } = human.room
+  await move(human, { type: 'pause', paused: true })
+  fixture(code, (g) => {
+    g.active = seats[1].id
+    g.hold = null
+    g.phase = 'draw'
+    g.turn = 1
+    g.seats.forEach((s, i) => (s.plots = [i + 1]))
+    g.deck = Array.from({ length: 2 }, () => ({ kind: 'depletion', rate: 500, max: 1, purchase: false }))
+  })
+  await move(human, { type: 'pause', paused: false })
+  await move(human, { type: 'skipBots' })
+  await expect.poll(() => human.room.active, { timeout: 4000 }).toBe(human.seatId)
+  const { activity, odds, skipping, strikes, ledger } = human.room
+  expect(skipping).toBeFalsy()
+  expect(strikes).toHaveLength(2)
+  expect(odds).toBeTypeOf('number')
+  expect(activity?.filter((r) => r.kind === 'drill').map((r) => r.seatId)).toEqual(
+    seats.slice(1).map((s) => s.id),
+  )
+  expect(activity?.flatMap((r) => r.payments).map((p) => p.category)).toEqual([
+    'depletion',
+    'drill',
+    'depletion',
+    'drill',
+  ])
+  expect(JSON.stringify(activity)).not.toContain('balance')
+  expect(ledger).toHaveLength(1)
+  const drawn = await move(human, { type: 'draw' })
+  expect((await human.command('no-skip', drawn.revision, { type: 'skipBots' })).ok).toBe(false)
+  await new Promise((r) => setTimeout(r, 160))
+  expect(human.room.hold?.kind).toBe('card')
+})
+
+it('gives humans exclusive bidding time before the computer can respond', async () => {
+  const { tv, a, b, code } = await lobby()
+  await move(tv, { type: 'addBot', difficulty: 'easy' })
+  await move(tv, { type: 'addBot', difficulty: 'hard' })
+  await startPlay(tv, [a, b])
+  await move(tv, { type: 'pause', paused: true })
+  fixture(code, (g) => {
+    g.hold = null
+    g.active = null
+    g.phase = 'auction'
+    g.turn = 8
+    g.seats.forEach((s, i) => (s.plots = [i + 1]))
+    const last = g.seats[3]
+    last.eliminated = true
+    g.bank += last.cash
+    last.cash = 0
+    g.nextTurn = a.seatId!
+    const at = Date.now()
+    g.auction = {
+      bankrupt: last.id,
+      bidder: a.seatId!,
+      lots: [4],
+      index: 0,
+      leader: null,
+      bid: 0,
+      passed: [],
+      deadline: at + 15000,
+      pausedAt: at,
+    }
+  })
+  vi.spyOn(computers, 'computerDelay').mockReturnValue(10)
+  const resumed = await move(tv, { type: 'pause', paused: false })
+  expect((await b.command('early', resumed.revision, { type: 'bid', amount: 500 })).ok).toBe(false)
+  await new Promise((r) => setTimeout(r, 100))
+  expect(tv.room.revision).toBe(resumed.revision)
+  await move(a, { type: 'bid', amount: 500 })
+  expect(a.room.auction?.bidder).toBe(b.seatId)
+  await move(b, { type: 'pass' })
+  await expect.poll(() => a.room.auction?.bid).toBe(1000)
+  expect(a.room.auction?.bidder).toBe(a.seatId)
+  expect((await b.command('reenter', a.room.revision, { type: 'bid', amount: 1500 })).ok).toBe(false)
+  await move(a, { type: 'pass' })
+  await expect.poll(() => tv.room.phase).toBe('draw')
 })

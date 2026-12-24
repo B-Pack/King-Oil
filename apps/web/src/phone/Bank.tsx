@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { Category, LedgerRow, Snapshot } from '@king/protocol'
 import { Calculation, Commitments } from './Pipelines'
-import { type Panel, Intro, money, player } from './shared'
+import { type Panel, Intro, money, player, signed } from './shared'
 import { FieldMap } from './Map'
 
 const labels: Record<Category, string> = {
@@ -19,6 +19,7 @@ const labels: Record<Category, string> = {
   auction: 'Auction win',
   bankruptcy: 'Bankruptcy',
   fee: 'No open sites',
+  inactivity: 'Inactivity fine',
 }
 type Direction = 'all' | 'income' | 'expense'
 const directionOf = (entry: LedgerRow): Direction =>
@@ -27,7 +28,6 @@ const directionOf = (entry: LedgerRow): Direction =>
     : entry.amount < 0
       ? 'expense'
       : 'income'
-const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
 
 // The ordered postings retain successive transactions within the same turn.
 // Each point uses the bank's settled balance, including the opening allocation.

@@ -57,10 +57,11 @@ interface MapProps {
   target: Preview
   route?: { from: number; to: number }
   highlight?: string[]
+  inspect?: (plot: number) => void
   choose?: (p: NonNullable<Preview>) => void
 }
 
-export function FieldMap({ room, focus, target, choose, route, highlight }: MapProps) {
+export function FieldMap({ room, focus, target, choose, inspect, route, highlight }: MapProps) {
   const uid = useId()
   const close = plots.find((p) => p.id === focus)
   const holes = sites.filter((s) => !close || s.plot === close.id)
@@ -133,7 +134,13 @@ export function FieldMap({ room, focus, target, choose, route, highlight }: MapP
                           : 'transparent'
                 }
                 fillOpacity={close && close.id !== p.id ? 0.68 : active ? 0.74 : holder ? 0.24 : 0.86}
-                onClick={selectable ? () => choose({ plot: p.id }) : undefined}
+                onClick={
+                  inspect && !close
+                    ? () => inspect(p.id)
+                    : selectable
+                      ? () => choose({ plot: p.id })
+                      : undefined
+                }
               />
             )
           })}
@@ -255,15 +262,23 @@ export function FieldMap({ room, focus, target, choose, route, highlight }: MapP
               <g
                 key={p.id}
                 transform={`translate(${p.label.join(' ')})`}
-                {...(choose && !holder && !closed
-                  ? button('Plot ' + p.id + ', $' + p.price.toLocaleString('en-US'), active, () =>
-                      choose({ plot: p.id }),
-                    )
-                  : {})}
+                {...(inspect
+                  ? button('Inspect plot ' + p.id, active, () => inspect(p.id))
+                  : choose && !holder && !closed
+                    ? button('Plot ' + p.id + ', $' + p.price.toLocaleString('en-US'), active, () =>
+                        choose({ plot: p.id }),
+                      )
+                    : {})}
               >
                 <circle
                   r="33"
-                  data-testid={holder || closed || !choose ? undefined : 'plot-' + p.id}
+                  data-testid={
+                    inspect
+                      ? 'inspect-plot-' + p.id
+                      : holder || closed || !choose
+                        ? undefined
+                        : 'plot-' + p.id
+                  }
                   fill={closed ? '#635948' : holder ? colours[holder.colour] : active ? '#ad341b' : '#fff6d9'}
                   stroke="#302e20"
                   strokeWidth="3.4"

@@ -234,6 +234,7 @@ it.each([1, 2, 3])(
         const auction = game.auction
         const id =
           game.active ??
+          auction?.bidder ??
           game.seats.find(
             (s) => auction && !s.eliminated && s.id !== auction.leader && !auction.passed.includes(s.id),
           )!.id
@@ -251,3 +252,19 @@ it.each([1, 2, 3])(
   },
   15000,
 )
+
+it('prices scarcity, remaining royalty opportunities and the cost of losing the last open plot', () => {
+  const room = table('draw')
+  room.active = 'human'
+  room.offer = { buyer: 'human', seller: 'bot', by: 'human', plot: 1, price: 12000 }
+  expect(choose(room)).toEqual({ type: 'cancelOffer' })
+  room.seats[0].plots.push(3)
+  expect(choose(room)).toEqual({ type: 'accept' })
+  produce(room, 2, 4)
+  room.offer = { buyer: 'bot', seller: 'human', by: 'human', plot: 2, price: 31000 }
+  expect(choose(room)).toEqual({ type: 'accept' })
+  room.bank = 500
+  expect(choose(room)?.type).toBe('counter')
+  room.seats[0].cash = 12000
+  expect(choose(room)).toEqual({ type: 'cancelOffer' })
+})

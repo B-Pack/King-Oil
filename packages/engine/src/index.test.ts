@@ -34,6 +34,14 @@ function table(n = 2, random: Context['random'] = () => 0) {
   }
   const turn = (move: Move) => play(game.active!, move)
   const ack = () => turn({ type: 'continue' })
+  const timeout = () => {
+    ctx.at = game.idleDeadline! - 100
+    return play('system', { type: 'timeout' })
+  }
+  const expire = () => {
+    ctx.at = game.auction!.deadline - 100
+    return play('system', { type: 'expire' })
+  }
   function setup(plots = [1, 2, 3, 4]) {
     play(host, { type: 'start' })
     ack()
@@ -49,6 +57,8 @@ function table(n = 2, random: Context['random'] = () => 0) {
     setup,
     turn,
     ack,
+    timeout,
+    expire,
     get game() {
       return game
     },
@@ -177,10 +187,17 @@ it('negotiates a counteroffer and splits binding drills across holdings', () => 
   f.turn({ type: 'end' })
   f.turn({ type: 'draw' })
   f.ack()
+  expect(f.game).toMatchObject({ phase: 'fine', hold: null })
+  expect(f.game.seats[1].cash).toBe(76000)
+  expect(() => f.turn({ type: 'end' })).toThrow()
+  expect(() => f.play('a', { type: 'payFine' })).toThrow()
+  f.turn({ type: 'payFine' })
   expect(f.game.hold?.kind).toBe('fee')
   expect(f.game.seats[1].cash).toBe(66000)
+  expect(() => f.turn({ type: 'payFine' })).toThrow()
   f.ack()
   expect(f.game.phase).toBe('end')
+  expect(() => f.turn({ type: 'payFine' })).toThrow()
 })
 
 function strike(g: Game, id: number, n: number) {
@@ -252,4 +269,388 @@ it('counts fire damage before losses, respects boundary cases and never uncaps s
   expect(openSites(f.game, 'a').map((s) => s.id)).toEqual(['1-12'])
   expect(f.game.phase).toBe('end')
   expect(plotOfSite('12-07')).toBe(12)
+})
+
+const timed = { type: 'options', inactivity: true, drilling: 'medium' } as const
+function setCash(g: Game, id: string, cash: number) {
+  const p = g.seats.find((s) => s.id === id)!
+  g.bank += p.cash - cash
+  p.cash = cash
+}
+function insolvent(g: Game) {
+  setCash(g, g.active!, 500)
+  g.phase = 'debt'
+  g.debt = { amount: 6000, to: 'bank', category: 'drill', plot: 1 }
+}
+
+it('lets the debtor raise a fine by selling, confirms payment and keeps the property permission', () => {
+  const f = table()
+  f.setup()
+  setCash(f.game, 'a', 0)
+  strike(f.game, 1, 12)
+  f.game.deck = [{ kind: 'royalty', rate: 500, max: 1, purchase: true }]
+  f.turn({ type: 'draw' })
+  expect(f.ack().entries).toEqual([])
+  expect(f.game.phase).toBe('fine')
+  f.turn({ type: 'payFine' })
+  expect(f.game).toMatchObject({ phase: 'debt', debt: { category: 'fee', amount: 10000 } })
+  f.turn({ type: 'offer', seller: 'a', buyer: 'b', plot: 1, price: 4000 })
+  f.play('b', { type: 'accept' })
+  f.ack()
+  const paid = f.turn({ type: 'pay' })
+  expect(paid.entries).toMatchObject([{ amount: -10000, category: 'fee' }, { amount: 10000 }])
+  expect(f.game.hold?.kind).toBe('fee')
+  f.ack()
+  expect(f.game.phase).toBe('purchase')
+})
+
+it('requires the host to opt in before start and at least two humans when play begins', () => {
+  const mixed = table(1)
+  mixed.ctx.newSeatId = () => 'b'
+  mixed.play(host, timed)
+  mixed.play(host, { type: 'addBot', difficulty: 'easy' })
+  mixed.play(host, { type: 'start' })
+  expect(mixed.game).toMatchObject({ drilling: 'medium', inactivity: false })
+  expect(mixed.game.idleDeadline).toBeUndefined()
+  mixed.ctx.at += 600000
+  expect(() => mixed.play('system', { type: 'timeout' })).toThrow()
+  expect(() => mixed.play('a', { type: 'pause', paused: true })).toThrow()
+  expect(mixed.game.hold?.kind).toBe('drawOrder')
+  const f = table(1)
+  expect(() => f.play('a', timed)).toThrow()
+  f.play(host, timed)
+  expect(f.game.idleDeadline).toBeUndefined()
+  f.play('b', { type: 'join', name: 'B', colour: 'blue' })
+  f.play('b', { type: 'ready', ready: true })
+  f.play('a', { type: 'start' })
+  expect(f.game).toMatchObject({ inactivity: true, idleDeadline: f.ctx.at + 300000 })
+  f.ack()
+  expect(() => f.play(host, { ...timed, inactivity: false })).toThrow()
+})
+
+it('forfeits the opening choice without buying for absent players, even if all time out', () => {
+  const f = table(3)
+  f.play(host, timed)
+  f.play(host, { type: 'start' })
+  for (const name of names.slice(0, 3)) {
+    expect(f.game.active).toBe(name)
+    f.timeout()
+  }
+  expect(f.game).toMatchObject({ active: 'a', phase: 'draw', turn: 1 })
+  expect(f.game.seats.every((s) => !s.plots.length && s.cash === 70000)).toBe(true)
+  const g = table()
+  g.play(host, timed)
+  g.play(host, { type: 'start' })
+  g.ack()
+  g.timeout()
+  g.turn({ type: 'buy', plot: 2 })
+  g.timeout()
+  expect(g.game).toMatchObject({ active: 'b', phase: 'draw', turn: 1 })
+  expect(g.game.seats[1]).toMatchObject({ plots: [2], cash: 62000 })
+})
+
+it('freezes the remaining interval on pause and lets only the server forfeit at the deadline', () => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  const due = f.game.idleDeadline!
+  f.ctx.at += 290000
+  f.play('b', { type: 'pause', paused: true })
+  const pausedAt = f.ctx.at
+  expect(f.game.idlePausedAt).toBe(pausedAt)
+  f.ctx.at += 900000
+  expect(() => f.play('system', { type: 'timeout' })).toThrow()
+  f.play('a', { type: 'pause', paused: false })
+  expect(f.game.idleDeadline).toBe(due + f.ctx.at - pausedAt)
+  expect(f.game.idlePausedAt).toBeUndefined()
+  expect(() => f.play('system', { type: 'timeout' })).toThrow()
+  f.turn({ type: 'draw' })
+  expect(f.game.idleDeadline).toBe(f.ctx.at + 300000)
+  f.ctx.at = f.game.idleDeadline! - 100
+  expect(() => f.ack()).toThrow(/expired/)
+  expect(() => f.play(host, { type: 'timeout' })).toThrow()
+  expect(() => f.play('b', { type: 'pause', paused: true })).toThrow()
+  const { entries } = f.play('system', { type: 'timeout' })
+  expect(entries).toMatchObject([
+    { turn: 1, participant: 'a', category: 'inactivity', amount: -10000 },
+    { turn: 1, participant: 'bank', amount: 10000 },
+  ])
+  expect(f.game).toMatchObject({
+    active: 'b',
+    turn: 2,
+    hold: null,
+    phase: 'draw',
+    idleDeadline: f.ctx.at + 300000,
+  })
+  expect(() => f.play('system', { type: 'timeout' })).toThrow()
+})
+
+it('gives humans the first exclusive 15 seconds each round and resets all bidding for the next plot', () => {
+  const f = table(4)
+  f.game.seats[1].bot = 'easy'
+  f.setup()
+  f.game.seats[0].plots.push(5)
+  insolvent(f.game)
+  f.turn({ type: 'bankrupt' })
+  expect(f.game.auction).toMatchObject({ bidder: 'c', bankrupt: 'a', deadline: f.ctx.at + 15000 })
+  for (const id of ['a', 'b', 'd', host]) {
+    expect(() => f.play(id, { type: 'bid', amount: 500 })).toThrow()
+    expect(() => f.play(id, { type: 'pass' })).toThrow()
+  }
+  expect(() => f.play('system', { type: 'expire' })).toThrow()
+  expect(() => f.play('c', { type: 'bid', amount: 1000 })).toThrow()
+  const order = ['c', 'd', 'b', 'c', 'd', 'b']
+  for (const [i, id] of order.entries()) {
+    expect(f.game.auction?.bidder).toBe(id)
+    f.ctx.at = f.game.auction!.deadline - 101
+    f.play(id, { type: 'bid', amount: (i + 1) * 500 })
+    expect(f.game.auction).toMatchObject({ leader: id, deadline: f.ctx.at + 15000 })
+    expect(() => f.play(id, { type: 'pass' })).toThrow()
+  }
+  f.expire()
+  expect(f.game.auction).toMatchObject({ bidder: 'd', passed: ['c'], deadline: f.ctx.at + 15000 })
+  expect(() => f.play('c', { type: 'bid', amount: 3500 })).toThrow()
+  const { entries } = f.play('d', { type: 'pass' })
+  expect(entries).toMatchObject([{ participant: 'b', amount: -3000 }, { amount: 3000 }])
+  expect(f.game).toMatchObject({ active: 'b', hold: { kind: 'lot', plot: 1 } })
+  expect(() => f.play('system', { type: 'expire' })).toThrow()
+  f.ack()
+  expect(f.game.auction).toMatchObject({
+    index: 1,
+    bidder: 'c',
+    bankrupt: 'a',
+    passed: [],
+    bid: 0,
+    leader: null,
+  })
+  f.play('c', { type: 'pass' })
+  f.expire()
+  expect(f.game.auction?.bidder).toBe('b')
+  f.expire()
+  expect(f.game).toMatchObject({ closed: [5], active: 'b', hold: { kind: 'retire' } })
+  f.ack()
+  expect(f.game).toMatchObject({ auction: null, active: 'b', phase: 'draw' })
+})
+
+it('wraps bidding clockwise past eliminated seats and freezes only the current bidding window', () => {
+  const f = table(4)
+  f.play(host, timed)
+  f.setup([2, 1, 3, 4])
+  f.game.seats[2].eliminated = true
+  insolvent(f.game)
+  f.turn({ type: 'bankrupt' })
+  expect(f.game.auction).toMatchObject({ bankrupt: 'b', bidder: 'd' })
+  expect(f.game.idleDeadline).toBeUndefined()
+  const deadline = f.game.auction!.deadline
+  f.play('d', { type: 'pause', paused: true })
+  const at = f.ctx.at
+  f.ctx.at += 50000
+  expect(() => f.play('system', { type: 'expire' })).toThrow()
+  f.play('a', { type: 'pause', paused: false })
+  expect(f.game.auction!.deadline).toBe(deadline + f.ctx.at - at)
+  f.expire()
+  expect(f.game.auction?.bidder).toBe('a')
+  f.play('a', { type: 'bid', amount: 500 })
+  expect(f.game.hold?.kind).toBe('lot')
+  expect(f.game.idleDeadline).toBe(f.ctx.at + 300000)
+  expect(f.timeout().entries).toEqual([])
+  expect(f.game).toMatchObject({ auction: null, active: 'd', turn: 2 })
+})
+
+it('honors a previously saved shared deadline through settlement', () => {
+  const f = table(3)
+  f.setup()
+  insolvent(f.game)
+  f.turn({ type: 'bankrupt' })
+  delete f.game.auction!.bidder
+  delete f.game.auction!.bankrupt
+  const deadline = f.game.auction!.deadline
+  f.ctx.at = deadline - 2000
+  f.play('c', { type: 'bid', amount: 500 })
+  expect(f.game.auction?.deadline).toBe(deadline + 5000)
+  f.expire()
+  expect(f.game).toMatchObject({ active: 'c', hold: { kind: 'lot' } })
+})
+
+it('settles every outstanding invoice before the penalty and separates incoming postings by turn', () => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  f.game.seats[0].plots.push(3, 5, 6)
+  for (const from of [1, 3, 6]) {
+    strike(f.game, from, 4)
+    f.game.pipes.push({ id: String(from), from, to: 2 })
+  }
+  strike(f.game, 2, 4)
+  strike(f.game, 5, 1)
+  f.game.pipes.push({ id: 'other', from: 2, to: 5 })
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game.hold?.kind).toBe('payment')
+  expect(f.game.queue).toHaveLength(2)
+  const { entries } = f.timeout()
+  expect(entries.filter((e) => e.amount < 0)).toMatchObject([
+    { turn: 2, participant: 'b', amount: -4000, fromPlot: 3 },
+    { turn: 2, participant: 'b', amount: -4000, fromPlot: 6 },
+    { turn: 2, participant: 'b', amount: -10000, category: 'inactivity' },
+    { participant: 'a', amount: -1000, fromPlot: 2 },
+  ])
+  expect(entries.at(-1)?.turn).toBeUndefined()
+  expect(f.game).toMatchObject({
+    turn: 3,
+    active: 'a',
+    hold: { kind: 'payment' },
+    netPipes: { a: 11000, b: -11000 },
+  })
+  expect(f.game.activity?.slice(-2)).toMatchObject([
+    { turn: 2, seatId: 'b', payments: [{ amount: 4000 }, { amount: 4000 }, { amount: 10000 }] },
+    { turn: 3, seatId: 'a', payments: [{ amount: 1000 }] },
+  ])
+})
+
+it('cancels an offer on timeout and bankrupts a debtor who still cannot cover the drill bill', () => {
+  const f = table(3)
+  f.play(host, timed)
+  f.setup()
+  insolvent(f.game)
+  f.turn({ type: 'offer', seller: 'a', buyer: 'b', plot: 1, price: 10000 })
+  const due = f.game.idleDeadline
+  f.play('b', { type: 'counter', price: 9000 })
+  expect(f.game.idleDeadline).toBe(due)
+  const { entries } = f.timeout()
+  expect(entries).toMatchObject([{ participant: 'a', amount: -500, category: 'bankruptcy' }, { amount: 500 }])
+  expect(f.game).toMatchObject({
+    offer: null,
+    debt: null,
+    phase: 'auction',
+    auction: { bidder: 'b', bankrupt: 'a', lots: [1] },
+  })
+  expect(f.game.idleDeadline).toBeUndefined()
+})
+
+it('honors a completed sale, pays existing debt and bankrupts on a short penalty', () => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  insolvent(f.game)
+  f.turn({ type: 'offer', seller: 'a', buyer: 'b', plot: 1, price: 10000 })
+  f.play('b', { type: 'accept' })
+  const { entries } = f.timeout()
+  expect(entries.filter((e) => e.amount < 0)).toMatchObject([
+    { category: 'drill', amount: -6000 },
+    { category: 'bankruptcy', amount: -4500 },
+  ])
+  expect(f.game).toMatchObject({
+    phase: 'finished',
+    report: { winners: ['b'], places: { b: 1, a: 2 } },
+    hold: null,
+    debt: null,
+  })
+  expect(f.game.idleDeadline).toBeUndefined()
+})
+
+it.each(['card', 'fine', 'paid'])('charges the no-sites fine exactly once on a %s timeout', (stage) => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  f.game.deck = [inventory[0]]
+  f.game.seats[0].plots = []
+  f.turn({ type: 'draw' })
+  if (stage !== 'card') f.ack()
+  if (stage === 'paid') f.turn({ type: 'payFine' })
+  f.timeout()
+  expect(f.game.seats[0].cash).toBe(48000)
+  expect(f.game).toMatchObject({ active: 'b', phase: 'draw', hold: null, turn: 2 })
+})
+
+it('applies exactly the required fire and line losses at timeout, including after manual caps', () => {
+  for (const stage of ['card', 'fire', 'capped', 'removePipes']) {
+    const f = table()
+    f.play(host, timed)
+    f.setup()
+    strike(f.game, 1, 5)
+    f.game.pipes = ['old', 'new'].map((id) => ({ id, from: 1, to: 2 }))
+    f.game.deck = [inventory[31]]
+    f.turn({ type: 'draw' })
+    if (stage !== 'card') f.ack()
+    const manual = stage === 'capped' || stage === 'removePipes'
+    if (manual) f.turn({ type: 'fire', sites: ['1-05'] })
+    if (stage === 'removePipes') f.ack()
+    f.timeout()
+    expect(f.game.strikes.filter((s) => s.capped).map((s) => s.siteId)).toEqual([manual ? '1-05' : '1-01'])
+    expect(f.game.pipes.map((p) => p.id)).toEqual(['old'])
+    expect(f.game).toMatchObject({ active: 'b', hold: null, card: null })
+  }
+})
+
+it('never drills for an absent human or repeats a committed reveal', () => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  f.game.deck = [inventory[0]]
+  f.turn({ type: 'draw' })
+  f.ack()
+  f.turn({ type: 'declare', count: 2 })
+  f.turn({ type: 'drill', siteId: '1-01' })
+  f.timeout()
+  expect(f.drill).toHaveBeenCalledTimes(1)
+  expect(f.game.strikes).toHaveLength(1)
+  expect(f.game.seats[0].cash).toBe(52000)
+  expect(f.game).toMatchObject({ remaining: 0, active: 'b', hold: null })
+})
+
+it('commits a previously triggered bank ending on timeout without refilling the bank', () => {
+  const f = table()
+  f.play(host, timed)
+  f.setup()
+  strike(f.game, 1, 2)
+  f.game.deck = [inventory[0]]
+  f.game.seats[1].cash += f.game.bank - 500
+  f.game.bank = 500
+  f.turn({ type: 'draw' })
+  expect(f.timeout().entries).toEqual([])
+  expect(f.game).toMatchObject({ bank: 0, phase: 'finished', report: { reason: 'bank' }, hold: null })
+})
+
+it('lets a host or seated human skip successive computer turns and stops for an offer or human turn', () => {
+  const f = table(4)
+  f.game.seats[1].bot = 'hard'
+  f.game.seats[2].bot = 'medium'
+  f.play(host, timed)
+  f.setup()
+  const skip = { type: 'skipBots' } as const
+  expect(() => f.play(host, skip)).toThrow()
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game.idleDeadline).toBeUndefined()
+  expect(() => f.play('b', skip)).toThrow()
+  expect(() => f.play('stranger', skip)).toThrow()
+  f.play('a', { type: 'pause', paused: true })
+  expect(() => f.play('d', skip)).toThrow()
+  f.play('d', { type: 'pause', paused: false })
+  f.play('d', skip)
+  f.turn({ type: 'offer', buyer: 'b', seller: 'a', plot: 1, price: 10000 })
+  expect(f.game.skipping).toBeFalsy()
+  expect(() => f.play('a', skip)).toThrow()
+  f.play('a', { type: 'cancelOffer' })
+  f.play(host, skip)
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game).toMatchObject({ active: 'c', skipping: true })
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game.skipping).toBeFalsy()
+  expect(f.game).toMatchObject({ active: 'd', idleDeadline: f.ctx.at + 300000 })
+})
+
+it.each([2, 3])('stops skipping immediately at bankruptcy with %i seats', (n) => {
+  const f = table(n)
+  f.game.seats[0].bot = 'medium'
+  f.setup()
+  f.play('b', { type: 'skipBots' })
+  insolvent(f.game)
+  f.turn({ type: 'bankrupt' })
+  expect(f.game.phase).toBe(n === 2 ? 'finished' : 'auction')
+  expect(f.game.skipping).toBeFalsy()
+  expect(() => f.play('b', { type: 'skipBots' })).toThrow()
 })

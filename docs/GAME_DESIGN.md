@@ -2,11 +2,11 @@
 
 ## Setup and confirmations
 
-Two to four companies play in seat order. At a hosted table, each human must be connected and ready. Computers are ready on entry. The TV host and first remaining human may start. Only the host can change the lobby, pause or resume a shared game. The server chooses a uniformly random seat once. All screens animate a wheel towards that seat using the same timestamp. This replaces the fixed initial buyer from Milestone 1.
+Two to four companies play in seat order. At a hosted table, each human must be connected and ready. Computers are ready on entry. The TV host and first remaining human may start. The host manages the lobby. Only the host can pause or resume a shared game unless the inactivity rule is enabled. The server chooses a uniformly random seat once. All screens animate a wheel towards that seat using the same timestamp. This replaces the fixed initial buyer from Milestone 1.
 
 Buy clockwise from the winner. The first regular turn goes to the highest uniquely priced purchase. If no price is unique, draw among the highest tied players. Turns continue clockwise around solvent seats.
 
-Each gameplay reveal is committed with a pending acknowledgement. An active human must press Continue on their own device. This includes the initial draw, property purchases, cards, each drill, fire and line loss, charges, sales and auction results. During the result of a sale the active turn owner confirms. After an auction the winning bidder confirms, or the next solvent player confirms an unbid retirement. Leaving the table, fast playback, reduced motion, local skip and elapsed time cannot release a result. A paused table cannot accept Continue. Cosmetic camera moves and the introductory disc spin do not change the turn.
+Each gameplay reveal is committed with a pending acknowledgement. An active human must press Continue on their own device. This includes the initial draw, property purchases, cards, each drill, fire and line loss, charges, sales and auction results. During the result of a sale the active turn owner confirms. After an auction the winning bidder confirms, or the next solvent player confirms an unbid retirement. Fast playback, reduced motion, local skip and disconnecting cannot release a result. The separate opt-in inactivity rule can forfeit a turn. A paused table cannot accept Continue. Cosmetic camera moves and the introductory disc spin do not change the turn.
 
 ## Solo play and computer opponents
 
@@ -22,12 +22,26 @@ A computer can accept or decline a player's offer. Medium and Hard can counter n
 
 The solo player or shared host can change the computer pace at any time during play. The computer waits 3.5 seconds on its opening draw. It allows 5.8 seconds for a normal drill or 2.3 seconds with Fast bots enabled. Human Continue, the separate local drill preference and the auction clock remain independent. Pause freezes the auction clock. Disconnecting alone stops computer decisions when the room empties but leaves an unpaused auction deadline in effect.
 
+**Skip computers** speeds up the whole table until human play, a pending offer, an auction or game end. It never submits a human decision. History retains the current turn and the preceding five, including payments and public actions. The trade policy prices land using remaining sites, production, cash reserves, existing and potential pipeline income, nearby competitors and how much the bank can still pay. A computer may decline a bad deal outright.
+
+## Drilling odds
+
+The host or solo player sets the board before the opening draw, independently of computer skill. Hard (Original) uses the supplied simulation unchanged. Medium and Easy add four and eight evenly distributed stops per bottom ring respectively. They turn some dry results into deep oil at the same $6,000 cost. Shallow and medium results stay the same. Existing saves default to Hard.
+
+The initial oil chances across the 169 playable sites are 45.5% on Hard, 51.7% on Medium and 57.7% on Easy. For each update, consider the 1,728 possible disc settings compatible with the publicly revealed oil and dry results. Average over every remaining open site across all compatible settings. Retired plots and drilled sites cannot be picked again. Fire leaves the original discovery in the evidence. The display gives a board-wide estimate rounded to one decimal place. An individual site may have different odds.
+
+## Inactivity
+
+The limit defaults to off. It activates only at a shared table that starts with two or more humans. Any player can pause or resume in that mode. Pause freezes both clocks. A human gets five minutes from the start of their decision or most recent accepted game action. Browsing, previews and reconnects do not reset the clock.
+
+If time runs out, the server cancels open negotiations, settles mandatory bills and charges $10,000, then advances. Insufficient funds cause bankruptcy. An opening purchase can be missed. The player keeps already committed results. No optional purchase or drilling is performed. Pending fire losses use site order and remove the newest unsupported lines. Between-lot confirmation and a depleted bank can advance without a turn penalty. Bidding has its own clock.
+
 ## Money and Wildcat
 
 - The bank opens with $692,000 and allocates $80,000 per seat. Before land sales it holds $532,000, $452,000 or $372,000. Cash uses whole dollars. Transfers debit and credit equal amounts. Opening inventory and starting hands are tested against each denomination in the brief. The bank tracks dollars without making physical change.
 - Settle all gross pipeline charges before drawing. Draw without replacement from 25 royalty cards, five depletion cards and two fires. Shuffle the inventory again only after exhaustion. The exact combinations in the supplied brief are tested. The full physical inventory needs independent confirmation.
 - Royalties pay per producing well across all owned land. Depletion pays $500 once, even with no wells. Fire replaces normal actions. Both fire cards use the photographed thresholds. Lose zero wells at zero, one at 1–5, two at 6–10 and three at 11 or more. Choose specific wells, permanently cap them, then choose any unsupported lines to remove per origin plot.
-- Declare one through the lesser of the card maximum and available sites. A declaration binds the whole turn. Select sites individually across properties. When no sites remain on a normal turn, pay $10,000 instead of drilling. Buy up to one vacant property only when the card permits. End the turn explicitly.
+- Declare one through the lesser of the card maximum and available sites. A declaration binds the whole turn. Select sites individually across properties. When no sites remain on a normal turn, the player sees the minimum-drill warning, selects **Pay fine** and confirms the $10,000 result. A shortfall goes to debt settlement. Buy up to one vacant property only when the card permits. End the turn explicitly.
 - Confirmed drills commit the outcome and the actual bill. A low balance is allowed. If the bill cannot be paid, the site is still used and the full invoice remains due. The player can raise cash by legal sales, then pay in full, or declare bankruptcy if still unable. A regular sale cannot break a drill commitment. An emergency sale can reduce the outstanding count to the remaining physical sites as a last resort. This exception is provisional.
 
 | Result | Exposed bands from top | Cost | Piece |
@@ -49,9 +63,9 @@ The active player can privately offer to buy or sell one property for a positive
 
 ## Bankruptcy, auctions and victory
 
-Bankruptcy returns remaining cash to the bank without an additional creditor payment. With a single solvent player the game ends immediately. Otherwise auction each property separately in acquisition order. Solvent players may bid the exact next $500 increment or pass for that lot. No automatic opening bid. The leader cannot raise or pass. Each lot begins with a 30-second deadline and gains five seconds on a bid during its final five seconds. All remaining challengers passing closes a lot early. The clock pauses with the host. Only the winner pays. Retire an unbid parcel permanently and remove its pieces and related connections. The next opening bid resets to $500.
+Bankruptcy returns remaining cash to the bank without an additional creditor payment. With a single solvent player the game ends immediately. Otherwise auction each property separately in acquisition order. Solvent players may bid the exact next $500 increment or pass for that lot. No automatic opening bid. The leader cannot raise or pass. Each eligible human gets an exclusive 15 seconds, clockwise from the failed company. Computers follow the human bidders. The cycle repeats, skipping the leader. Passing or timing out removes the bidder for that plot. Once no challenger remains the lot closes. Pause freezes the clock. A saved auction using the earlier shared clock finishes that lot under its existing deadline. Only the winner pays. Retire an unbid parcel permanently and remove its pieces and related connections. The next opening bid resets to $500.
 
-When the bank runs out, credit only actual available cash. Add the remaining entitlement to the score separately. Compare solvent companies on cash, unpaid award, printed land value, $4,000 per producing well and $25,000 per retained outgoing line. Exact final ties share victory. A cash-poor last solvent company wins regardless of value. The postgame report tracks action order within turns and stops each eliminated company's line at exit. Net worth includes cash, assets and any unpaid bank award. The drilling chart counts attempts through the selected action for the original driller. A fire, sale or retirement cannot erase a recorded attempt.
+When the bank runs out, credit only actual available cash. Add the remaining entitlement to the score separately. Compare solvent companies on cash, unpaid award, printed land value, $4,000 per producing well and $25,000 per retained outgoing line. Exact ties share a place, including first. Bankrupt companies follow solvent companies in reverse elimination order. A cash-poor last solvent company wins regardless of value. The postgame report tracks action order within turns and stops each eliminated company's line at exit. Net worth includes cash, assets and any unpaid bank award. The drilling chart counts attempts through the selected action for the original driller. A fire, sale or retirement cannot erase a recorded attempt.
 
 ## Physical uncertainties
 

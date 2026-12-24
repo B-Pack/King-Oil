@@ -19,6 +19,7 @@ const currency = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 })
 export const money = (amount: number | null) => (amount == null ? 'Private' : currency.format(amount))
+export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
 export const player = (room: Snapshot, id: string | null) => room.seats.find((s) => s.id === id)
 export const plotOf = (id: number) => plots.find((p) => p.id === id)!
 export const holesOf = (plot: number) => sites.filter((s) => s.plot === plot)
@@ -34,6 +35,7 @@ export const watchingPhase: Record<Snapshot['phase'], string> = {
   end: 'Finishing the turn',
   fire: 'Choosing wells to cap',
   removePipes: 'Removing excess lines',
+  fine: 'Paying the no-site fine',
   debt: 'Settling a bill',
   auction: 'Auction',
   finished: 'Final results',
@@ -60,7 +62,7 @@ export const tradingPhase = ({ room, me }: Panel) =>
 
 const symbols = { red: '●', blue: '◆', yellow: '▲', white: '■' }
 const results = { shallow: 'Shallow oil', medium: 'Medium oil', deep: 'Deep oil', dry: 'Dry hole' }
-const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+export const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 export const computerLabel = (bot: Difficulty) => 'Computer · ' + difficulties[bot]
 export function Computer({ bot }: { bot: Difficulty }) {
   return (

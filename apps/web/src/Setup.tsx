@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, Bot, Gauge, House, Play } from 'lucide-react'
-import { colours } from '@king/config'
+import { colours, drillingOdds } from '@king/config'
 import type { BotSpeed, Colour, Difficulty } from '@king/protocol'
 import { open, resume, saved, useSession } from './session'
 import './setup.css'
@@ -66,6 +66,36 @@ export function ComputerSpeed({
   )
 }
 
+export function DrillingLevel({
+  value,
+  disabled,
+  change,
+}: {
+  value: Difficulty
+  disabled: boolean
+  change: (level: Difficulty) => void
+}) {
+  return (
+    <label className="computer-option field-level">
+      <span>Drilling odds</span>
+      <select
+        aria-label="Drilling difficulty"
+        data-testid="drilling-level"
+        className="game-choice"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => change(e.target.value as Difficulty)}
+      >
+        {(['easy', 'medium', 'hard'] as const).map((level) => (
+          <option value={level} key={level}>
+            {{ easy: 'Easy', medium: 'Medium', hard: 'Hard · Original' }[level]} · {drillingOdds[level]}% oil
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 type Setup = { mode: 'solo'; publicCash: boolean } | { mode: 'join'; code: string }
 
 export function PlayerSetup(props: Setup) {
@@ -77,6 +107,7 @@ export function PlayerSetup(props: Setup) {
   const [count, setCount] = useState(1)
   const [levels, setLevels] = useState<Difficulty[]>(['medium', 'medium', 'medium'])
   const [speed, setSpeed] = useState<BotSpeed>('normal')
+  const [drilling, setDrilling] = useState<Difficulty>('hard')
   const bots = levels.slice(0, count)
   const busy = useSession((s) => s.busy)
   const last = saved()
@@ -86,7 +117,7 @@ export function PlayerSetup(props: Setup) {
       onSubmit={(e) => {
         e.preventDefault()
         const player = { name: name.trim() || 'Player', colour, company: company.trim() || undefined }
-        if (solo) open({ type: 'solo', ...player, publicCash: props.publicCash, bots, speed })
+        if (solo) open({ type: 'solo', ...player, publicCash: props.publicCash, bots, speed, drilling })
         else open({ type: 'join', ...player, code: invite })
       }}
     >
@@ -195,6 +226,7 @@ export function PlayerSetup(props: Setup) {
               />
             </label>
           ))}
+          <DrillingLevel disabled={busy} value={drilling} change={setDrilling} />
           <ComputerSpeed value={speed} testId="solo-speed" disabled={busy} change={setSpeed} />
         </>
       )}

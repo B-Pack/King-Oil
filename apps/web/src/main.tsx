@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowLeft,
+  UserRound,
   BookOpen,
   Check,
   Minus,
@@ -15,8 +15,10 @@ import {
 } from 'lucide-react'
 import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
-import { useSession, preview, send, leave, now, resume, saved, warn } from './session'
-import { Inspect, GamePanel, SoloBoardStatus, Title } from './Panel'
+import { useSession, preview, send, refreshLogin, leave, now, resume, saved, warn } from './session'
+import { Inspect, GamePanel, Title } from './Panel'
+import Account from './account'
+import { ActionRibbon } from './ActionRibbon'
 import { PlayerSetup } from './Setup'
 import { BoardSelection, type BoardPick } from './BoardSelection'
 import { Guide } from './Guide'
@@ -38,7 +40,7 @@ const Phone = lazy(() => import('./phone/Phone'))
 const prefsKey = 'king-oil:preferences'
 const defaults = {
   muted: false,
-  vibration: false,
+  vibration: true,
   fast: false,
   reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   economy: false,
@@ -102,7 +104,7 @@ function App() {
     ...defaults,
     ...JSON.parse(localStorage.getItem(prefsKey) || '{}'),
   }))
-  const [modal, setModal] = useState<'rules' | 'settings' | null>(null)
+  const [modal, setModal] = useState<'rules' | 'settings' | 'account' | null>(null)
   const [route, navigate] = useState(location.hash)
   const [selection, select] = useState<Preview>(null)
   const [view, move] = useState<BoardProps['view']>({ mode: 'reset', key: 0 })
@@ -111,7 +113,6 @@ function App() {
   const onePane = useMediaQuery('(max-width: 880px), (max-aspect-ratio: 11/10)')
   const [explore, setExplore] = useState(false)
   const [boardOpen, setBoardOpen] = useState(false)
-  const boardTrigger = useRef<HTMLElement | null>(null)
   const picker = useRef<BoardPick | null>(null)
   const awaitingDraw = useDrawing(room, prefs.reduced)
   const report = useReport()
@@ -125,7 +126,10 @@ function App() {
   const last = room?.hold?.kind === 'drill' ? room.strikes.at(-1) : undefined
   const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
   const duration = prefs.fast || fastBot ? 1800 : 5000
-  const animation = last && last.at !== skipped && !prefs.reduced && now() < last.at + duration ? last : null
+  const animation =
+    !room?.skipping && last && last.at !== skipped && !prefs.reduced && now() < last.at + duration
+      ? last
+      : null
   const skip = () => skipTo(last?.at || 0)
   useEffect(() => {
     if (!animation) return
@@ -157,15 +161,14 @@ function App() {
   }, [room?.revision])
   useEffect(() => {
     setBoardOpen(false)
-  }, [room?.code, onePane, room?.auction?.index, room?.offer?.by, complete])
-  function openBoard() {
-    if (document.activeElement instanceof HTMLElement) boardTrigger.current = document.activeElement
-    setBoardOpen(true)
-  }
+  }, [room?.code])
   useEffect(() => {
-    if (boardOpen) return
-    boardTrigger.current?.focus()
-    boardTrigger.current = null
+    if (!boardOpen) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setBoardOpen(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
   }, [boardOpen])
   const toggle = (key: keyof Prefs) => {
     const value = { ...prefs, [key]: !prefs[key] }
@@ -173,8 +176,10 @@ function App() {
     setPrefs(value)
   }
   const controls = { settings: () => setModal('settings'), rules: () => setModal('rules') }
-  const solo = !!room?.solo && !!seatId
-  const active = solo ? (selection ?? target) : (target ?? selection)
+  const player = !!room && !!seatId
+  const autoBoard = !!room?.solo && !onePane
+  const onBoard = player && (boardOpen || autoBoard)
+  const active = player ? (selection ?? target) : (target ?? selection)
   const configuring = !room && route === '#/solo'
   const joining = !room && route.startsWith('#/join')
   const resuming = !room && route.startsWith('#/room/') && saved()?.code === route.slice(7)
@@ -182,12 +187,13 @@ function App() {
     ? {
         room,
         seatId,
+        in3D: boardOpen && !autoBoard,
         awaitingDraw,
         vibration: prefs.vibration,
         reduced: prefs.reduced,
         connected,
         send,
-        preview: solo
+        preview: player
           ? (picked) => {
               select(null)
               preview(picked)
@@ -203,15 +209,15 @@ function App() {
       }
     : null
   const tv = !!room && !seatId
-  const showBoard = solo ? !onePane || boardOpen : tv || !narrow || explore
+  const showBoard = player ? onBoard : tv || !narrow || explore
   const controller = screen && seatId && (
     <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
-      <Phone {...screen} boardToggle={solo && onePane ? openBoard : undefined} />
+      <Phone {...screen} boardToggle={!autoBoard ? () => setBoardOpen(!boardOpen) : undefined} />
     </Suspense>
   )
-  const desk = solo
-    ? onePane
-      ? 'solo single-pane'
+  const desk = player
+    ? !onBoard || onePane
+      ? 'solo single-pane' + (onBoard ? ' mobile-board' : '')
       : 'solo split'
     : tv
       ? 'live'
@@ -232,9 +238,7 @@ function App() {
   )
   return (
     <Motion.Provider value={prefs.reduced}>
-      {controller && !solo ? (
-        controller
-      ) : resuming ? (
+      {resuming ? (
         <div className="loading">
           <div>
             Resuming room…
@@ -245,14 +249,14 @@ function App() {
         </div>
       ) : (
         <>
-          {(!solo || showBoard) && <Wood />}
+          {(!player || showBoard) && <Wood />}
           {joining ? (
             <main className="join-wrap">
               <PlayerSetup mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
             </main>
           ) : (
-            <div className={'desk ' + desk} role={solo ? undefined : 'main'}>
-              {!solo && (
+            <div className={'desk ' + desk} role={player ? undefined : 'main'}>
+              {!player && (
                 <nav className="utility" aria-label="Table settings">
                   {tv && (
                     <button onClick={controls.rules} title="How to play" aria-label="How to play">
@@ -271,8 +275,8 @@ function App() {
                   </button>
                 </nav>
               )}
-              {solo ? (
-                <div className="solo-controller" hidden={onePane && boardOpen}>
+              {player ? (
+                <div className="solo-controller">
                   <BoardSelection.Provider value={picker}>{controller}</BoardSelection.Provider>
                 </div>
               ) : (
@@ -289,7 +293,11 @@ function App() {
                   ) : configuring ? (
                     <PlayerSetup mode="solo" publicCash={prefs.publicCash} />
                   ) : (
-                    <Title rules={controls.rules} publicCash={prefs.publicCash} />
+                    <Title
+                      account={() => setModal('account')}
+                      rules={controls.rules}
+                      publicCash={prefs.publicCash}
+                    />
                   )}
                   {!showBoard && !configuring && (
                     <button className="peek" onClick={() => setExplore(true)}>
@@ -299,25 +307,8 @@ function App() {
                 </div>
               )}
               {showBoard && (
-                <div
-                  className="playfield"
-                  onKeyDown={(event) => {
-                    if (boardOpen && event.key === 'Escape') setBoardOpen(false)
-                  }}
-                >
-                  {solo && onePane && (
-                    <div className="board-head">
-                      <button
-                        autoFocus
-                        className="peek back-to-controls"
-                        data-testid="back-to-controls"
-                        onClick={() => setBoardOpen(false)}
-                      >
-                        <ArrowLeft size={18} /> Back to controls
-                      </button>
-                      <SoloBoardStatus room={room} />
-                    </div>
-                  )}
+                <div className="playfield">
+                  {room && <ActionRibbon room={room} reduced={prefs.reduced} />}
                   <div className="viewport">
                     <Suspense fallback={<div className="loading">Setting up the board…</div>}>
                       <Board
@@ -334,7 +325,7 @@ function App() {
                       />
                     </Suspense>
                   </div>
-                  {active && !animation && (
+                  {active && !animation && (!player || !onePane || selection) && (
                     <Inspect
                       target={active}
                       seat={room?.seats.find((s) => s.plots.includes(active.plot))}
@@ -360,8 +351,13 @@ function App() {
         </Modal>
       )}
       {modal && (
-        <Modal title={modal === 'rules' ? 'How to play' : 'Settings'} close={() => setModal(null)}>
-          {modal === 'rules' ? (
+        <Modal
+          title={modal === 'rules' ? 'How to play' : modal === 'account' ? 'Account & history' : 'Settings'}
+          close={() => setModal(null)}
+        >
+          {modal === 'account' ? (
+            <Account close={() => setModal(null)} onChange={refreshLogin} />
+          ) : modal === 'rules' ? (
             <Guide room={room} close={() => setModal(null)} />
           ) : (
             <>
@@ -389,6 +385,10 @@ function App() {
                     </button>
                   ),
               )}
+              <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>
+                <UserRound size={18} />
+                Account &amp; history
+              </button>
               <button className="plain" onClick={controls.rules}>
                 <BookOpen size={18} />
                 Rulebook

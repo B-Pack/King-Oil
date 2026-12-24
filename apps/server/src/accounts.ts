@@ -1,0 +1,346 @@
+import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import express, { type Request, type Response } from 'express'
+import { z } from 'zod'
+import { host, type Game } from '@king/engine'
+
+const minute = 60_000
+const sessionLifetime = 7 * 24 * 60 * minute
+const pageSize = 12
+const email = z.string().trim().toLowerCase().max(254).email()
+const password = z.string().min(12).max(128)
+const code = z.string().regex(/^\d{8}$/)
+const credentials = z.strictObject({ email, password })
+const registration = credentials.extend({ code: code.optional() })
+const recovery = z.strictObject({ email })
+const reset = credentials.extend({ code })
+const page = z.strictObject({ before: z.number().int().positive().optional() })
+
+const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+const bearer = (req: Request) => /^Bearer ([\w-]{43})$/.exec(req.get('Authorization') ?? '')?.[1]
+const invalid = (res: Response) => res.status(400).json({ error: 'Check the details and try again.' })
+const limited = (res: Response) => res.status(429).json({ error: 'Too many attempts. Try again later.' })
+const invalidCode = (res: Response) =>
+  res.status(400).json({ error: 'Invalid or expired code. Check your email or request a new code.' })
+
+// The async work runs outside SQLite transactions. Bound concurrent scrypt memory use.
+function derive(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (error, key) => {
+      if (error) reject(error)
+      else resolve(key)
+    })
+  })
+}
+
+type Purpose = 'register' | 'reset'
+type Mail = { key: string; from: string }
+
+async function deliver(mail: Mail, to: string, purpose: Purpose, code: string) {
+  const action = purpose === 'register' ? 'create your King Oil account' : 'reset your King Oil password'
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: 'Bearer ' + mail.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: mail.from,
+      to: [to],
+      subject: 'Your King Oil verification code',
+      text: `Use ${code} to ${action}. This code expires in 15 minutes. Do not share it. If you did not request this, ignore this email.`,
+    }),
+  })
+  await response.body?.cancel()
+  if (!response.ok) throw new Error('Delivery failed.')
+}
+
+export class Accounts {
+  private working = 0
+  private limits = new Map<string, { hits: number; until: number }>()
+  private challenges = new Map<string, { mac: Buffer; until: number; attempts: number }>()
+  private codeKey = randomBytes(32)
+  private nextSweep = 0
+
+  constructor(private db: DatabaseSync) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS accounts (
+        id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS account_sessions (
+        digest TEXT PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+        expires INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS session_owner ON account_sessions(account);
+      CREATE INDEX IF NOT EXISTS session_expiry ON account_sessions(expires);
+      CREATE TABLE IF NOT EXISTS account_players (
+        room TEXT NOT NULL, actor TEXT NOT NULL, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+        FOREIGN KEY (room, actor) REFERENCES credentials ON DELETE CASCADE, PRIMARY KEY (room, account)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS account_history (
+        id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+        actor TEXT NOT NULL, result TEXT NOT NULL, UNIQUE (account, actor)
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS player_history ON account_history(account, id DESC);
+    `)
+  }
+
+  // Seat credentials were checked by access(). Signing out does not erase participation.
+  link(token: string, code: string, seatId: string) {
+    if (seatId === host || typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) return
+    this.db
+      .prepare(
+        `
+      INSERT INTO account_players (room, actor, account)
+      SELECT c.room, c.actor, s.account FROM credentials c
+        JOIN rooms r ON c.room = r.code JOIN account_sessions s ON s.digest = ?
+      WHERE c.room = ? AND c.actor = ? AND s.expires > ? AND json_extract(r.snapshot, '$.phase') <> 'finished'
+      ON CONFLICT (room, account) DO NOTHING
+    `,
+      )
+      .run(digest(token), code, seatId, Date.now())
+  }
+
+  // Called inside the transaction that commits the final game. Human seat UUIDs
+  // outlive reusable invitation codes, and summaries survive deletion of the room.
+  record(game: Game, at: number) {
+    const { report } = game
+    if (game.phase !== 'finished' || !report || game.hold) return
+    const save = this.db.prepare(`
+      INSERT INTO account_history (account, actor, result)
+      SELECT account, actor, ? FROM account_players WHERE room = ? AND actor = ?
+      ON CONFLICT (account, actor) DO NOTHING
+    `)
+    for (const seat of game.seats) {
+      if (seat.bot) continue
+      const standing = report.history.at(-1)?.players.find((p) => p.seatId === seat.id)
+      const place = report.places?.[seat.id]
+      const summary = {
+        at,
+        name: seat.name,
+        company: seat.company,
+        place,
+        players: game.seats.length,
+        tied: !!place && Object.values(report.places ?? {}).filter((n) => n === place).length > 1,
+        turns: game.turn,
+        solo: !!game.solo,
+        drilling: game.drilling ?? 'hard',
+        reason: report.reason,
+        score: standing && !standing.eliminated ? standing.cash + standing.assets + standing.unpaid : null,
+      }
+      save.run(JSON.stringify(summary), game.code, seat.id)
+    }
+  }
+
+  private allow(key: string, max: number, interval = 15 * minute) {
+    const now = Date.now()
+    if (now >= this.nextSweep) {
+      this.nextSweep = now + minute
+      for (const [id, entry] of this.limits) if (entry.until <= now) this.limits.delete(id)
+      for (const [id, entry] of this.challenges) if (entry.until <= now) this.challenges.delete(id)
+      this.db.prepare('DELETE FROM account_sessions WHERE expires <= ?').run(now)
+    }
+    let entry = this.limits.get(key)
+    if (!entry || entry.until <= now) {
+      if (this.limits.size >= 10_000) return false
+      entry = { hits: 0, until: now + interval }
+      this.limits.set(key, entry)
+    }
+    return ++entry.hits <= max
+  }
+
+  private mac(key: string, value: string) {
+    return createHmac('sha256', this.codeKey).update(key).update(value).digest()
+  }
+
+  private challenge(res: Response, mail: Mail | undefined, address: string, purpose: Purpose) {
+    if (!mail)
+      return res.status(503).json({ error: 'Email delivery is off on this server. Contact the host.' })
+    const key = purpose + ':' + digest(address)
+    if (!this.allow(key, 3)) return limited(res)
+    const exists = !!this.db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(address)
+    // Same response and rate accounting for every address. Delivery is never on
+    // the HTTP response path. Never log provider bodies, addresses or codes.
+    res.status(202).json({ verify: true })
+    if (exists !== (purpose === 'reset')) return
+    const value = randomInt(100_000_000).toString().padStart(8, '0')
+    const entry = { mac: this.mac(key, value), until: Date.now() + 15 * minute, attempts: 5 }
+    this.challenges.set(key, entry)
+    void deliver(mail, address, purpose, value).catch(() => {
+      if (this.challenges.get(key) === entry) this.challenges.delete(key)
+      console.error('Account email delivery failed. Check the server mail settings.')
+    })
+  }
+
+  private consume(address: string, purpose: Purpose, value: string) {
+    const key = purpose + ':' + digest(address)
+    const entry = this.challenges.get(key)
+    if (!entry || entry.until <= Date.now()) return false
+    const ok = timingSafeEqual(entry.mac, this.mac(key, value))
+    if (ok || --entry.attempts <= 0) this.challenges.delete(key)
+    return ok
+  }
+
+  private async authenticate(
+    res: Response,
+    purpose: Purpose | 'login',
+    address: string,
+    password: string,
+    verification?: string,
+  ) {
+    // A busy server should not use up a valid email code.
+    if (this.working >= 3) return limited(res)
+    if (verification && purpose !== 'login' && !this.consume(address, purpose, verification))
+      return invalidCode(res)
+    if (!this.allow(purpose + '-password:' + digest(address), 8)) return limited(res)
+    const row = this.db.prepare('SELECT salt, password_hash FROM accounts WHERE email = ?').get(address)
+    const login = purpose === 'login'
+    const salt = login && row ? String(row.salt) : randomBytes(16).toString('hex')
+    let hash: Buffer
+    this.working++
+    try {
+      hash = await derive(password, salt)
+    } finally {
+      this.working--
+    }
+    const encoded = hash.toString('hex')
+    if (login) {
+      // Unknown addresses also pay the full scrypt cost.
+      const expected = row ? Buffer.from(String(row.password_hash), 'hex') : Buffer.alloc(hash.length)
+      if (!timingSafeEqual(hash, expected) || !row)
+        return res.status(401).json({ error: 'Incorrect email or password.' })
+    }
+    const token = randomBytes(32).toString('base64url')
+    const expires = Date.now() + sessionLifetime
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      if (purpose === 'reset') {
+        this.db
+          .prepare('UPDATE accounts SET salt = ?, password_hash = ? WHERE email = ?')
+          .run(salt, encoded, address)
+        this.db
+          .prepare('DELETE FROM account_sessions WHERE account = (SELECT id FROM accounts WHERE email = ?)')
+          .run(address)
+        this.challenges.delete('reset:' + digest(address))
+      } else {
+        if (!login) {
+          const created = this.db
+            .prepare(
+              'INSERT INTO accounts(email, salt, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING',
+            )
+            .run(address, salt, encoded)
+          if (!created.changes) {
+            this.db.exec('ROLLBACK')
+            return invalid(res)
+          }
+        }
+        // Recheck the hash after awaiting scrypt. A simultaneous password reset
+        // must invalidate this sign-in even if verification began beforehand.
+        const session = this.db
+          .prepare(
+            `
+          INSERT INTO account_sessions(digest, account, expires)
+          SELECT ?, id, ? FROM accounts WHERE email = ? AND password_hash = ?
+        `,
+          )
+          .run(digest(token), expires, address, encoded)
+        if (!session.changes) {
+          this.db.exec('ROLLBACK')
+          return res.status(401).json({ error: 'Sign in again with your current password.' })
+        }
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return res.json(purpose === 'reset' ? { ok: true } : { token, expires })
+  }
+
+  mount(app: express.Express, origins: string[], production: boolean) {
+    const key = process.env.RESEND_API_KEY?.trim()
+    const from = process.env.ACCOUNT_EMAIL_FROM?.trim()
+    const mail = key && from ? { key, from } : undefined
+    const router = express.Router()
+    router.use((req, res, next) => {
+      res.set('Cache-Control', 'no-store').vary('Origin')
+      const origin = req.get('Origin')
+      const host = req.get('Host')
+      const local = !production && (!origin || origin === 'http://' + host || origin === 'https://' + host)
+      if (!local && (!origin || !origins.includes(origin))) return res.sendStatus(403)
+      if (origin) res.set('Access-Control-Allow-Origin', origin)
+      if (req.method === 'OPTIONS') {
+        res.set('Access-Control-Allow-Methods', 'POST')
+        res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        return res.sendStatus(204)
+      }
+      if (req.method !== 'POST' || !req.is('application/json') || req.url.includes('?')) return invalid(res)
+      if (!this.allow('ip:' + req.socket.remoteAddress, 60, minute)) return limited(res)
+      next()
+    })
+    router.use(express.json({ limit: '2kb', inflate: false }))
+    router.post('/register', (req, res) => {
+      const input = registration.safeParse(req.body)
+      if (!input.success) return invalid(res)
+      const { email, password, code } = input.data
+      if ((production || mail) && !code) return this.challenge(res, mail, email, 'register')
+      return this.authenticate(res, 'register', email, password, code)
+    })
+    router.post('/login', (req, res) => {
+      const input = credentials.safeParse(req.body)
+      if (!input.success) return invalid(res)
+      return this.authenticate(res, 'login', input.data.email, input.data.password)
+    })
+    router.post('/forgot', (req, res) => {
+      const input = recovery.safeParse(req.body)
+      if (!input.success) return invalid(res)
+      return this.challenge(res, mail, input.data.email, 'reset')
+    })
+    router.post('/reset', (req, res) => {
+      const input = reset.safeParse(req.body)
+      if (!input.success) return invalid(res)
+      const { email, code, password } = input.data
+      return this.authenticate(res, 'reset', email, password, code)
+    })
+    router.post('/logout', (req, res) => {
+      const token = bearer(req)
+      if (token) this.db.prepare('DELETE FROM account_sessions WHERE digest = ?').run(digest(token))
+      res.json({ ok: true })
+    })
+    router.post('/history', (req, res) => {
+      const input = page.safeParse(req.body)
+      if (!input.success) return invalid(res)
+      const token = bearer(req)
+      const player =
+        token &&
+        this.db
+          .prepare(
+            `
+        SELECT a.id, a.email FROM accounts a JOIN account_sessions s ON s.account = a.id
+        WHERE s.digest = ? AND s.expires > ?
+      `,
+          )
+          .get(digest(token), Date.now())
+      if (!player) return res.status(401).json({ error: 'Session expired. Sign in again.' })
+      const rows = this.db
+        .prepare(
+          `
+        SELECT id, result FROM account_history WHERE account = ? AND id < ? ORDER BY id DESC LIMIT ?
+      `,
+        )
+        .all(player.id, input.data.before ?? Number.MAX_SAFE_INTEGER, pageSize + 1)
+      const next = rows.length > pageSize ? rows[pageSize - 1].id : undefined
+      res.json({
+        email: player.email,
+        games: rows.slice(0, pageSize).map((r) => JSON.parse(String(r.result))),
+        next,
+      })
+    })
+    // Never delegate body parser errors (which may include the request body)
+    // to Express's default logger or error page.
+    router.use(((error, _req, res, _next) => {
+      if (error.status >= 400 && error.status < 500) return invalid(res)
+      res.status(503).json({ error: 'Account service unavailable. Try again later.' })
+    }) as express.ErrorRequestHandler)
+    app.use('/account', router)
+  }
+}

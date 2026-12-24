@@ -20,17 +20,36 @@ import {
 } from 'lucide-react'
 import { bands, colours, plots, sites, routes, wells, fireLoss, bidStep } from '@king/config'
 import type { Auction, Hold, Phase, Snapshot, Seat, Strike, Preview } from '@king/protocol'
-import { open, resume, saved, send, useSession, now } from './session'
+import { open, resumable, resume, saved, send, useSession, now } from './session'
 import { Engraving } from './Engraving'
 import { DrawOrder, useDrawing, Wildcat } from './DrawOrder'
 import { useReport } from './Report'
-import { DifficultySelect, ComputerSpeed, marks } from './Setup'
+import { DrillingLevel, DifficultySelect, ComputerSpeed, marks } from './Setup'
 import './table.css'
 
 export const money = (amount: number) => '$' + amount.toLocaleString('en-US')
-export function Title({ rules, publicCash }: { rules: () => void; publicCash: boolean }) {
+export function Title({
+  rules,
+  publicCash,
+  account,
+}: {
+  rules: () => void
+  publicCash: boolean
+  account: () => void
+}) {
   const busy = useSession((s) => s.busy)
-  const last = saved()
+  const [last, show] = useState<ReturnType<typeof saved>>(null)
+  useEffect(() => {
+    const previous = saved()
+    let disposed = false
+    if (previous)
+      void resumable(previous).then((ok) => {
+        if (ok && !disposed) show(previous)
+      })
+    return () => {
+      disposed = true
+    }
+  }, [])
   return (
     <section className="paper titlecard">
       <div className="eyeline">
@@ -58,6 +77,10 @@ export function Title({ rules, publicCash }: { rules: () => void; publicCash: bo
           Resume {last.code}
         </button>
       )}
+      <button className="plain account-link" data-testid="account-open" onClick={account}>
+        <UserRound size={18} />
+        Account &amp; history
+      </button>
       <button className="plain" onClick={rules}>
         <BookOpen size={18} />
         How to play
@@ -259,6 +282,7 @@ const phases: Record<Phase, string> = {
   fire: 'Well fire',
   removePipes: 'Remove pipelines',
   debt: 'Payment due',
+  fine: 'No open sites',
   auction: 'Property auction',
   finished: 'Final results',
 }
@@ -297,6 +321,8 @@ function nextAction(room: Snapshot, active?: Seat) {
     }
     case 'removePipes':
       return 'Choose which unsupported pipelines to remove.'
+    case 'fine':
+      return 'One drill is required. No sites remain, so the player owes $10,000.'
     case 'debt': {
       const creditor = room.seats.find((s) => s.id === room.debt?.to)?.name ?? 'the bank'
       return (
@@ -368,6 +394,14 @@ function Lot({ room, auction }: { room: Snapshot; auction: Auction }) {
     lines.reduce((total, line) => total + ((from ? line.from : line.to) === plot ? line.amount : 0), 0)
   return (
     <div className="tv-lot" data-testid="tv-auction">
+      {auction.bankrupt && (
+        <strong className="tv-danger">
+          {room.seats.find((s) => s.id === auction.bankrupt)?.name} went bankrupt. Assets at auction
+        </strong>
+      )}
+      {auction.bidder && (
+        <strong>{room.seats.find((s) => s.id === auction.bidder)?.name} has the bid window</strong>
+      )}
       <div>
         <span>
           <Gavel size={18} /> Lot {auction.index + 1} of {auction.lots.length}
@@ -492,6 +526,25 @@ export function GamePanel({
           <p>Scan or enter the code on each phone.</p>
           <Code code={code} />
           <Roster room={room} />
+          <DrillingLevel
+            disabled={!connected || busy}
+            value={room.drilling ?? 'hard'}
+            change={(drilling) => send({ type: 'options', drilling, inactivity: !!room.inactivity })}
+          />
+          <label className="idle-choice">
+            <input
+              type="checkbox"
+              data-testid="idle-option"
+              checked={!!room.inactivity}
+              disabled={!connected || busy}
+              onChange={(e) =>
+                send({ type: 'options', inactivity: e.target.checked, drilling: room.drilling ?? 'hard' })
+              }
+            />
+            <span>
+              5-minute inactivity limit<small>Forfeit turn and pay $10,000 · 2+ humans only</small>
+            </span>
+          </label>
           {speed}
           <button
             className="cta"
@@ -519,9 +572,24 @@ export function GamePanel({
             {heading}
           </div>
           <h2 data-testid="tv-turn">{title}</h2>
+          {active?.company && !drawing && (
+            <b className="tv-company" key={active.id}>
+              {active.company}
+            </b>
+          )}
+          {room.odds !== undefined && !ended && <small>Oil odds · {room.odds}%</small>}
           {computerTurn && (
             <div className="computer-turn" data-testid="computer-turn">
               <Bot size={18} aria-hidden /> Computer turn · {active.bot}
+              {!room.auction && (
+                <button
+                  className="skip-cpu"
+                  disabled={busy || !connected || paused || room.skipping}
+                  onClick={() => send({ type: 'skipBots' })}
+                >
+                  {room.skipping ? 'Skipping…' : 'Skip computers'}
+                </button>
+              )}
             </div>
           )}
           {paused && (
@@ -570,9 +638,14 @@ export function GamePanel({
           )}
           {speed}
           {ended ? (
-            <button className="cta" onClick={() => showReport()}>
-              View report
-            </button>
+            <>
+              <button className="cta" onClick={exit}>
+                Back to lobby
+              </button>
+              <button className="plain" onClick={() => showReport()}>
+                View report
+              </button>
+            </>
           ) : (
             <button
               className="cta outline"

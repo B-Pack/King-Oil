@@ -147,3 +147,68 @@
     font-size: 14px;
   }
 }
+.titlecard .account-link {
+  margin: 1em auto 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.field-level .game-choice {
+  width: auto;
+  max-width: 68%;
+  padding-inline: 0.5em;
+}
+.idle-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  line-height: 1.35;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 0.4em auto;
+}
+.idle-choice small {
+  display: block;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.idle-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: #144b36;
+  flex: none;
+}
+.tv-company {
+  display: block;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8em;
+  color: #985216;
+}
+.skip-cpu {
+  border: 0;
+  background: #163f33;
+  color: #fff9e7;
+  border-radius: 6px;
+  font: inherit;
+  padding: 0.45em 0.65em;
+  cursor: pointer;
+}
+.report .cta.end-lobby {
+  margin: 0 auto 14px;
+  min-height: 48px;
+  width: min(100%, 330px);
+  font-size: 20px;
+}
+@media (max-width: 385px) {
+  .field-level {
+    font-size: 13px;
+  }
+  .field-level select.game-choice {
+    font-size: 13px;
+    max-width: 69%;
+  }
+}

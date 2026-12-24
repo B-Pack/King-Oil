@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowRightLeft, Gavel, LockKeyhole } from 'lucide-react'
-import { bidStep, openSites, plots, supply } from '@king/config'
+import { bidStep, openSites, owner, plots, plotOfSite, supply } from '@king/config'
+import { useBoardSelection } from '../BoardSelection'
 import { FieldMap } from './Map'
 import { FlowSummary } from './Pipelines'
 import {
@@ -270,7 +271,9 @@ export function Debt(props: Controls) {
             ? 'Pipeline payment'
             : debt.category === 'drill'
               ? 'Drilling bill'
-              : 'No open sites'
+              : debt.category === 'inactivity'
+                ? 'Inactivity fine'
+                : 'No open sites'
         }
         title={'Due ' + money(debt.amount)}
       >
@@ -340,7 +343,9 @@ export function Auction({ room, me, act, disabled, now }: Table) {
   const auction = room.auction!
   const { lots, index, bid, leader, passed } = auction
   const plot = lots[index]
-  const bidder = player(room, leader)
+  const high = player(room, leader)
+  const bidder = player(room, auction.bidder ?? null)
+  const mine = !bidder || bidder.id === me.id
   const next = bid + bidStep
   const leading = leader === me.id
   const out = me.eliminated || passed.includes(me.id)
@@ -353,7 +358,9 @@ export function Auction({ room, me, act, disabled, now }: Table) {
         ? 'You’re the highest bidder.'
         : short
           ? 'Insufficient cash for the next bid.'
-          : 'Passing takes you out of this lot.'
+          : !mine
+            ? 'Wait for your turn to bid.'
+            : 'Passing takes you out of this lot.'
   return (
     <section className="ph-section ph-auction">
       <Intro
@@ -372,19 +379,29 @@ export function Auction({ room, me, act, disabled, now }: Table) {
         <Parcel room={room} plot={plot} />
       </Intro>
       <div className="ph-callout" aria-live="polite">
-        <b>{bidder ? bidder.name + ' leads at ' + money(bid) : 'No bids yet'}</b>
+        <b data-testid="auction-bidder">
+          {mine && !out && !leading
+            ? 'Your turn to bid'
+            : bidder
+              ? bidder.name + ' is bidding'
+              : 'Auction in progress'}
+        </b>
         {bidder?.bot && <Computer bot={bidder.bot} />}
         <p>
-          Next bid {money(next)} · Available {money(me.cash)}
+          {high ? high.name + ' leads at ' + money(bid) : 'No bids yet'} · Next {money(next)}
         </p>
+        <p>Available {money(me.cash)}</p>
       </div>
       <FieldMap room={room} target={{ plot }} />
-      {!me.eliminated && (
-        <div className="ph-stack">
-          <b>Your pipelines if you win</b>
-          <FlowSummary room={room} me={me} transfer={{ plot, buyer: me.id }} />
-        </div>
-      )}
+      {!me.eliminated &&
+        (room.pipes.length ? (
+          <div className="ph-stack">
+            <b>Your pipelines if you win</b>
+            <FlowSummary room={room} me={me} transfer={{ plot, buyer: me.id }} />
+          </div>
+        ) : (
+          <small>No pipeline commitments on this lot</small>
+        ))}
       <div className="ph-sticky">
         <small>{status}</small>
         {!me.eliminated && (
@@ -392,7 +409,7 @@ export function Auction({ room, me, act, disabled, now }: Table) {
             <button
               className="ph-secondary"
               data-testid="pass"
-              disabled={disabled || out || leading}
+              disabled={disabled || !mine || out || leading}
               onClick={() => act({ type: 'pass' })}
             >
               Pass
@@ -400,7 +417,7 @@ export function Auction({ room, me, act, disabled, now }: Table) {
             <button
               className="ph-action"
               data-testid="bid"
-              disabled={disabled || out || leading || short}
+              disabled={disabled || !mine || out || leading || short}
               onClick={() => act({ type: 'bid', amount: next })}
             >
               Bid {money(next)}
@@ -415,20 +432,66 @@ export function Auction({ room, me, act, disabled, now }: Table) {
 export function Properties(props: Table) {
   const { room, me } = props
   const preview = useRef<HTMLDivElement>(null)
-  const [selection, setSelection] = useState<number>(me.plots[0] ?? plots[0].id)
+  const [selection, setSelection] = useState<number>()
+  const holder = selection && owner(room, selection)
+  const closed = selection && room.closed.includes(selection)
+  const wells = room.strikes.filter((s) => plotOfSite(s.siteId) === selection)
+  function inspect(plot: number) {
+    setSelection(plot)
+    preview.current?.scrollIntoView({ block: 'start' })
+  }
+  useBoardSelection(({ plot }) => {
+    if (props.disabled) return false
+    inspect(plot)
+    return true
+  })
   return (
     <section className="ph-section ph-details">
       <Intro label={me.plots.length + ' owned · ' + room.closed.length + ' closed'} title="Properties" />
+      <div className="ph-stack" ref={preview}>
+        {selection ? (
+          <>
+            <div className="ph-row">
+              <b>
+                Plot {selection} · {holder ? holder.name : closed ? 'Closed' : 'Vacant'}
+              </b>
+              <button className="ph-link" data-testid="all-plots" onClick={() => setSelection(undefined)}>
+                All plots
+              </button>
+            </div>
+            {closed ? (
+              <p>This property has closed permanently.</p>
+            ) : (
+              <>
+                <FieldMap room={room} focus={selection} target={null} />
+                <Parcel room={room} plot={selection} />
+                {wells.map((s) => (
+                  <div className="ph-row" key={s.siteId}>
+                    <b>Site {s.siteId}</b>
+                    <span>
+                      {s.capped
+                        ? 'Capped by fire'
+                        : s.outcome === 'dry'
+                          ? 'Dry · Capped'
+                          : s.outcome + ' oil'}
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p>Tap a plot to inspect its wells and open sites.</p>
+            <FieldMap room={room} target={null} inspect={inspect} />
+          </>
+        )}
+      </div>
       {tradingPhase(props) ? (
         <Trade {...props} />
       ) : (
         <p>Private trading opens on your turn after the opening purchases and any mandatory choices.</p>
       )}
-      <div className="ph-stack" ref={preview}>
-        <FieldMap room={room} target={{ plot: selection }} />
-        <b>Plot {selection}</b>
-        {!room.closed.includes(selection) && <Parcel room={room} plot={selection} />}
-      </div>
       <article>
         <h2>Property register</h2>
         {plots.map((p) => {
@@ -438,10 +501,7 @@ export function Properties(props: Table) {
             <button
               className="ph-record"
               aria-pressed={selection === p.id}
-              onClick={() => {
-                setSelection(p.id)
-                preview.current?.scrollIntoView({ block: 'nearest' })
-              }}
+              onClick={() => inspect(p.id)}
               key={p.id}
             >
               <span>

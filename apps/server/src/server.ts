@@ -8,7 +8,7 @@ import express from 'express'
 import { Server, type Socket } from 'socket.io'
 import { chooseBotAction, host, RuleError, validatePreview, type Game } from '@king/engine'
 import type { Ack, ClientEvents, ServerEvents } from '@king/protocol'
-import { auctionDeadline, Store, type Session } from './store'
+import { nextDeadline, Store, type Session } from './store'
 import * as wire from './wire'
 import { socketConfig } from './config'
 import { computerDelay, nextComputer } from './computers'
@@ -58,6 +58,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
       lanOrigin: lan ? `http://${lan.address}:${req.socket.localPort}` : undefined,
     })
   })
+  store.accounts.mount(app, origins, production)
   app.use(express.static(web))
   const http = createServer(app)
   // Track upgrades too. A half-open browser connection can otherwise keep
@@ -85,7 +86,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
   const previews = new Map<string, { source: Client; timer: NodeJS.Timeout }>()
   let closing = false
   const computers = new Map<string, { revision: number; timer: NodeJS.Timeout }>()
-  const auctions = new Map<string, { deadline: number; timer: NodeJS.Timeout }>()
+  const deadlines = new Map<string, { deadline: number; timer: NodeJS.Timeout }>()
   const limits = new Map<string, () => boolean>()
   const sweep = setInterval(() => {
     limits.clear()
@@ -151,7 +152,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
           },
           online,
         )
-        schedule(code, auctionDeadline(result.game))
+        schedule(code, nextDeadline(result.game))
         clearPreview(code)
         publish(result.game)
       } catch {
@@ -183,32 +184,32 @@ export function createGameServer(path: string, options = socketConfig({})) {
   }
 
   function schedule(code: string, deadline?: number) {
-    clearTimeout(auctions.get(code)?.timer)
-    auctions.delete(code)
+    clearTimeout(deadlines.get(code)?.timer)
+    deadlines.delete(code)
     if (deadline === undefined) return
     const timer = setTimeout(() => wake(code), Math.max(1, deadline - Date.now()))
-    auctions.set(code, { deadline, timer: timer.unref() })
+    deadlines.set(code, { deadline, timer: timer.unref() })
   }
 
   function wake(code: string) {
     try {
-      const { game, settled } = store.settleAuction(code, connected(code))
-      schedule(code, auctionDeadline(game))
+      const { game, settled } = store.settleDeadline(code, connected(code))
+      schedule(code, nextDeadline(game))
       if (settled) {
         clearPreview(code)
         publish(game)
       }
     } catch (error) {
       if (error instanceof RuleError) return schedule(code)
-      console.error('Could not settle auction. Retrying.')
+      console.error('Could not settle deadline. Retrying.')
       schedule(code, Date.now() + 1000)
     }
   }
 
   // A restart or a busy event loop must not give late bids an extra window.
-  for (const code of store.auctionRooms()) wake(code)
+  for (const code of store.timedRooms()) wake(code)
   function checkDeadline(code: string) {
-    const pending = auctions.get(code)
+    const pending = deadlines.get(code)
     if (pending && pending.deadline <= Date.now()) wake(code)
   }
 
@@ -240,6 +241,16 @@ export function createGameServer(path: string, options = socketConfig({})) {
       if (typeof ack === 'function' && messages()) ack(Date.now())
     })
 
+    client.on('resumable', (input, ack) => {
+      if (typeof ack !== 'function' || !messages()) return
+      const parsed = wire.access.safeParse(input)
+      if (!parsed.success || parsed.data.type !== 'resume') return ack(false)
+      try {
+        ack(store.canResume(parsed.data))
+      } catch {
+        console.error('Could not check the saved seat.')
+      }
+    })
     client.on('access', (input, ack) => {
       if (typeof ack !== 'function') return
       const allowed = limits.get(address) ?? permit(60, 60_000)
@@ -250,6 +261,14 @@ export function createGameServer(path: string, options = socketConfig({})) {
       try {
         if (parsed.data.type === 'resume') checkDeadline(parsed.data.code)
         const { game, actor, token } = store.access(parsed.data)
+        const login: unknown = client.handshake.auth?.account
+        if (actor !== host && typeof login === 'string' && login.length <= 256 && !game.report) {
+          try {
+            store.accounts.link(login, game.code, actor)
+          } catch {
+            console.error('Could not link player history.')
+          }
+        }
         detach(client)
         sessions.set(client, { code: game.code, actor })
         ack({
@@ -276,7 +295,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
         checkDeadline(session.code)
         const { game, revision, replay } = store.command(session, parsed.data, connected(session.code))
         if (!replay) {
-          schedule(session.code, auctionDeadline(game))
+          schedule(session.code, nextDeadline(game))
           const { action } = parsed.data
           if (action.type === 'remove') {
             for (const [other, participant] of members(session.code)) {
@@ -334,7 +353,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
       for (const { timer } of computers.values()) clearTimeout(timer)
       computers.clear()
       for (const { timer } of previews.values()) clearTimeout(timer)
-      for (const { timer } of auctions.values()) clearTimeout(timer)
+      for (const { timer } of deadlines.values()) clearTimeout(timer)
       const deadline = setTimeout(() => {
         for (const socket of connections) socket.destroy()
       }, 1000)

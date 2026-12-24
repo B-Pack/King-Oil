@@ -74,9 +74,36 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     // Hard also prices several rounds of changes to royalties and both pipe
     // endpoints, including profitable lines that would become idle.
     const change = income(after) - income(lines) - bills(after) + bills(lines)
-    const value = hard ? assets + 3 * (production * typicalRoyalty + (buying ? change : -change)) : assets
-    if (buying) return Math.min(cash - reserve(after), value)
-    return Math.max(bidStep, value + (owned.length === 1 ? noSiteFee * 2 : 0))
+    // Estimate how long royalties and changed pipe flows can actually pay
+    // off. Project gross bank awards, ignoring private hands and deck order.
+    const fieldProduction = room.strikes.filter((s) => !s.capped && s.outcome !== 'dry').length
+    const rounds = Math.min(
+      hard ? 3 : 1,
+      room.bank / Math.max(typicalRoyalty, fieldProduction * typicalRoyalty),
+    )
+    const revenue = production * typicalRoyalty + (buying ? change : -change)
+    const remaining =
+      plots[plot - 1].price / 1000 - strikes.filter((s) => plotOfSite(s.siteId) === plot).length
+    const alternatives = openSites(room, seatId).filter((s) => s.plot !== plot).length
+    const scarce = remaining > 0 && alternatives < 2 ? noSiteFee * Math.min(2, remaining) : 0
+    // Give an undeveloped field less speculative value than a proven one.
+    // Value the chance of crossing a pipeline threshold, and subtract the
+    // cost of existing neighbours able to build a line into this field.
+    const potential =
+      capacity(production + Math.floor((remaining * (room.odds ?? 45.5)) / 100)) - capacity(production)
+    const adjacent = neighbors[plot - 1].filter((n) => owner(room, n) && !owned.includes(n))
+    const exposure = adjacent.filter(
+      (n) => capacity(wells(room, n)) > pipes.filter((p) => p.from === n).length,
+    ).length
+    const opportunities = adjacent.reduce((best, n) => Math.max(best, wells(room, n)), 0)
+    const risk = hard ? Math.min(3, exposure) * production * 500 : 0
+    const option =
+      hard && cash > pipePrice + reserve(after) ? Math.min(2, potential) * opportunities * 500 : 0
+    const future = easy ? 0 : rounds * revenue + option - risk
+    const price = assets + future + (buying ? Math.min(scarce, noSiteFee) : scarce)
+    const rounded = Math.round(price / bidStep) * bidStep
+    if (buying) return Math.min(cash - reserve(after), rounded)
+    return Math.max(bidStep, rounded)
   }
 
   if (offer) {
@@ -84,17 +111,24 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     if (by === seatId || (buyer !== seatId && seller !== seatId)) return null
     const value = valuation(plot, buyer)
     if (buyer === seatId ? price <= value : price >= value) return { type: 'accept' }
-    if (!easy && value >= bidStep && Math.abs(price - value) <= value / 2)
-      return { type: 'counter', price: value }
+    // Walk away from lowball offers. On close calls, counter at the
+    // reservation price and leave a margin on larger disagreements.
+    const gap = Math.abs(price - value)
+    if (!easy && value >= bidStep && gap <= value * (hard ? 0.4 : 0.5)) {
+      const margin = hard ? Math.floor(gap / (bidStep * 4)) * bidStep : 0
+      return { type: 'counter', price: buyer === seatId ? value - margin : value + margin }
+    }
     return { type: 'cancelOffer' }
   }
   if (auction) {
+    if (auction.bidder && auction.bidder !== seatId) return null
     if (auction.pausedAt !== null || auction.leader === seatId || auction.passed.includes(seatId)) return null
     const amount = auction.bid + bidStep
     const limit = valuation(auction.lots[auction.index], seatId)
     return amount <= (easy ? limit / 2 : limit) ? { type: 'bid', amount } : { type: 'pass' }
   }
 
+  if (phase === 'fine') return { type: 'payFine' }
   if (phase === 'debt' && room.debt) return cash >= room.debt.amount ? { type: 'pay' } : { type: 'bankrupt' }
   if (phase === 'draw') return { type: 'draw' }
 

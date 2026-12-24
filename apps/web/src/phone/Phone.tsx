@@ -1,32 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BookOpen,
-  Box,
   Building2,
   Check,
   ChevronRight,
   Droplet,
-  FastForward,
   Landmark,
   Layers,
   Map,
-  Pause,
-  Play,
-  Settings,
+  SkipForward,
   Waypoints,
-  Wifi,
   WifiOff,
-  X,
 } from 'lucide-react'
-import { bidStep, openSites } from '@king/config'
-import type { Action, Snapshot } from '@king/protocol'
+import { bidStep, openSites, ordinal } from '@king/config'
+import type { Action, Seat, Snapshot } from '@king/protocol'
 import type { ScreenProps } from '../contract'
 import { useReport } from '../Report'
 import { FieldMap } from './Map'
+import { ActivityLog } from './Activity'
+import { Header, IdleTimer } from './Header'
 import { Bank } from './Bank'
 import { Pipelines } from './Pipelines'
 import { Auction, Debt, Offer, Properties, Trade } from './Exchange'
-import { CardTurn, Fire, Intermission, Reveal, Selector } from './Turn'
+import { CardTurn, Fine, Fire, Intermission, Reveal, Selector } from './Turn'
 import {
   type Controls,
   type Panel,
@@ -100,35 +95,46 @@ const prompts: Record<Snapshot['phase'], string> = {
   fire: 'Choose wells to cap',
   removePipes: 'Remove excess lines',
   debt: 'Settle your bill',
+  fine: 'No open sites · Pay fine',
   auction: 'Auction',
   finished: 'Final results',
 }
 
 export default function Phone(props: ScreenProps & { boardToggle?: () => void }) {
-  const { room, seatId, connected, rules, settings, animation, send, vibration, awaitingDraw, boardToggle } =
-    props
+  const { room, seatId, connected, send, vibration, awaitingDraw, animation } = props
   const [pending, setPending] = useState(false)
-  const [status, showStatus] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const me = player(room, seatId)
   const live = connected && !room.paused
-  const mine = room.active === seatId && !awaitingDraw
   const lobby = room.phase === 'lobby'
-  const soloControls = room.solo && !lobby && room.phase !== 'finished'
-  const fast = room.botSpeed === 'fast'
+  const playing = !lobby && room.phase !== 'finished'
+  const bidding = !room.hold && room.auction
+  const active =
+    !awaitingDraw && playing ? player(room, bidding ? (bidding.bidder ?? null) : room.active) : undefined
+  const mine = room.offer ? room.offer.by !== seatId : !!active && active.id === seatId
+  const canPause = playing && !!(room.solo || room.inactivity)
   const busy = !connected || pending
   const buzz = useRef('')
+  const turn = bidding
+    ? [room.turn, 'auction', bidding.index, bidding.bid, bidding.passed.length].join('/')
+    : room.offer
+      ? 'offer/' + room.revision
+      : room.turn + '/' + room.active
   useEffect(() => {
-    const key = room.turn + '/' + room.active
-    if (!mine || !live || buzz.current === key) return
-    buzz.current = key
+    if (!mine || !live || buzz.current === turn) return
+    buzz.current = turn
     if (vibration) navigator.vibrate?.([85, 60, 85])
-  }, [mine, room.turn, room.active, live, vibration])
+  }, [mine, turn, live, vibration])
+
   if (!me || me.bot) return null
   async function act(action: Action) {
     if (busy) return
-    // Solo controls remain available during holds and while play is paused.
-    if (action.type === 'pause' || action.type === 'botSpeed') {
-      if (!soloControls) return
+    if (action.type === 'pause') {
+      if (!canPause) return
+    } else if (action.type === 'botSpeed') {
+      if (!room.solo || !playing) return
+    } else if (action.type === 'skipBots') {
+      if (!live || !active?.bot || room.skipping || room.auction || room.offer) return
     } else if (!live || (room.hold && (action.type !== 'continue' || !mine || animation))) return
     setPending(true)
     try {
@@ -138,8 +144,66 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
     }
   }
   const disabled = !live || pending
-  // Follow the current action on entry and after each interruption. Refreshes
-  // and reconnects use the same server-owned hold as an uninterrupted turn.
+  return (
+    <div className="ph-shell" data-reduced={props.reduced} data-3d={props.in3D}>
+      <div className="ph-controller">
+        <span role="status" className="ph-screen-reader">
+          {mine &&
+            live &&
+            'Your turn. ' +
+              (room.hold ? 'Review result' : room.offer ? 'Private offer' : prompts[room.phase])}
+        </span>
+        <Header
+          {...props}
+          {...{ active, me, canPause, act, busy, reviewing }}
+          review={() => setReviewing(!reviewing)}
+        />
+        {!live && (
+          <div className="ph-notice" role="alert">
+            {!connected ? (
+              <>
+                <WifiOff size={17} />
+                Reconnecting to the table…
+              </>
+            ) : (
+              'Game paused'
+            )}
+          </div>
+        )}
+        {room.idleDeadline !== undefined && <IdleTimer room={room} now={props.now} />}
+        <div className="ph-stage">
+          <div className="ph-game">
+            {lobby ? (
+              <div className="ph-scroll">
+                <Lobby {...{ room, me, disabled, act }} />
+              </div>
+            ) : (
+              <Game
+                {...props}
+                {...{ me, active, mine, disabled, act, reviewing }}
+                close={() => setReviewing(false)}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type GameProps = Omit<Table, 'navigate'> & {
+  active?: Seat
+  mine: boolean
+  reviewing: boolean
+  close: () => void
+}
+
+function Game(props: GameProps) {
+  const { room, active, me, mine, preview, now, awaitingDraw, reviewing, close, animation, disabled } = props
+  // Wildcat and Drilling follow the live turn. An explicitly opened reference
+  // tab must retain its local filters, selections and scroll even when a hold
+  // or another player's action happens to use that very same tab.
+  const [chosen, setChosen] = useState<{ tab: Tab; step?: string }>()
   const step = [
     room.turn,
     room.active,
@@ -148,216 +212,127 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
     room.hold?.at,
     room.offer?.by,
     room.auction?.index,
+    room.auction?.bidder,
   ].join('/')
-  const follow =
-    room.active === seatId ||
-    room.offer ||
-    room.auction ||
-    room.hold?.kind === 'drawOrder' ||
-    room.phase === 'finished'
-  const reveal = animation && <Reveal key={animation.at} {...props} strike={animation} />
-  return (
-    <div className="ph-shell" data-reduced={props.reduced}>
-      <div className="ph-controller" inert={!!animation && !room.solo}>
-        <span role="status" className="ph-screen-reader">
-          {mine &&
-            live &&
-            !lobby &&
-            room.phase !== 'finished' &&
-            'Your turn. ' + (room.hold ? 'Review result' : prompts[room.phase])}
-        </span>
-        <header
-          className="ph-header"
-          data-testid="active-player"
-          data-seat={awaitingDraw ? undefined : room.active}
-          data-phase={room.phase}
-        >
-          <div className={soloControls ? 'ph-bar ph-solo' : 'ph-bar'}>
-            {soloControls ? (
-              <>
-                <button
-                  data-testid="solo-pause"
-                  className="ph-pause"
-                  aria-label={room.paused ? 'Resume play' : 'Pause game'}
-                  disabled={busy}
-                  onClick={() => act({ type: 'pause', paused: !room.paused })}
-                >
-                  {room.paused ? <Play size={17} /> : <Pause size={17} />}
-                  {room.paused ? 'Resume' : 'Pause'}
-                </button>
-                <button
-                  data-testid="phone-solo-speed"
-                  aria-pressed={fast}
-                  title={fast ? 'Switch to normal computer speed' : 'Speed up computer turns'}
-                  disabled={busy}
-                  onClick={() => act({ type: 'botSpeed', speed: fast ? 'normal' : 'fast' })}
-                >
-                  <FastForward size={17} />
-                  Fast bots
-                </button>
-              </>
-            ) : (
-              <div className="ph-logo">KING OIL</div>
-            )}
-            {boardToggle && (
-              <button data-testid="solo-board" onClick={boardToggle} aria-label="View 3D board">
-                <Box size={17} />
-                3D
-              </button>
-            )}
-            <button onClick={rules} aria-label="Rules">
-              <BookOpen size={17} />
-              <span>Rules</span>
-            </button>
-            <button onClick={settings} aria-label="Settings">
-              <Settings size={19} />
-            </button>
-          </div>
-          <div className="ph-identity">
-            <button
-              className="ph-id"
-              aria-label={
-                'Connection · ' +
-                (connected ? 'Connected' : 'Offline') +
-                (room.solo ? ' · Solo game' : ' · Room ' + room.code) +
-                ' · ' +
-                me.name
-              }
-              aria-expanded={status}
-              onClick={() => showStatus(!status)}
-            >
-              <span className="ph-meta">
-                {connected ? <Wifi size={15} /> : <WifiOff size={15} />}
-                {room.solo ? 'King Oil · Solo' : 'Room ' + room.code}
-              </span>
-              <strong>
-                <Piece seat={me} />
-                {me.name}
-              </strong>
-            </button>
-            <div>
-              <span className="ph-meta">Cash</span>
-              <strong data-testid="cash">{money(me.cash)}</strong>
-            </div>
-          </div>
-          {status && (
-            <div className="ph-status">
-              <div className="ph-row">
-                <b>
-                  {connected ? 'Connected' : 'Offline'} · {room.publicCash ? 'Public' : 'Private'} cash
-                </b>
-                <button aria-label="Close connection details" onClick={() => showStatus(false)}>
-                  <X size={18} />
-                </button>
-              </div>
-              {room.seats.map((s) => (
-                <div key={s.id} className="ph-row">
-                  <b>
-                    <Piece seat={s} />
-                    {s.name}
-                  </b>
-                  {s.bot ? <Computer bot={s.bot} /> : s.connected ? 'Online' : 'Offline'}
-                </div>
-              ))}
-            </div>
-          )}
-        </header>
-        {!live && (
-          <div className="ph-notice" role="alert">
-            {!connected ? (
-              <>
-                <WifiOff size={17} />
-                Reconnecting to the table…
-              </>
-            ) : room.solo ? (
-              'Game paused'
-            ) : (
-              'Game paused by the host'
-            )}
-          </div>
-        )}
-        <div className="ph-stage">
-          <div className="ph-game" inert={!!animation}>
-            {lobby ? (
-              <div className="ph-scroll">
-                <Lobby {...{ room, me, disabled, act }} />
-              </div>
-            ) : (
-              <Game key={follow ? step : 'watch'} {...props} {...{ me, disabled, act }} />
-            )}
-          </div>
-          {room.solo && reveal}
-        </div>
-      </div>
-      {!room.solo && reveal}
-    </div>
-  )
-}
-
-function Game(props: Omit<Table, 'navigate'>) {
-  const { room, me, preview, now, awaitingDraw } = props
-  const [chosen, setChosen] = useState<Tab>()
   const main = turnTab(room)
-  const tab = chosen ?? main
-  const mine = room.active === me.id
-  const active = player(room, room.active)
-  const alert = !!room.offer || !!room.auction || mine
+  const browsing = chosen && (!chosen.step || chosen.step === step) ? chosen.tab : undefined
+  const tab = browsing ?? main
+  const finished = room.phase === 'finished'
+  const following = !browsing && !reviewing
+  const bidding = room.auction && !room.hold
+  const alert = mine || !!room.offer || !!bidding || finished
   const prompt = room.hold ? 'Review result' : room.offer ? 'Private offer' : prompts[room.phase]
+  const reveal = following && !room.skipping && room.hold?.kind === 'drill' && animation
+  const watching = !mine && active && !room.offer && !bidding
+  const bankrupt =
+    room.auction?.bankrupt ??
+    room.activity?.findLast((row) => row.kind === 'bankruptcy' && row.turn >= room.turn - 1)?.seatId
+  const failed = player(room, bankrupt ?? null)
+  function follow() {
+    close()
+    setChosen(undefined)
+  }
   function navigate(name: Tab) {
     if (name !== tab && mine) preview(null)
-    setChosen(name === main ? undefined : name)
+    if (name === main && alert) return follow()
+    close()
+    setChosen(
+      name === main && (name === 'Drilling' || name === 'Wildcat')
+        ? undefined
+        : { tab: name, step: name === 'Drilling' || name === 'Wildcat' ? step : undefined },
+    )
+  }
+  function act(action: Action) {
+    if (action.type === 'pipe' || action.type === 'offer') follow()
+    props.act(action)
   }
   return (
     <>
-      {!awaitingDraw && active?.bot && !room.offer && (
-        <div className="ph-computer-turn" data-testid="computer-turn">
-          <b aria-live="polite">
-            <Piece seat={active} />
-            {active.name}’s turn
-          </b>
-          {tab === main || alert ? (
-            <Computer bot={active.bot} />
+      {failed && (
+        <div className="ph-notice ph-bankrupt" role="status" data-testid="bankruptcy-notice">
+          {failed.id === me.id ? 'You went bankrupt' : failed.name + ' went bankrupt'}
+          {room.auction && ' · Properties at auction'}
+        </div>
+      )}
+      {watching && (
+        <div className="ph-computer-turn" data-testid={active.bot ? 'computer-turn' : 'watching-turn'}>
+          {following ? (
+            <span aria-live="polite">
+              {reveal
+                ? 'Drilling site ' + reveal.siteId
+                : room.hold
+                  ? watchingEvent(room, active)
+                  : watchingPhase[room.phase]}
+            </span>
           ) : (
-            <button onClick={() => navigate(main)}>
-              Follow turn <ChevronRight size={17} />
+            <button onClick={follow}>
+              Follow {active.name}
+              <ChevronRight size={17} />
+            </button>
+          )}
+          {active.bot && !room.auction && (
+            <button
+              className="ph-skip"
+              data-testid="skip-bots"
+              onClick={() => props.act({ type: 'skipBots' })}
+              disabled={disabled || room.skipping}
+            >
+              <SkipForward size={16} />
+              {room.skipping ? 'Skipping…' : 'Skip computers'}
             </button>
           )}
         </div>
       )}
-      {!awaitingDraw && alert && tab !== main && (
-        <button className="ph-return" data-testid="return-action" onClick={() => navigate(main)}>
+      {!awaitingDraw && alert && !following && (
+        <button className="ph-return" data-testid="return-action" onClick={follow}>
           {room.auction && !room.hold ? (
             <>
-              Bid {money(room.auction.bid + bidStep)} · <Countdown auction={room.auction} now={now} />
+              {mine
+                ? 'Your bid ' + money(room.auction.bid + bidStep)
+                : 'Auction · Plot ' + room.auction.lots[room.auction.index]}
+              {' · '}
+              <Countdown auction={room.auction} now={now} />
             </>
           ) : (
             <>
-              {mine ? 'Your turn · ' : ''}
+              {mine && !room.offer ? 'Your turn · ' : ''}
               {prompt}
             </>
           )}
           <ChevronRight size={18} />
         </button>
       )}
-      <main
-        className="ph-scroll"
-        key={tab + (tab === main ? (room.hold?.kind ?? room.phase) : '')}
-        aria-label={tab}
-      >
-        <Page {...props} navigate={navigate} tab={tab} main={main} />
-      </main>
+      <div className="ph-content">
+        <main
+          className="ph-scroll"
+          key={browsing ? 'browse/' + tab : step}
+          aria-label={tab}
+          inert={!!reveal || reviewing}
+        >
+          <Page
+            {...props}
+            disabled={disabled || reviewing}
+            act={act}
+            navigate={navigate}
+            tab={tab}
+            follow={!browsing}
+          />
+        </main>
+        {reviewing && <ActivityLog room={room} close={close} />}
+        {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
+      </div>
       <nav className="ph-nav" aria-label="Game">
         {tabs.map(([name, Icon]) => (
           <button
             key={name}
             data-testid={'phone-' + name.toLowerCase()}
-            aria-current={tab === name ? 'page' : undefined}
+            aria-current={tab === name && !reviewing ? 'page' : undefined}
             disabled={awaitingDraw}
             onClick={() => navigate(name)}
           >
             <Icon size={20} />
             {name}
-            {name === main && tab !== main && alert && !awaitingDraw && (
+            {name === main && !following && alert && !awaitingDraw && (
               <span className="ph-turn-alert" aria-label="Action available" />
             )}
           </button>
@@ -367,9 +342,9 @@ function Game(props: Omit<Table, 'navigate'>) {
   )
 }
 
-function Page(props: Table & { tab: Tab; main: Tab }) {
-  const { room, me, tab, main } = props
-  if (tab === main) {
+function Page(props: Table & { tab: Tab; follow: boolean }) {
+  const { room, me, tab, follow } = props
+  if (follow) {
     if (room.hold) return <Intermission {...props} />
     if (room.offer) return <Offer {...props} />
     if (room.auction) return <Auction {...props} />
@@ -384,6 +359,8 @@ function Page(props: Table & { tab: Tab; main: Tab }) {
         return <Selector {...props} />
       case 'purchase':
         return <Purchase {...props} />
+      case 'fine':
+        return <Fine {...props} />
       case 'debt':
         return <Debt {...props} />
     }
@@ -443,6 +420,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
               <Piece seat={s} />
               {s.name}
               {s.id === me.id && ' (you)'}
+              {s.company && ' · ' + s.company}
             </b>
             {s.bot ? (
               <Computer bot={s.bot} />
@@ -510,17 +488,26 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
 
 function Company({ room, me, exit }: Table) {
   const report = useReport((s) => s.open)
+  const places = room.report?.places
+  const final = room.phase === 'finished'
+  const seats = places ? [...room.seats].sort((a, b) => places[a.id] - places[b.id]) : room.seats
   return (
     <section className="ph-section ph-details">
       <Intro label={room.solo ? 'Solo game' : 'Room ' + room.code} title={me.company || 'Companies'}>
         <p>Bank reserves · {money(room.bank)}</p>
       </Intro>
-      {room.phase === 'finished' && (
-        <button className="ph-action" data-testid="view-report" onClick={report}>
-          View report
-        </button>
+      {final && (
+        <>
+          {places?.[me.id] && <h2 data-testid="final-placement">You finished {ordinal(places[me.id])}</h2>}
+          <button className="ph-action" data-testid="back-to-lobby" onClick={exit}>
+            Back to Lobby
+          </button>
+          <button className="ph-secondary" data-testid="view-report" onClick={report}>
+            View report
+          </button>
+        </>
       )}
-      {room.seats.map((s) => (
+      {seats.map((s) => (
         <article key={s.id}>
           <div className="ph-row">
             <b>
@@ -530,6 +517,7 @@ function Company({ room, me, exit }: Table) {
             </b>
             {s.bot ? <Computer bot={s.bot} /> : <span>{s.connected ? 'Online' : 'Offline'}</span>}
           </div>
+          {places?.[s.id] && <b>{ordinal(places[s.id])} place</b>}
           {s.company && <p>{s.company}</p>}
           <div className="ph-row">
             <span>
@@ -547,9 +535,11 @@ function Company({ room, me, exit }: Table) {
           </div>
         </article>
       ))}
-      <button className="ph-link" onClick={exit}>
-        Back to home
-      </button>
+      {!final && (
+        <button className="ph-link" onClick={exit}>
+          Back to home
+        </button>
+      )}
       {!!room.events.length && (
         <article>
           <h2>At the table</h2>

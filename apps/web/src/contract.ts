@@ -1,5 +1,6 @@
 import type { Action, Preview, Snapshot, Strike } from '@king/protocol'
 export interface ScreenProps {
+  in3D?: boolean
   vibration: boolean
   reduced: boolean
   awaitingDraw: boolean

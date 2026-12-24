@@ -1,3 +1,4 @@
+import { oilOdds } from './drilling'
 import { z } from 'zod'
 import { bidStep, supply } from '@king/config'
 import type { Game } from '@king/engine'
@@ -42,6 +43,7 @@ export const access = z.discriminatedUnion('type', [
     publicCash: z.boolean(),
     bots: z.array(difficulty).min(1).max(3),
     speed: speed.optional(),
+    drilling: difficulty.optional(),
   }),
 ])
 
@@ -50,6 +52,7 @@ export const command = z.strictObject({
   id: z.string().regex(/^[\w.:-]{1,96}$/),
   revision: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('options'), drilling: difficulty, inactivity: z.boolean() }),
     z.strictObject({ type: z.literal('addBot'), difficulty }),
     z.strictObject({ type: z.literal('setBot'), seatId: z.uuid(), difficulty }),
     z.strictObject({ type: z.literal('botSpeed'), speed }),
@@ -66,7 +69,19 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('counter'), price }),
     z.strictObject({ type: z.literal('bid'), amount: price }),
     z.strictObject({
-      type: z.enum(['start', 'continue', 'draw', 'end', 'accept', 'cancelOffer', 'bankrupt', 'pay', 'pass']),
+      type: z.enum([
+        'skipBots',
+        'payFine',
+        'start',
+        'continue',
+        'draw',
+        'end',
+        'accept',
+        'cancelOffer',
+        'bankrupt',
+        'pay',
+        'pass',
+      ]),
     }),
   ]),
 })
@@ -84,6 +99,16 @@ export function snapshot(
   return {
     code,
     solo: game.solo,
+    drilling: game.drilling ?? 'hard',
+    odds: oilOdds(game),
+    inactivity: game.inactivity,
+    idleDeadline: game.idleDeadline,
+    idlePausedAt: game.idlePausedAt,
+    skipping: game.skipping,
+    activity: game.activity?.map((row) => ({
+      ...row,
+      payments: row.payments.filter((p) => p.category !== 'bankruptcy' || publicCash || p.from === actor),
+    })),
     botSpeed: game.botSpeed,
     revision,
     phase,

@@ -1,8 +1,17 @@
 # Development status
 
-## Milestone 3 · Solo and mixed play ready for review
+## Milestone 4 · Live testing branch
 
-The owner moved computer opponents ahead of the hardware review. The local `milestone-3` branch builds on the merged Milestone 2 code. **No Milestone 3 publication or production deployment has been made.** The owner confirmed the Milestone 2 site is live, and the public HTTPS address served the game page.
+The owner requested a pull request for testing. Review [milestone-4](https://github.com/B-Pack/King-Oil/tree/milestone-4) against `main`. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below. PR checks run automatically. Production activation is separate. The public release remains Milestone 2.
+
+- Play from the 3D controller, inspect individual plots, keep the last drill selection and follow computers without leaving the Bank or another reference tab. Use **Skip computers** and **History** for a recap. Company initials appear on lines. Payments, purchases, bankruptcy and construction have board feedback. Mobile vibration depends on device support.
+- Review the [rules](docs/GAME_DESIGN.md) for sequential 15-second auction windows, the irreversible pass for a single plot, manual no-site fines, the optional five-minute limit with a $10,000 penalty, computer trade pricing and final rankings. Three drilling modes start at 45.5%, 51.7% and 57.7% oil. Hard preserves the supplied model.
+- Guest play remains the default. [Account & history](docs/ACCOUNTS.md) supports email and password, email verification, recovery and results for authenticated participation. Finished games disappear from Resume. Configure a verified sender on the server before public registration. Development without mail uses a separate database for disposable test accounts. Friends and Steam linking are design proposals only.
+- The private testing preview uses a separate SQLite file. Its previous contents were backed up with the SQLite online API before restart. The new server passed health, solo recovery, mixed start, odds, time settings, private cash and both transport checks. See [test evidence](docs/TESTING.md) for the build, rules and browser runs.
+
+## Milestone 3 · Solo and mixed play
+
+The owner moved computer opponents ahead of the hardware review. The `milestone-3` branch builds on the merged Milestone 2 code. It was tested privately before inclusion in Milestone 4. The owner confirmed the Milestone 2 site is live, and the public HTTPS address served the game page.
 
 - **Play solo** opens a private room immediately with one human and one to three computers. Choose Easy, Medium or Hard for each one. Desktop has the 3D table and controller together. Phones can switch between the controls and 3D board. A map pick previews a choice and still needs confirmation.
 - **Host game → Add computer** fills vacant seats before play. Each room needs at least one human and holds at most four companies. The host and first human to join can start the ready table. The opening spinner includes all companies. Computers confirm their own results only. No timeout can confirm a human result.
@@ -25,8 +34,8 @@ The public API now returns a successful game health response. Headless Chromium 
 
 1. Read `AGENTS.md`, `King-Oil-Codex-Update.md` and the [roadmap](docs/ROADMAP.md). Follow the [VS Code and local play instructions](README.md) with Node 24 and pnpm 11.25.0. Preserve the SQLite database before upgrading. A practice save retains cash, land and drilled sites. Regular play resumes at a fresh Wildcat.
 2. Run `pnpm check`, `pnpm build`, `node King-Oil-Discs.mjs`, `pnpm audit:map` and `pnpm test:e2e`. Use the original checkout with `refs/01-board.webp` for the numbered photo overlay. The standalone ZIP excludes the raw photographs.
-3. Review solo pacing and difficulty and test a mixed table on real devices. The original hardware review remains open, including two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal. Keep map and disc changes versioned for old saves.
-4. Keep Milestone 2 live until release approval. For an authorized release, review the Milestone 3 branch, test a versioned ARM64 and AMD64 image, back up the database, verify the matching API first, then update the frontend. Old hosted rooms remain human-only unless the host adds computers before starting. Refresh older clients so they display the new roles.
+3. Review the Milestone 4 PR, confirm the phone turn banner and vibration on hardware, and test auctions, inactivity, trade responses and both board views with multiple people. The original hardware review remains open, including two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal. Keep map and disc changes versioned for old saves.
+4. Keep Milestone 2 live until release approval. For an authorized release, review the combined Milestone 4 branch, decide on mail configuration and data retention, test a versioned ARM64 and AMD64 image, back up the database, verify the matching API first, then update the frontend. Old hosted rooms remain human-only unless the host adds computers before starting. Refresh older clients for the new commands, screens and auction rules. Keep account mail secrets outside the browser and repository.
 
 ## Milestone 1 · Reviewed and published
 

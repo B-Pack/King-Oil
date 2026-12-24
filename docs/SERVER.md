@@ -1,6 +1,6 @@
 # Local game server
 
-Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Rebuild after web changes. One process serves only `apps/web/dist`, Socket.IO and `GET /health`. On a trusted LAN, open the TV at the computer's Wi-Fi address so a phone can use the same URL. HTTP on a LAN exposes traffic to anyone able to observe that connection. Use a trusted network, synthetic player names and a fresh room for local tests.
+Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Rebuild after web changes. One process serves `apps/web/dist`, Socket.IO, the optional `/account/` endpoints and `GET /health`. On a trusted LAN, open the TV at the computer's Wi-Fi address so a phone can use the same URL. HTTP on a LAN exposes traffic to anyone able to observe that connection. Use a trusted network, synthetic player names and a fresh room for local tests.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Re
 | `SOCKET_PATH` | `/socket.io/` | Absolute Socket.IO path, which must match the client and proxy path. |
 | `ALLOWED_ORIGINS` | empty | Comma-separated list of exact browser origins with scheme and optional port. No wildcards or paths. |
 | `PUBLIC_WEB_URL` | empty | The site's origin is used when `ALLOWED_ORIGINS` is empty. A repository subpath is permitted in this URL. |
+| `RESEND_API_KEY` | unset | Optional server secret for verification and password recovery. Never pass it to the web build. |
+| `ACCOUNT_EMAIL_FROM` | unset | Verified sender address. Production registration and recovery require both settings. See [accounts](ACCOUNTS.md). |
 | `NODE_ENV` | unset | Set to `production` to require an explicit origin allowlist or public web URL. |
 
 Local development also accepts same-origin and originless handshakes for browser and scripted tests. Production rejects absent or unlisted handshake origins even when Host matches. A reverse proxy must forward the original browser Origin, HTTP polling and WebSocket upgrades to the configured socket path. The browser bundle must connect to the corresponding API origin and socket path. The local HTTP server does not terminate TLS. Production-mode tests use loopback sockets only.
@@ -28,7 +30,9 @@ Resending an accepted command with the same actor, ID and action returns its ori
 
 ## Solo and lobby commands
 
-`access` accepts `solo` with the human name, colour, optional company, public cash preference, an array of one to three difficulty values in `bots` and optional `speed`. This immediately opens the first draw. A hosted lobby accepts host-only `addBot`, `setBot` and `remove` actions. Levels are `easy`, `medium` and `hard`. The solo human or shared host can send `botSpeed` with `normal` or `fast` and can pause or resume. These controls never release a result. Human-only rooms from Milestone 2 use the same storage layout.
+`access` accepts `solo` with the human name, colour, optional company, public cash preference, an array of one to three difficulty values in `bots` and optional `speed` and `drilling`. This immediately opens the first draw. A hosted lobby accepts host-only `addBot`, `setBot` and `remove` actions. Levels are `easy`, `medium` and `hard`. The solo human or shared host can send `botSpeed` with `normal` or `fast` and can pause or resume. These controls never release a result. Human-only rooms from Milestone 2 use the same storage layout.
+
+The hosted `options` command selects drilling difficulty and whether to enforce inactivity. The server requires at least two human seats at start for inactivity. On timed tables players may pause as well. Bids go to one eligible seat at a time. Only the server may expire a bid or a turn. See [rules](GAME_DESIGN.md).
 
 The process must remain available for solo play. On an authorized upgrade, update the API before serving the matching web build. The Milestone 2 API will reject the new commands.
 

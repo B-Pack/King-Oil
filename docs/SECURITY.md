@@ -10,7 +10,11 @@ Only the server imports the simulation during a game. It samples the three hidde
 
 The server validates shapes, identity, host permissions, phase, turn, site availability, price and revision. The synchronous SQLite transaction covers state, action receipt and paired entries. Replays cannot bill twice. The server sends an explicit view per role. Inspection of one's own screen cannot reveal another credential or a private ledger. Private cash masks summary fields but does not hide public payments.
 
-Computer seats are server identities without credentials. The host can add or change them only before play. The client cannot nominate an acting seat. Each decision uses the same allowlisted snapshot that a person in that seat could receive. Secret settings and the future deck are unavailable even at Hard difficulty. Solo rooms are closed to joins. No disconnected human can be replaced by a computer, and a pending human result always requires the original credential.
+Computer seats are server identities without credentials. The host can add or change them only before play. The client cannot nominate an acting seat. Each decision uses the same allowlisted snapshot that a person in that seat could receive. Secret settings and the future deck are unavailable even at Hard difficulty. Solo rooms are closed to joins. No disconnected human can be replaced by a computer, and only that human can acknowledge a result. Opted-in inactivity forfeits run separately on the server.
+
+## Optional accounts
+
+Account authentication is separate from recovery of the current seat. Use HTTPS. Keep email credentials on the server. Protect the database and backups as personal information. Development without a sender allows fictional test registrations only on an isolated database. Never promote that database to production. Production requires a configured sender for new accounts and recovery. See [account details and retention considerations](ACCOUNTS.md).
 
 ## Files and release checks
 

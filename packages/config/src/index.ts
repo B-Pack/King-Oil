@@ -26,3 +26,5 @@ export const supply = 692000
 export const bands = { shallow: 3, medium: 2, deep: 1, dry: 0 } as const
 export const colours = { red: '#ce3929', blue: '#2364ac', yellow: '#f9be21', white: '#fff9e7' } as const
 export * from './rules'
+export const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][n] ?? 'th')
+export const drillingOdds = { easy: 57.7, medium: 51.7, hard: 45.5 } as const
