@@ -26,6 +26,10 @@ The [calibration report](CALIBRATION.md) covers the measurements and per-plot di
 - The local Docker build reached a storage limit. The [tagged Actions run](https://github.com/B-Pack/King-Oil/actions/runs/51810572720) passed native AMD64 and ARM64 builds. Both images passed health, package version, origin filtering, SQLite room creation, polling and WebSocket resume. The published manifest was independently checked with `docker buildx imagetools inspect ghcr.io/b-pack/king-oil-server:v0.4.0`.
 - The clean source archive passed frozen installation, production build, HTTP health and serving the app. Isolated browser checks with the new production web build passed the origin policy, sound loading, polling fallback, decoding the TV QR and opening a second display. The previous Pages bundle at `eca3426` could also host, join with two players, draw the first buyer, purchase and reload against v0.4.0. These checks used a disposable local API.
 
+## Pages compatibility
+
+The v0.4.0 Pages bundle was exercised against separate disposable production-mode servers. With the previous API from `f7eee5f`, the test hosted a game with two players, started the turn draw, checked decoded effects, bought land, reloaded the controller, started solo play and paused. With the v0.4.0 API, the test verified the watch link, decoded its QR code, connected the second display, checked the viewer count, selected a logo and started solo play. The tests used the production origins with local routing and kept the public database untouched.
+
 ## Automated coverage
 
 - The survey, 3D layout and simulation suites check unique sites, plot containment, shared borders, bar placement and both simulated grids.

@@ -26,7 +26,7 @@ type Result = {
   score: number | null
 }
 type History = { email: string; games: Result[]; next?: number }
-type Props = { friends?: boolean; close: () => void; onChange: () => void }
+type Props = { extended: boolean; friends?: boolean; close: () => void; onChange: () => void }
 
 export function accountToken(): string | undefined {
   if (!secure) return
@@ -113,7 +113,7 @@ const submitText = {
 }
 type Mode = keyof typeof submitText
 
-export default function Account({ close, onChange, friends }: Props) {
+export default function Account({ close, onChange, friends, extended }: Props) {
   const [tab, setTab] = useState<'Games' | 'Friends' | 'Connections'>(friends ? 'Friends' : 'Games')
   function login(result: Login) {
     try {
@@ -242,25 +242,27 @@ export default function Account({ close, onChange, friends }: Props) {
             <LogOut size={16} aria-hidden /> Sign out
           </button>
         </div>
-        <nav className="acct-tabs" aria-label="Account">
-          {(['Games', 'Friends', 'Connections'] as const).map((name) => (
-            <button
-              key={name}
-              data-testid={'tab-' + name}
-              aria-pressed={name === tab}
-              onClick={() => setTab(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </nav>
-        {tab === 'Friends' ? (
+        {extended && (
+          <nav className="acct-tabs" aria-label="Account">
+            {(['Games', 'Friends', 'Connections'] as const).map((name) => (
+              <button
+                key={name}
+                data-testid={'tab-' + name}
+                aria-pressed={name === tab}
+                onClick={() => setTab(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        )}
+        {extended && tab === 'Friends' ? (
           <Social token={token} close={close} />
-        ) : tab === 'Connections' ? (
+        ) : extended && tab === 'Connections' ? (
           <Providers token={token} onLogin={login} />
         ) : (
           <>
-            <Games token={token} close={close} />
+            {extended && <Games token={token} close={close} />}
             <h3>
               <Trophy size={20} aria-hidden /> Game history
             </h3>
@@ -360,7 +362,7 @@ export default function Account({ close, onChange, friends }: Props) {
           {busy ? 'Please wait…' : submitText[mode]}
         </button>
       </form>
-      {mode === 'login' && <Providers onLogin={login} />}
+      {extended && mode === 'login' && <Providers onLogin={login} />}
       <div className="acct-actions">
         {mode === 'login' ? (
           <>

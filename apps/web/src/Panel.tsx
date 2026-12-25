@@ -33,11 +33,13 @@ import { CompanyLogo } from './CompanyLogo'
 
 export const money = (amount: number) => '$' + amount.toLocaleString('en-US')
 export function Title({
+  extended,
   rules,
   publicCash,
   account,
   notices,
 }: {
+  extended: boolean
   notices: number
   rules: () => void
   publicCash: boolean
@@ -84,10 +86,12 @@ export function Title({
         </button>
       )}
       <div className="home-tools">
-        <a href="#/watch" className="plain" data-testid="watch-game">
-          <Tv size={18} />
-          Watch
-        </a>
+        {extended && (
+          <a href="#/watch" className="plain" data-testid="watch-game">
+            <Tv size={18} />
+            Watch
+          </a>
+        )}
         <button className="plain account-link" data-testid="account-open" onClick={account}>
           <UserRound size={18} />
           Account &amp; history {notices > 0 && <span className="new-social">{notices}</span>}
@@ -108,10 +112,12 @@ function Code({ code }: { code: string }) {
     let live = true
     async function generate() {
       const { default: QR } = await import('qrcode')
-      const origin = await fetch('/health')
-        .then((r) => r.json())
-        .then((info) => info.lanOrigin)
-        .catch(() => undefined)
+      const origin = import.meta.env.VITE_SERVER_URL
+        ? undefined
+        : await fetch('/health')
+            .then((r) => r.json())
+            .then((info) => info.lanOrigin)
+            .catch(() => undefined)
       const link = new URL(location.href)
       if (origin) link.host = new URL(origin).host
       link.hash = '/join/' + code

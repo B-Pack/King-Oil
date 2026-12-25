@@ -18,7 +18,9 @@ The owner requested a version bump for the server release workflow. The existing
 
 ## Verify v0.4.0
 
-Check that `server-v0.4.0` points to the reviewed commit and the workflow produced `ghcr.io/b-pack/king-oil-server:v0.4.0`. The version tag triggers publication. A package edit by itself does not. Verify a healthy API and `GET https://oil-api.packfam.ca/version` returning `{"version":"0.4.0"}` before publishing a matching web build. Its HTML carries `<meta name="king-oil-version" content="0.4.0">`. Keep the existing custom domain and HTTPS settings.
+Check that `server-v0.4.0` points to the reviewed commit and the workflow produced `ghcr.io/b-pack/king-oil-server:v0.4.0`. The version tag triggers publication. A package edit by itself does not. Verify a healthy API and `GET https://oil-api.packfam.ca/version` returning `{"version":"0.4.0"}` to confirm server activation. Its HTML carries `<meta name="king-oil-version" content="0.4.0">`. Keep the existing custom domain and HTTPS settings.
+
+The Pages build supports the previous server during the upgrade. On load it checks the response to an anonymous JSON POST to `/account/providers` using the configured API origin. This endpoint supports browser origin checks. Both provider flags may be false. With a missing or unreachable endpoint, the client omits the new logo field when joining or starting solo, hides the watch link and keeps the original account screens. Reload after the API updates to enable the new controls. The deployment retains previous hashed assets for already open tabs. This does not change active rooms or require a change to the server tag.
 
 New tables for watch codes, seat owners, social records and identities are added on startup. No existing history is promoted to a recovery credential. Keep the previous release and a verified backup. [Provider configuration](PROVIDERS.md) is optional. Test account creation, account recovery and each enabled provider against approved test identities before advertising them.
 

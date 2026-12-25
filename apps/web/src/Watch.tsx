@@ -53,10 +53,12 @@ export function TableLinks({ code, count, invite }: { code: string; count: numbe
     let current = true
     async function setup() {
       const url = new URL(location.href)
-      const host = await fetch('/health')
-        .then((r) => r.json())
-        .then((h) => h.lanOrigin)
-        .catch(() => null)
+      const host = import.meta.env.VITE_SERVER_URL
+        ? null
+        : await fetch('/health')
+            .then((r) => r.json())
+            .then((h) => h.lanOrigin)
+            .catch(() => null)
       if (host) url.host = new URL(host).host
       url.hash = '/watch/' + code
       if (!current) return

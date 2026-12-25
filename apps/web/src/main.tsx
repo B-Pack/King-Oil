@@ -17,7 +17,7 @@ import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
 import { open, useSession, preview, send, refreshLogin, leave, now, resume, saved, warn } from './session'
 import { Inspect, GamePanel, Title } from './Panel'
-import Account, { accountToken } from './account'
+import Account, { accountToken, post } from './account'
 import { useSocialNotice } from './account/Social'
 import { useEffects } from './useEffects'
 import { WatchEntry } from './Watch'
@@ -108,7 +108,19 @@ function App() {
     ...JSON.parse(localStorage.getItem(prefsKey) || '{}'),
   }))
   const [login, setLogin] = useState(accountToken)
-  const notices = useSocialNotice(login)
+  // Pages and the game server release separately. The older API rejects
+  // unknown fields, including company logos, even for an ordinary solo game.
+  // Its account router supports CORS, while /version is for operators.
+  const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
+  useEffect(() => {
+    if (!import.meta.env.VITE_SERVER_URL) return
+    void post<{ google: boolean; steam: boolean }>('providers', {})
+      .then((info) => {
+        if (typeof info.google === 'boolean' && typeof info.steam === 'boolean') setExtended(true)
+      })
+      .catch(() => {}) // A missing or unreachable provider route still permits classic play.
+  }, [])
+  const notices = useSocialNotice(extended ? login : undefined)
   const [modal, setModal] = useState<'rules' | 'settings' | 'account' | 'friends' | null>(null)
   const [route, navigate] = useState(location.hash)
   const [selection, select] = useState<Preview>(null)
@@ -156,12 +168,13 @@ function App() {
     if (!room && route === location.hash && route.startsWith('#/room/') && session?.code === route.slice(7))
       resume(session)
     const watching = route.match(/^#\/watch\/([A-Z2-9]{8})$/i)
-    if (!room && watching && route === location.hash) open({ type: 'watch', code: watching[1].toUpperCase() })
+    if (extended && !room && watching && route === location.hash)
+      open({ type: 'watch', code: watching[1].toUpperCase() })
     if (room) {
       const expected = (room.viewer ? '#/watch/' : '#/room/') + room.code
       if (route !== expected && location.hash !== expected) leave()
     }
-  }, [route, room?.code])
+  }, [route, room?.code, extended])
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => warn(''), 5500)
@@ -192,7 +205,7 @@ function App() {
   const onBoard = player && (boardOpen || autoBoard)
   const active = player ? (selection ?? target) : (target ?? selection)
   const configuring = !room && route === '#/solo'
-  const watching = !room && route.startsWith('#/watch')
+  const watching = extended && !room && route.startsWith('#/watch')
   const joining = !room && route.startsWith('#/join')
   const resuming = !room && route.startsWith('#/room/') && saved()?.code === route.slice(7)
   const screen: ScreenProps | null = room
@@ -269,7 +282,7 @@ function App() {
             </main>
           ) : joining ? (
             <main className="join-wrap">
-              <PlayerSetup mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
+              <PlayerSetup extended={extended} mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
             </main>
           ) : (
             <div className={'desk ' + desk} role={player ? undefined : 'main'}>
@@ -309,9 +322,10 @@ function App() {
                       duration={duration}
                     />
                   ) : configuring ? (
-                    <PlayerSetup mode="solo" publicCash={prefs.publicCash} />
+                    <PlayerSetup extended={extended} mode="solo" publicCash={prefs.publicCash} />
                   ) : (
                     <Title
+                      extended={extended}
                       notices={notices}
                       account={() => setModal('account')}
                       rules={controls.rules}
@@ -381,6 +395,7 @@ function App() {
         >
           {modal === 'account' || modal === 'friends' ? (
             <Account
+              extended={extended}
               friends={modal === 'friends'}
               close={() => setModal(null)}
               onChange={() => {
