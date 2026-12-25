@@ -113,3 +113,63 @@
   margin: 0 0 12px 66px;
   font-size: 14px;
 }
+
+.sheet.account-sheet {
+  width: min(94vw, 540px);
+}
+.sheet.account-sheet > section {
+  padding: 20px clamp(15px, 4vw, 28px);
+}
+.account-sheet header {
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 12px;
+}
+.acct-tabs {
+  display: flex;
+  background: #e8dcc1;
+  padding: 4px;
+  border-radius: 9px;
+  gap: 3px;
+}
+.acct-tabs button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding: 0.55em 3px;
+  min-height: 40px;
+  font-weight: 700;
+  font-size: clamp(13px, 3.8vw, 16px);
+  border-radius: 6px;
+}
+.acct-tabs button[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--paper);
+  box-shadow: 0 2px 3px #53361733;
+}
+.recover-list h3 {
+  margin-bottom: 12px;
+}
+.recover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--rule);
+  padding: 10px 0;
+}
+.recover-item .cta {
+  margin: 0;
+  min-height: 42px;
+  width: auto;
+  padding: 5px 16px;
+}
+.move-seat {
+  border: 1px solid #dfbb6b;
+  background: #ffebb7;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.move-seat p {
+  margin: 0;
+}

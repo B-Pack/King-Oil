@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { plots, sites } from '@king/config'
 import type { BoardProps } from '../contract'
@@ -101,39 +101,6 @@ function Plan({ room, onSelect, target, reduced }: BoardProps) {
   )
 }
 
-function useClicks(started: number, enabled: boolean) {
-  const context = useRef<AudioContext | null>(null)
-  useEffect(() => {
-    if (!enabled || !window.AudioContext) return
-    const unlock = () => {
-      context.current ??= new AudioContext()
-      void context.current.resume()
-    }
-    window.addEventListener('pointerdown', unlock, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', unlock)
-      void context.current?.close()
-      context.current = null
-    }
-  }, [enabled])
-  useEffect(() => {
-    const audio = context.current
-    if (!enabled || !started || !audio) return
-    for (let i = 0; i < 12; i++) {
-      const at = audio.currentTime + 0.28 + i * 0.083 + i * i * 0.006
-      const tone = audio.createOscillator(),
-        level = audio.createGain()
-      tone.frequency.setValueAtTime(530, at)
-      tone.frequency.exponentialRampToValueAtTime(85, at + 0.042)
-      level.gain.setValueAtTime(0.14, at)
-      level.gain.exponentialRampToValueAtTime(0.0001, at + 0.05)
-      tone.connect(level).connect(audio.destination)
-      tone.start(at)
-      tone.stop(at + 0.055)
-    }
-  }, [started, enabled])
-}
-
 export default function Board(props: BoardProps) {
   const [fallback, setFallback] = useState(() => {
     const gl = document.createElement('canvas').getContext('webgl2')
@@ -145,7 +112,6 @@ export default function Board(props: BoardProps) {
   const site = sites.find((s) => s.id === drill?.siteId)
   const lobby = props.room?.phase === 'lobby' ? props.room.code : null
   const started = useMemo(() => (lobby ? performance.now() : 0), [lobby])
-  useClicks(started, !fallback && !props.muted && !props.reduced)
   if (fallback) return <Plan {...props} />
   return (
     <Canvas

@@ -2,6 +2,7 @@ import type { Action, Preview, Snapshot, Strike } from '@king/protocol'
 export interface ScreenProps {
   in3D?: boolean
   vibration: boolean
+  notices?: number
   reduced: boolean
   awaitingDraw: boolean
   room: Snapshot
@@ -24,7 +25,6 @@ export interface BoardProps {
   animation: Strike | null
   duration: number
   now: () => number
-  muted: boolean
   reduced: boolean
   onSelect: (target: Preview) => void
   view: { mode: 'reset' | 'overhead' | 'in' | 'out'; key: number }

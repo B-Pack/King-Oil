@@ -1,0 +1,234 @@
+.acct .so {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.so button {
+  min-height: 44px;
+  font-weight: 700;
+}
+.so .acct-link {
+  font-size: 14px;
+}
+.so small {
+  line-height: 1.4;
+  color: #425849;
+}
+.so .so-row,
+.so .so-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.so .so-grow {
+  flex: 1 1 76px;
+  min-width: 0;
+}
+.so .so-group,
+.so .so-entry {
+  display: grid;
+  gap: 10px;
+}
+.so .so-entry,
+.so .so-list > .so-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.so .so-list h3 {
+  padding-bottom: 10px;
+  border-bottom: 3px double var(--green);
+}
+.so .so-list h3 small {
+  color: var(--paper);
+  background: var(--green);
+  padding: 1px 8px;
+  border-radius: 14px;
+  font:
+    600 15px/1.4 'DM Sans',
+    sans-serif;
+}
+.so .so-id {
+  border-radius: 9px;
+  background: var(--green);
+  padding: 12px 14px;
+  color: var(--paper);
+  box-shadow:
+    inset 0 0 0 3px var(--green),
+    inset 0 0 0 4px #e1c17499;
+}
+.so .so-id > div + div {
+  border-top: 1px solid #faf1d544;
+  padding-top: 10px;
+  margin-top: 8px;
+}
+.so .so-id small {
+  color: #ffefc0;
+}
+.so .so-id strong {
+  user-select: all;
+  font:
+    700 24px/1.1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.so .so-logo {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  background: #edd39b;
+  color: var(--green);
+}
+.so .so-action {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.so .so-primary {
+  color: var(--paper);
+  background: var(--green);
+  border-color: var(--green);
+}
+.so .so-danger {
+  color: #992810;
+  border-color: transparent;
+}
+.so .so-action:hover:enabled {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.so form:has(#friend-code) {
+  gap: 6px;
+}
+.acct .so input {
+  font-size: 16px;
+}
+.so input#friend-code {
+  flex: 1;
+  text-transform: uppercase;
+  border-radius: 6px;
+}
+.so input#friend-code::placeholder {
+  text-transform: none;
+}
+.so .so-empty,
+.so .so-note {
+  padding: 12px;
+  background: #efe3bd;
+  color: var(--green);
+  font-size: 14px;
+}
+.so .so-empty p {
+  flex: 1;
+  min-width: 0;
+}
+.so .so-check {
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.so .so-check input {
+  width: 21px;
+  height: 21px;
+  accent-color: var(--green);
+}
+.so .so-marks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.so .so-marks button {
+  border-radius: 7px;
+  border: 1px solid var(--rule);
+}
+.so .so-marks button[aria-pressed='true'] {
+  border: 2px solid var(--green);
+  background: #edd39b;
+}
+.so .so-status::before {
+  display: inline-block;
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #716b5f;
+}
+.so .so-status[data-online='true']::before {
+  background: #12814d;
+}
+.so .so-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 14px;
+  gap: 1px;
+  background: #dbcda4;
+  border: 1px solid #dbcda4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.so .so-stats div {
+  background: #fffae8;
+  padding: 8px 10px;
+}
+.so .so-stats dt {
+  font-size: 13px;
+  font-weight: 600;
+}
+.so .so-stats dd {
+  margin: 0;
+  font:
+    700 25px/1.2 'Barlow Condensed',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.so .so-table {
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-collapse: collapse;
+}
+.so .so-table th,
+.so .so-table td {
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--rule);
+}
+.so .so-table th {
+  border-bottom: 3px double var(--green);
+}
+.so .so-table :is(th, td):nth-child(2) {
+  text-align: left;
+  width: 100%;
+}
+.so .so-table :is(th, td):not(:nth-child(2)) {
+  white-space: nowrap;
+}
+.so .so-me {
+  background: #ead8a6;
+  font-weight: 700;
+}
+@media (max-width: 410px) {
+  .so .so-marks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .so .so-id .so-logo {
+    width: 34px;
+    height: 34px;
+  }
+}

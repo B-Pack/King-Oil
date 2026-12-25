@@ -1,3 +1,4 @@
+import { CompanyLogo } from '../CompanyLogo'
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
@@ -18,7 +19,7 @@ import type { ScreenProps } from '../contract'
 import { Computer, Piece, difficulties, money, type Controls } from './shared'
 
 type HeaderProps = Pick<Controls, 'me' | 'act' | 'room'> &
-  Pick<ScreenProps, 'rules' | 'settings' | 'connected' | 'in3D' | 'awaitingDraw'> & {
+  Pick<ScreenProps, 'rules' | 'settings' | 'connected' | 'in3D' | 'awaitingDraw' | 'notices'> & {
     active?: Seat
     busy: boolean
     boardToggle?: () => void
@@ -41,6 +42,7 @@ export function Header({
   rules,
   canPause,
   reviewing,
+  notices,
   review,
 }: HeaderProps) {
   const [status, showStatus] = useState(false)
@@ -111,7 +113,8 @@ export function Header({
           <BookOpen size={17} />
           <span>Rules</span>
         </button>
-        <button onClick={settings} aria-label="Settings">
+        <button className="ph-settings" onClick={settings} aria-label="Settings">
+          {!!notices && <span className="new-social">{notices}</span>}
           <Settings size={19} />
         </button>
       </div>
@@ -129,6 +132,7 @@ export function Header({
           </span>
           <strong>
             <Piece seat={person} />
+            {person.mark && <CompanyLogo size={17} mark={person.mark} />}
             <span>{person.name}</span>
           </strong>
         </button>

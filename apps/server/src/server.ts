@@ -1,3 +1,4 @@
+import manifest from '../package.json' with { type: 'json' }
 import { randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { Socket as NetworkSocket } from 'node:net'
@@ -7,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { Server, type Socket } from 'socket.io'
 import { chooseBotAction, host, RuleError, validatePreview, type Game } from '@king/engine'
-import type { Ack, ClientEvents, ServerEvents } from '@king/protocol'
-import { nextDeadline, Store, type Session } from './store'
+import type { Ack, ClientEvents, Preview, ServerEvents, Snapshot } from '@king/protocol'
+import { nextDeadline, Store, viewer, type Session } from './store'
 import * as wire from './wire'
 import { socketConfig } from './config'
 import { computerDelay, nextComputer } from './computers'
@@ -38,6 +39,9 @@ export function createGameServer(path: string, options = socketConfig({})) {
     res.set('Referrer-Policy', 'no-referrer')
     res.set('X-Content-Type-Options', 'nosniff')
     next()
+  })
+  app.get('/version', (_, res) => {
+    res.set('Cache-Control', 'no-store').json({ version: manifest.version })
   })
   app.get('/health', (req, res) => {
     // A TV opened at localhost needs a LAN address to put in its QR code.
@@ -83,7 +87,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
   })
 
   const sessions = new Map<Client, Session>()
-  const previews = new Map<string, { source: Client; timer: NodeJS.Timeout }>()
+  const previews = new Map<string, { source: Client; target: Preview; timer: NodeJS.Timeout }>()
   let closing = false
   const computers = new Map<string, { revision: number; timer: NodeJS.Timeout }>()
   const deadlines = new Map<string, { deadline: number; timer: NodeJS.Timeout }>()
@@ -91,8 +95,16 @@ export function createGameServer(path: string, options = socketConfig({})) {
   const sweep = setInterval(() => {
     limits.clear()
     try {
-      for (const code of new Set(Array.from(sessions.values(), (s) => s.code))) store.touch(code)
-      store.expire()
+      const active = Array.from(sessions.values()).filter((s) => s.actor !== viewer)
+      for (const code of new Set(active.map((s) => s.code))) store.touch(code)
+      // A display left running cannot keep an abandoned game alive. Remove
+      // its subscription before the player room code can be reused.
+      for (const code of store.expire()) {
+        for (const [client] of members(code)) {
+          sessions.delete(client)
+          client.emit('removed')
+        }
+      }
     } catch {
       console.error('Room cleanup failed.')
     }
@@ -103,19 +115,32 @@ export function createGameServer(path: string, options = socketConfig({})) {
     return [...sessions].filter(([, session]) => session.code === code)
   }
 
-  function connected(code: string) {
-    return new Set(members(code).map(([, session]) => session.actor))
+  // A screen counts toward the viewing audience, never toward ready seats,
+  // room retention or the presence needed to keep computers acting.
+  function presence(code: string) {
+    const clients = members(code)
+    const present = new Set<string>()
+    let viewers = 0
+    for (const [, { actor }] of clients) {
+      if (actor === viewer) viewers++
+      else present.add(actor)
+    }
+    return { clients, present, viewers }
   }
 
-  function view(game: Game, actor: string, present = connected(game.code)) {
-    return wire.snapshot(game, actor, present, store.ledger(game.code, actor))
+  function view(game: Game, session: Session, { present, viewers } = presence(game.code)) {
+    return wire.snapshot(game, session, present, store.ledger(game.code, session.actor), viewers)
   }
 
-  function publish(game: Game) {
-    const present = connected(game.code)
-    for (const [client, session] of members(game.code))
-      client.emit('snapshot', view(game, session.actor, present))
-    scheduleComputer(game, present)
+  function publish(game: Game, audience = presence(game.code)) {
+    let shared: Snapshot | undefined
+    for (const [client, session] of audience.clients) {
+      if (session.actor === viewer) {
+        shared ??= view(game, session, audience)
+        client.emit('snapshot', shared)
+      } else client.emit('snapshot', view(game, session, audience))
+    }
+    scheduleComputer(game, audience.present)
   }
 
   function scheduleComputer(game: Game, present: ReadonlySet<string>) {
@@ -130,7 +155,8 @@ export function createGameServer(path: string, options = socketConfig({})) {
     const act = () => {
       if (closing || computers.get(code)?.timer !== timer) return
       computers.delete(code)
-      const online = connected(code)
+      const audience = presence(code)
+      const online = audience.present
       if (!online.size) return
       try {
         checkDeadline(code)
@@ -141,7 +167,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
         }
         // Exactly the projection a connected phone for this seat would get.
         // The strategy gets no deck, underlying discs or other players' ledgers.
-        const action = chooseBotAction(view(current, actor, online), actor, randomInt)
+        const action = chooseBotAction(view(current, { code, actor }, audience), actor, randomInt)
         if (!action) throw new Error('No computer decision available.')
         const result = store.command(
           { code, actor },
@@ -163,7 +189,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
           if (closing || computers.get(code)?.timer !== retry) return
           computers.delete(code)
           try {
-            scheduleComputer(store.read(code), connected(code))
+            scheduleComputer(store.read(code), presence(code).present)
           } catch {
             // An expired room has no further work.
           }
@@ -193,7 +219,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
 
   function wake(code: string) {
     try {
-      const { game, settled } = store.settleDeadline(code, connected(code))
+      const { game, settled } = store.settleDeadline(code, presence(code).present)
       schedule(code, nextDeadline(game))
       if (settled) {
         clearPreview(code)
@@ -213,15 +239,18 @@ export function createGameServer(path: string, options = socketConfig({})) {
     if (pending && pending.deadline <= Date.now()) wake(code)
   }
 
-  function detach(client: Client) {
+  function detach(client: Client, replacing?: string) {
     const session = sessions.get(client)
     if (!session) return
     sessions.delete(client)
     if (previews.get(session.code)?.source === client) clearPreview(session.code)
+    // Replacing a connection in the same room publishes once, after any
+    // transfer has revoked every previously connected device.
+    if (closing || session.code === replacing) return
     try {
       publish(store.read(session.code))
-    } catch {
-      console.error('Could not refresh presence.')
+    } catch (error) {
+      if (!(error instanceof RuleError)) console.error('Could not refresh presence.')
     }
   }
 
@@ -259,26 +288,41 @@ export function createGameServer(path: string, options = socketConfig({})) {
       const parsed = wire.access.safeParse(input)
       if (!parsed.success) return ack({ ok: false, error: 'Check the room code and player details.' })
       try {
-        if (parsed.data.type === 'resume') checkDeadline(parsed.data.code)
-        const { game, actor, token } = store.access(parsed.data)
+        if (parsed.data.type === 'resume' || parsed.data.type === 'recover') checkDeadline(parsed.data.code)
         const login: unknown = client.handshake.auth?.account
-        if (actor !== host && typeof login === 'string' && login.length <= 256 && !game.report) {
+        const { game, actor, token, watchCode } = store.access(parsed.data, login)
+        const player = actor !== host && actor !== viewer
+        if (player && typeof login === 'string' && login.length <= 256 && !game.report) {
           try {
             store.accounts.link(login, game.code, actor)
           } catch {
             console.error('Could not link player history.')
           }
         }
-        detach(client)
-        sessions.set(client, { code: game.code, actor })
+        detach(client, game.code)
+        if (parsed.data.type === 'recover') {
+          // Token rotation has committed. Evict all open tabs for the old
+          // seat before publishing any more game data or handling commands.
+          for (const [other, session] of members(game.code)) {
+            if (session.actor !== actor) continue
+            sessions.delete(other)
+            other.emit('transferred')
+            if (previews.get(game.code)?.source === other) clearPreview(game.code)
+          }
+        }
+        const session = { code: game.code, actor, watchCode }
+        sessions.set(client, session)
+        const audience = presence(game.code)
         ack({
           ok: true,
           token,
           revision: game.revision,
-          seatId: actor === host ? undefined : actor,
-          snapshot: view(game, actor),
+          seatId: player ? actor : undefined,
+          snapshot: view(game, session, audience),
         })
-        publish(game)
+        publish(game, audience)
+        const preview = previews.get(game.code)
+        if (preview) client.emit('preview', preview.target)
       } catch (error) {
         reject(ack, error)
       }
@@ -289,11 +333,12 @@ export function createGameServer(path: string, options = socketConfig({})) {
       if (!messages()) return ack({ ok: false, error: 'Too many requests. Try again shortly.' })
       const session = sessions.get(client)
       if (!session) return ack({ ok: false, error: 'Reconnect to play.' })
+      if (session.actor === viewer) return ack({ ok: false, error: 'This display is read-only.' })
       const parsed = wire.command.safeParse(input)
       if (!parsed.success) return ack({ ok: false, error: 'Invalid command.' })
       try {
         checkDeadline(session.code)
-        const { game, revision, replay } = store.command(session, parsed.data, connected(session.code))
+        const { game, revision, replay } = store.command(session, parsed.data, presence(session.code).present)
         if (!replay) {
           schedule(session.code, nextDeadline(game))
           const { action } = parsed.data
@@ -315,7 +360,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
         let game: Game | undefined
         try {
           game = store.read(session.code)
-          client.emit('snapshot', view(game, session.actor))
+          client.emit('snapshot', view(game, session))
         } catch {
           return reject(ack, error)
         }
@@ -325,7 +370,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
 
     client.on('preview', (input) => {
       const session = sessions.get(client)
-      if (!session || !messages()) return
+      if (!session || session.actor === viewer || !messages()) return
       const target = wire.preview.safeParse(input)
       if (!target.success) return
       const { code, actor } = session
@@ -339,7 +384,11 @@ export function createGameServer(path: string, options = socketConfig({})) {
         return
       }
       clearTimeout(previews.get(code)?.timer)
-      previews.set(code, { source: client, timer: setTimeout(() => clearPreview(code), 15_000) })
+      previews.set(code, {
+        source: client,
+        target: target.data,
+        timer: setTimeout(() => clearPreview(code), 15_000),
+      })
       for (const [other] of members(code)) other.emit('preview', target.data)
     })
     client.on('disconnect', () => detach(client))

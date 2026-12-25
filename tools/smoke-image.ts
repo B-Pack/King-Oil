@@ -1,4 +1,5 @@
 // Exercise a disposable release image on the build machine. Never target a live game.
+import manifest from '../apps/server/package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -36,6 +37,9 @@ try {
     }
   }
   assert(healthy, 'The image failed its health check.')
+  const version = await fetch(base + '/version')
+  assert.equal(version.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await version.json(), { version: manifest.version })
   const denied = await fetch(base + '/socket.io/?EIO=4&transport=polling', {
     headers: { Origin: 'https://untrusted.invalid' },
   })

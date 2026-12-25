@@ -1,3 +1,6 @@
+import Social from './Social'
+import Providers from './Providers'
+import { Games } from './Games'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronDown, LogOut, Trophy } from 'lucide-react'
 import { ordinal } from '@king/config'
@@ -23,7 +26,7 @@ type Result = {
   score: number | null
 }
 type History = { email: string; games: Result[]; next?: number }
-type Props = { close: () => void; onChange: () => void }
+type Props = { friends?: boolean; close: () => void; onChange: () => void }
 
 export function accountToken(): string | undefined {
   if (!secure) return
@@ -46,7 +49,7 @@ class Failure extends Error {
 const failure = (error: unknown) =>
   error instanceof Failure ? error.message : 'Cannot reach the server. Please try again.'
 
-async function post<T>(route: string, data: object, token?: string, signal?: AbortSignal): Promise<T> {
+export async function post<T>(route: string, data: object, token?: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(new URL('/account/' + route, api), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
@@ -110,7 +113,19 @@ const submitText = {
 }
 type Mode = keyof typeof submitText
 
-export default function Account({ close, onChange }: Props) {
+export default function Account({ close, onChange, friends }: Props) {
+  const [tab, setTab] = useState<'Games' | 'Friends' | 'Connections'>(friends ? 'Friends' : 'Games')
+  function login(result: Login) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(result))
+    } catch {
+      void post('logout', {}, result.token).catch(() => {})
+      setError('Allow tab storage to sign in on this device.')
+      return
+    }
+    setToken(result.token)
+    onChange()
+  }
   const [token, setToken] = useState(accountToken)
   const [history, setHistory] = useState<History>()
   const [mode, setMode] = useState<Mode>('login')
@@ -198,15 +213,7 @@ export default function Account({ close, onChange }: Props) {
       if ('verify' in result) {
         change(mode === 'forgot' ? 'reset' : 'verify')
       } else if ('token' in result) {
-        try {
-          sessionStorage.setItem(key, JSON.stringify(result))
-        } catch {
-          void post('logout', {}, result.token).catch(() => {})
-          setError('Allow tab storage to sign in on this device.')
-          return
-        }
-        setToken(result.token)
-        onChange()
+        login(result)
       } else {
         change('login')
         setNote('Password changed. Sign in again on each device.')
@@ -235,28 +242,49 @@ export default function Account({ close, onChange }: Props) {
             <LogOut size={16} aria-hidden /> Sign out
           </button>
         </div>
-        <h3>
-          <Trophy size={20} aria-hidden /> Game history
-        </h3>
-        {history &&
-          (history.games.length ? (
-            <ol>
-              {history.games.map((game, i) => (
-                <GameResult key={i} game={game} />
-              ))}
-            </ol>
-          ) : (
-            <p>
-              No completed games yet. Sign in on your player device before a game ends to save your result,
-              even if you sign out during play.
-            </p>
+        <nav className="acct-tabs" aria-label="Account">
+          {(['Games', 'Friends', 'Connections'] as const).map((name) => (
+            <button
+              key={name}
+              data-testid={'tab-' + name}
+              aria-pressed={name === tab}
+              onClick={() => setTab(name)}
+            >
+              {name}
+            </button>
           ))}
-        {error && <p role="alert">{error}</p>}
-        {busy && <p role="status">Loading history…</p>}
-        {!busy && (error || history?.next) && (
-          <button className="acct-link" onClick={() => load(history?.next)}>
-            {error ? 'Try again' : 'Show older games'}
-          </button>
+        </nav>
+        {tab === 'Friends' ? (
+          <Social token={token} close={close} />
+        ) : tab === 'Connections' ? (
+          <Providers token={token} onLogin={login} />
+        ) : (
+          <>
+            <Games token={token} close={close} />
+            <h3>
+              <Trophy size={20} aria-hidden /> Game history
+            </h3>
+            {history &&
+              (history.games.length ? (
+                <ol>
+                  {history.games.map((game, i) => (
+                    <GameResult key={i} game={game} />
+                  ))}
+                </ol>
+              ) : (
+                <p>
+                  No completed games yet. Sign in on your player device before a game ends to save your
+                  result, even if you sign out during play.
+                </p>
+              ))}
+            {error && <p role="alert">{error}</p>}
+            {busy && <p role="status">Loading history…</p>}
+            {!busy && (error || history?.next) && (
+              <button className="acct-link" onClick={() => load(history?.next)}>
+                {error ? 'Try again' : 'Show older games'}
+              </button>
+            )}
+          </>
         )}
         <button className="cta outline" onClick={close}>
           Done
@@ -332,6 +360,7 @@ export default function Account({ close, onChange }: Props) {
           {busy ? 'Please wait…' : submitText[mode]}
         </button>
       </form>
+      {mode === 'login' && <Providers onLogin={login} />}
       <div className="acct-actions">
         {mode === 'login' ? (
           <>

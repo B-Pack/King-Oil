@@ -65,3 +65,17 @@ Each significant transition appends a standings frame ordered by revision and tu
 Milestone 1 saves are recognized by the absence of a deck. The upgrade retains site IDs, original drill settings, assets and balances, converts the single plot to a holding list and starts a fresh card sequence. The ledger schema gains nullable route columns. The imported state is the first chart point. The original transactions remain available in Bank.
 
 The local design serializes all writes in one Node process. It assumes a single writer and does not coordinate broadcasts or presence across replicas. A future multi-process deployment needs shared ownership of room sequencing and delivery. Gameplay and guest access run independently of email delivery.
+
+## Multiple displays and devices
+
+SQLite associates a watch code with a shared room. An older save receives one when the host resumes. A viewer has a separate role and an explicit public projection. One projection per revision can serve all watching sockets. Previews reach every display. Viewers cannot submit selections, keep an abandoned game alive or make computers run. The host stays in charge. Player and TV links use distinct URL fragments.
+
+Ownership for recovery is unique per seat and per account in a room. An authenticated live seat establishes ownership. Historical links alone are insufficient. Token rotation commits before the previous controllers are removed. A restore test covers a pending trade and the replacement credential. Social records, provider associations, offers and personal balances never enter a spectator feed except for financial information already public under the table rules.
+
+## Animation sound
+
+The web app decodes one small MP3 containing 14 original, isolated effects on the first browser gesture. The cue table maps committed reveals and public activity to offsets. Web Audio schedules events against the estimated server clock, including the drill midpoint at either speed. New snapshots of the same reveal do not retrigger it. Clients cancel sounds on mute, pause, a hidden tab or fast-forward. Reduced motion avoids long lead-ins. Audio availability never determines game progress.
+
+## Account services
+
+The existing SQLite database keeps social data separate from gameplay. Authenticated profile, history, game list and social requests share a per-account budget so polling through one proxy does not exhaust other players’ sign-in allowance. Private statistics derive from committed history. See [identity](PROVIDERS.md) and [friends](SOCIAL.md) for consent and visibility.

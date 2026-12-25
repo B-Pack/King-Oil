@@ -302,7 +302,7 @@ function Game(props: GameProps) {
           <ChevronRight size={18} />
         </button>
       )}
-      <div className="ph-content">
+      <div className="ph-content" data-browsing={!following}>
         <main
           className="ph-scroll"
           key={browsing ? 'browse/' + tab : step}

@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { companyMarks, type CompanyMark } from '@king/protocol'
+import { CompanyLogo } from './CompanyLogo'
+import { getProfile } from './account/Social'
+import { accountToken } from './account'
+import { useState, useEffect, useRef } from 'react'
 import { ArrowRight, Bot, Gauge, House, Play } from 'lucide-react'
 import { colours, drillingOdds } from '@king/config'
 import type { BotSpeed, Colour, Difficulty } from '@king/protocol'
@@ -103,6 +107,24 @@ export function PlayerSetup(props: Setup) {
   const [colour, set] = useState<Colour>('red')
   const [name, setName] = useState('')
   const [company, setCompany] = useState('')
+  const [mark, setMark] = useState<CompanyMark>('derrick')
+  const edited = useRef(false)
+  useEffect(() => {
+    const token = accountToken()
+    if (!token) return
+    let alive = true
+    void getProfile(token)
+      .then((profile) => {
+        if (!alive || edited.current) return
+        setName(profile.nickname)
+        setCompany(profile.company)
+        setMark(profile.mark)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
   const [invite, setCode] = useState(solo ? '' : props.code)
   const [count, setCount] = useState(1)
   const [levels, setLevels] = useState<Difficulty[]>(['medium', 'medium', 'medium'])
@@ -116,7 +138,7 @@ export function PlayerSetup(props: Setup) {
       className={'paper join' + (solo ? ' solo-form' : '')}
       onSubmit={(e) => {
         e.preventDefault()
-        const player = { name: name.trim() || 'Player', colour, company: company.trim() || undefined }
+        const player = { name: name.trim() || 'Player', colour, mark, company: company.trim() || undefined }
         if (solo) open({ type: 'solo', ...player, publicCash: props.publicCash, bots, speed, drilling })
         else open({ type: 'join', ...player, code: invite })
       }}
@@ -161,7 +183,10 @@ export function PlayerSetup(props: Setup) {
           maxLength={24}
           value={name}
           placeholder={solo ? 'Player' : 'Your name'}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            edited.current = true
+            setName(e.target.value)
+          }}
           required={!solo}
         />
       </label>
@@ -173,9 +198,32 @@ export function PlayerSetup(props: Setup) {
           maxLength={40}
           value={company}
           placeholder="Your company"
-          onChange={(e) => setCompany(e.target.value)}
+          onChange={(e) => {
+            edited.current = true
+            setCompany(e.target.value)
+          }}
         />
       </label>
+      <fieldset className="company-picker">
+        <legend>Company logo</legend>
+        <div>
+          {companyMarks.map((m) => (
+            <button
+              type="button"
+              key={m}
+              title={m}
+              aria-label={m + ' logo'}
+              aria-pressed={mark === m}
+              onClick={() => {
+                edited.current = true
+                setMark(m)
+              }}
+            >
+              <CompanyLogo mark={m} />
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <fieldset>
         <legend>Player colour</legend>
         <div className="swatches">

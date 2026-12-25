@@ -1,0 +1,52 @@
+.providers,
+.provider-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.provider-section + .provider-section {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.provider-button,
+.provider-row,
+.provider-row > span,
+.acct label.provider-consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.provider-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: bold;
+}
+.provider-row > span {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.provider-button {
+  background: #fffcf1;
+  font-weight: 700;
+  padding: 9px 12px;
+  min-height: 44px;
+  border: 1px solid #61755b;
+  border-radius: 6px;
+  justify-content: center;
+}
+.provider-button:enabled:hover {
+  background: #fff;
+  border-color: var(--green);
+}
+.acct label.provider-consent {
+  cursor: pointer;
+  min-height: 44px;
+}
+.acct .provider-consent input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--green);
+}

@@ -21,7 +21,7 @@ export type Game = Omit<Snapshot, 'seats' | 'ledger'> & {
 }
 export type Move =
   | Action
-  | { type: 'join'; name: string; colour: Colour; company?: string }
+  | { type: 'join'; mark?: Seat['mark']; name: string; colour: Colour; company?: string }
   | { type: 'expire' }
   | { type: 'timeout' }
 export interface Context {

@@ -156,6 +156,9 @@ function nextRoyalty(code: string) {
 
 it('serves a health check, filters origins and never serves source material', async () => {
   expect(await (await fetch(url + '/health')).json()).toMatchObject({ ok: true })
+  const version = await fetch(url + '/version')
+  expect(version.headers.get('cache-control')).toBe('no-store')
+  expect(await version.json()).toEqual({ version: (await import('../package.json')).default.version })
   const forwarded = await fetch(url + '/health', { headers: { 'X-Forwarded-For': '192.0.2.1' } })
   expect(await forwarded.json()).toEqual({ ok: true })
   for (const resource of ['refs/01-board.webp', 'King-Oil-Discs.mjs', '.local/king.sqlite'])

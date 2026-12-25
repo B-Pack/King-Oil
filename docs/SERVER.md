@@ -11,7 +11,7 @@ Run `pnpm build` once and `pnpm start` from the repository root with Node 24. Re
 | `ALLOWED_ORIGINS` | empty | Comma-separated list of exact browser origins with scheme and optional port. No wildcards or paths. |
 | `PUBLIC_WEB_URL` | empty | The site's origin is used when `ALLOWED_ORIGINS` is empty. A repository subpath is permitted in this URL. |
 | `RESEND_API_KEY` | unset | Optional server secret for verification and password recovery. Never pass it to the web build. |
-| `ACCOUNT_EMAIL_FROM` | unset | Verified sender address. Production registration and recovery require both settings. See [accounts](ACCOUNTS.md). |
+| `ACCOUNT_EMAIL_FROM` | unset | Verified sender address. Production email registration and recovery require both settings. See [accounts](ACCOUNTS.md). |
 | `NODE_ENV` | unset | Set to `production` to require an explicit origin allowlist or public web URL. |
 
 Local development also accepts same-origin and originless handshakes for browser and scripted tests. Production rejects absent or unlisted handshake origins even when Host matches. A reverse proxy must forward the original browser Origin, HTTP polling and WebSocket upgrades to the configured socket path. The browser bundle must connect to the corresponding API origin and socket path. The local HTTP server does not terminate TLS. Production-mode tests use loopback sockets only.
@@ -20,7 +20,7 @@ Health returns `{"ok":true}`. Outside production a direct loopback request can a
 
 ## Authority and recovery
 
-A code invites players into a lobby for two to four seats. The shared host and each human receive distinct 256-bit bearer credentials. Computers have no credentials. Solo creates a private room with a single human credential. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Loss of the only copy of a credential requires a new seat during setup or a new room after play starts.
+A code invites players into a lobby for two to four seats. The shared host and each human receive distinct 256-bit bearer credentials. Computers have no credentials. Solo creates a private room with a single human credential. Only digests are stored server-side. Treat browser storage as sensitive. The same credential can resume a role in multiple tabs. Removing a lobby player revokes their credential and all their open sessions. Guests and hosts need their original credential. A previously bound account can [move a player seat](ACCOUNTS.md#move-an-active-game).
 
 The server validates origin, payload, role, phase, revision and target. There is a limit of 60 access requests per IP per minute and 80 messages per socket per five seconds. A preview clears on cancellation, committed play, source disconnect or after 15 seconds. It has no ledger entry and never samples a well. The server prunes rooms after seven days without activity or a connected client.
 
@@ -45,3 +45,10 @@ To restore, stop the game process. Preserve the original database and any matchi
 ## Verification
 
 `pnpm exec vitest run packages/engine apps/server` runs the domain and live Socket.IO tests. These include all four depth outcomes with fixed test inputs, real disc lookup, concurrent writes, target validation, revocation, private views, restart, late posting failure with rollback, and recovery from an online backup. The suite also exercises clock recovery, active-seat acknowledgements, private trade offers, bankrupt estates and both game endings. During shutdown the server clears timers, closes Socket.IO, drops unfinished browser connections after one second and closes SQLite. See [verification](TESTING.md).
+
+## Displays, transfers and identity
+
+- `GET /version` returns the running package version with caching disabled. Keep the health probe on `GET /health`.
+- A host snapshot contains `watchCode`. Supply it to socket access as `{type: "watch", code}`. The returned viewer snapshot substitutes the TV code for the join code. No credential is issued. Viewers can reconnect with the TV code, including after a process restart.
+- `POST /account/games` requires an authenticated bearer and returns that player's active seat labels. Socket access `{type: "recover", code}` requires the owning account in handshake auth. Listen for `transferred` to discard the replaced credential. The account and seat token are separate.
+- Use [social endpoints](SOCIAL.md) and [provider setup](PROVIDERS.md) for optional accounts. Set `PUBLIC_API_URL` on the server to the canonical HTTPS API origin for callbacks. Google requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Steam linking requires `STEAM_LINK_ENABLED=true`, and discovery also needs `STEAM_WEB_API_KEY`.

@@ -807,3 +807,171 @@ test('signing in during play keeps a finished game in history and removes the re
     await stop()
   }
 })
+
+async function signIn(p: Page, name: string, create = true) {
+  await p.goto(origin)
+  await p.getByTestId('account-open').tap()
+  if (create) await p.getByTestId('account-register').tap()
+  await p.getByTestId('account-email').fill(name + '@example.com')
+  await p.getByTestId('account-password').fill('Private test only ' + name)
+  await p.getByTestId('account-submit').tap()
+  await expect(p.getByTestId('account-history')).toBeVisible()
+}
+
+test('profiles, friends and invitations link an active player to a new device', async ({ browser }, info) => {
+  const stop = await start(info.outputPath('social.sqlite'))
+  const [a, b, other] = await Promise.all([1, 2, 3].map(() => browser.newPage(pocket)))
+  const host = io(origin, { transports: ['websocket'], reconnection: false })
+  const errors: string[] = []
+  for (const p of [a, b, other]) p.on('pageerror', (e) => errors.push(e.message))
+  const done = (p: Page) => p.getByRole('button', { name: 'Done', exact: true }).tap()
+  try {
+    const tv: Reply = await host.timeout(8000).emitWithAck('access', { type: 'create', publicCash: false })
+    if (!tv.ok || !tv.snapshot) throw new Error('Host creation failed.')
+    const code = tv.snapshot.code
+    await signIn(a, 'rowan')
+    await a.getByTestId('tab-Friends').tap()
+    await a.getByTestId('social-profile').tap()
+    await a.getByTestId('profile-nickname').fill('Rowan')
+    await a.getByTestId('profile-company').fill('Prairie Oil')
+    await a.getByRole('button', { name: 'sun logo' }).tap()
+    await a.getByTestId('profile-leaderboard').check()
+    await a.getByTestId('profile-presence').check()
+    await capture(a, 'profile')
+    await a.getByTestId('profile-save').tap()
+    const friendCode = await a.getByTestId('friend-code').innerText()
+    await signIn(b, 'clara')
+    await b.getByTestId('tab-Friends').tap()
+    await b.getByTestId('friend-input').fill(friendCode)
+    await b.getByTestId('friend-request').tap()
+    await expect(b.getByText('Friend request sent.')).toBeVisible()
+    await a.getByTestId('friends-refresh').tap()
+    await a.getByTestId('friend-accept').tap()
+    await expect(a.getByText('Manage', { exact: true })).toBeVisible()
+    await done(a)
+    await a.goto(origin + '/#/join/' + code)
+    await expect(a.getByLabel('Player name')).toHaveValue('Rowan')
+    await expect(a.getByLabel('Company name')).toHaveValue('Prairie Oil')
+    await expect(a.getByRole('button', { name: 'sun logo' })).toHaveAttribute('aria-pressed', 'true')
+    await a.getByRole('button', { name: 'Join room' }).tap()
+    await a.getByTestId('ready').tap()
+    await a.getByLabel('Settings', { exact: true }).tap()
+    await a.getByTestId('account-open').tap()
+    await a.getByTestId('tab-Friends').tap()
+    await a.getByTestId('friend-invite').tap()
+    await expect(a.getByText('Cancel invite')).toBeVisible()
+    await b.getByTestId('friends-refresh').tap()
+    await expect(b.getByTestId('friend-join')).toBeVisible()
+    await capture(b, 'friend-invitation')
+    await b.getByTestId('friend-join').tap()
+    await expect(b.getByLabel('Room code')).toHaveValue(code)
+    await b.getByLabel('Player name').fill('Clara')
+    await b.getByLabel('blue', { exact: true }).tap()
+    await b.getByRole('button', { name: 'Join room' }).tap()
+    await b.getByTestId('ready').tap()
+    await a.getByTestId('social-scores').tap()
+    await expect(a.getByTestId('account-history')).toContainText(/Wins/i)
+    await capture(a, 'leaderboard')
+    await done(a)
+    await a.getByTestId('start').tap()
+    await expect(a.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+    await signIn(other, 'rowan', false)
+    await other.getByTestId('move-seat').tap()
+    await capture(other, 'transfer')
+    await other.getByTestId('confirm-transfer').tap()
+    await expect(other.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
+    await expect(a.getByText('Your seat was moved to another device.')).toBeVisible()
+    await expect(a.getByTestId('play-solo')).toBeVisible()
+    expect(await a.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
+    await expect(other.getByTestId('cash')).toHaveText('$80,000')
+    await other.reload()
+    await expect(other.getByTestId('cash')).toHaveText('$80,000')
+    expect(errors).toEqual([])
+  } finally {
+    host.disconnect()
+    await Promise.all([a, b, other].map((p) => p.close()))
+    await stop()
+  }
+})
+
+test('two TVs, four touch controllers, spectator reconnect and synchronized animation audio', async ({
+  browser,
+}, info) => {
+  test.setTimeout(360000)
+  const stop = await start(info.outputPath('display.sqlite'))
+  const tv = await browser.newPage({ viewport: { width: 1360, height: 850 } })
+  const view = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const players = await Promise.all(['red', 'blue', 'yellow', 'white'].map(() => browser.newPage(pocket)))
+  const errors: string[] = []
+  const all = [tv, view, ...players]
+  for (const p of all) {
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.setDefaultTimeout(45000)
+  }
+  try {
+    await tv.addInitScript(() => {
+      const original = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof original>) {
+        if (this.buffer?.duration && this.buffer.duration > 10)
+          document.body.dataset.effects = String(1 + Number(document.body.dataset.effects ?? 0))
+        return original.apply(this, args)
+      }
+    })
+    await tv.goto(origin)
+    await tv.getByRole('button', { name: 'Host game' }).click()
+    const room = (await tv.getByTestId('room-code').innerText()).trim()
+    await tv.getByTestId('share-tv').click()
+    const code = await tv.getByTestId('watch-code').innerText()
+    expect(code).toHaveLength(8)
+    await capture(tv, 'share-tv')
+    await view.goto(origin + '/#/watch')
+    await view.getByLabel('TV code').fill(code)
+    await view.getByTestId('open-watch').click()
+    await expect(view.getByTestId('watching')).toBeVisible({ timeout: 45000 })
+    await expect(tv.getByTestId('viewer-count')).toHaveText('1')
+    await expect(view.getByTestId('share-tv')).toHaveCount(0)
+    const colours = ['red', 'blue', 'yellow', 'white']
+    for (const [i, p] of players.entries()) {
+      await p.goto(origin + '/#/join/' + room)
+      await p.getByLabel('Player name').fill(['Clara', 'Wyatt', 'Rowan', 'Reese'][i])
+      await p.getByLabel(colours[i], { exact: true }).tap()
+      await p.getByRole('button', { name: 'Join room' }).tap()
+      await p.getByTestId('ready').tap()
+    }
+    await expect(view.locator('.roster>div')).toHaveCount(4)
+    await expect(view.getByRole('button', { name: 'Start game' })).toHaveCount(0)
+    await view.reload()
+    await expect(view.getByTestId('watching')).toBeVisible({ timeout: 45000 })
+    expect(await view.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
+    const lobbyCues = Number(await tv.locator('body').getAttribute('data-effects'))
+    await players[0].getByTestId('start').tap()
+    await expect(view.getByTestId('tv-turn')).toBeVisible({ timeout: 40000 })
+    await expect
+      .poll(() => tv.locator('body').getAttribute('data-effects').then(Number))
+      .toBeGreaterThan(lobbyCues)
+    const actor = await Promise.race(
+      players.map(async (p) => {
+        await p.getByTestId('continue').waitFor()
+        return p
+      }),
+    )
+    await actor.getByTestId('continue').tap()
+    await actor.locator('[data-testid^=plot-]').first().tap()
+    await expect(view.getByText('Choosing a first property.')).toBeVisible()
+    await expect(view.getByTestId('inspect')).toContainText('Plot', { timeout: 30000 })
+    await expect(view.getByRole('button', { name: 'Pause' })).toHaveCount(0)
+    await expect(view.getByRole('button', { name: 'Stop watching' })).toBeVisible()
+    await capture(view, 'watch-live')
+    await tv.getByRole('button', { name: 'Mute', exact: true }).click()
+    const muted = await tv.locator('body').getAttribute('data-effects')
+    await actor.getByTestId('buy').tap()
+    await expect(view.getByText(/bought plot/).first()).toBeVisible({ timeout: 30000 })
+    expect(await tv.locator('body').getAttribute('data-effects')).toBe(muted)
+    await expect(view.getByTestId('continue')).toHaveCount(0)
+    await expect(actor.getByTestId('continue')).toBeEnabled()
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all(all.map((p) => p.close()))
+    await stop()
+  }
+})

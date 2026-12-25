@@ -1,15 +1,17 @@
 {
   "name": "@king/server",
   "private": true,
+  "version": "0.4.0",
   "type": "module",
   "dependencies": {
     "@king/config": "workspace:*",
-    "@king/protocol": "workspace:*",
     "@king/engine": "workspace:*",
-    "zod": "^4.3.6",
-    "socket.io": "^4.8.3",
+    "@king/protocol": "workspace:*",
     "express": "^5.2.1",
-    "tsx": "^4.21.0"
+    "jose": "^6.3.1",
+    "socket.io": "^4.8.3",
+    "tsx": "^4.21.0",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/express": "^5.0.6"

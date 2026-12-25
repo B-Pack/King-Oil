@@ -1,8 +1,9 @@
 import { oilOdds } from './drilling'
+import { viewer, type Session } from './store'
 import { z } from 'zod'
 import { bidStep, supply } from '@king/config'
-import type { Game } from '@king/engine'
-import type { LedgerRow, Snapshot } from '@king/protocol'
+import { host, type Game } from '@king/engine'
+import { companyMarks, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
   .string()
@@ -23,10 +24,20 @@ const speed = z.enum(['normal', 'fast'])
 const player = {
   name: label.max(24),
   company: label.max(40).optional(),
+  mark: z.enum(companyMarks).optional(),
   colour: z.enum(['red', 'blue', 'yellow', 'white']),
 }
 export const access = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('create'), publicCash: z.boolean() }),
+  z.strictObject({
+    type: z.literal('watch'),
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z2-9]{8}$/),
+  }),
+  z.strictObject({ type: z.literal('recover'), code }),
   z.strictObject({
     type: z.literal('resume'),
     code,
@@ -90,14 +101,19 @@ export const preview = z.strictObject({ plot, siteId: siteId.optional() }).nulla
 // Explicit projection. Never serialize the aggregate or merge auth/session objects.
 export function snapshot(
   game: Game,
-  actor: string,
+  { actor, watchCode }: Pick<Session, 'actor' | 'watchCode'>,
   connected: ReadonlySet<string>,
   ledger: LedgerRow[],
+  viewers: number,
 ): Snapshot {
   const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
   const finished = phase === 'finished' && !game.hold
   return {
-    code,
+    // A viewer sees only the watch invitation, never the player join code.
+    code: actor === viewer ? watchCode! : code,
+    viewer: actor === viewer || undefined,
+    viewers,
+    watchCode: actor === host ? watchCode : undefined,
     solo: game.solo,
     drilling: game.drilling ?? 'hard',
     odds: oilOdds(game),
@@ -127,19 +143,22 @@ export function snapshot(
     offer: offer && (actor === offer.seller || actor === offer.buyer) ? offer : null,
     ledger,
     report: finished ? game.report : null,
-    seats: game.seats.map(({ id, name, company, colour, ready, cash, plots, eliminated, unpaid, bot }) => ({
-      bot,
-      id,
-      name,
-      company,
-      colour,
-      ready,
-      plots,
-      eliminated,
-      unpaid,
-      connected: !!bot || connected.has(id),
-      cash: publicCash || id === actor || finished ? cash : null,
-    })),
+    seats: game.seats.map(
+      ({ id, name, company, mark, colour, ready, cash, plots, eliminated, unpaid, bot }) => ({
+        bot,
+        id,
+        name,
+        company,
+        mark,
+        colour,
+        ready,
+        plots,
+        eliminated,
+        unpaid,
+        connected: !!bot || connected.has(id),
+        cash: publicCash || id === actor || finished ? cash : null,
+      }),
+    ),
     strikes: game.strikes.map(({ siteId, seatId, cost, outcome, at, capped }) => ({
       siteId,
       seatId,

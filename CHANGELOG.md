@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 · Milestones 5 and 6
+
+- Added a separate spectator code and QR, live viewer count, synchronized displays and account-based transfers of active human seats.
+- Added 14 original sound effects timed to shared game actions. Muting, pausing and skipping stop pending sounds.
+- Added six company logos, saved profiles, friend requests, blocking, time-limited lobby invitations, optional presence, personal stats and opt-in friend rankings.
+- Added optional Google sign-in and Steam discovery. Credentials stay on the server. See [operator setup](docs/PROVIDERS.md).
+- Exposed the running server version at `GET /version` and the web version in the `king-oil-version` HTML meta tag. The existing health check keeps its previous format.
+
 ## Milestone 4 · Turn controls and game history
 
 - Added playable 3D phone controls, turn following, quiet browsing with a return banner, plot zoom, remembered drill selections and recent turn summaries.
