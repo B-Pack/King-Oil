@@ -21,7 +21,8 @@ The [calibration report](CALIBRATION.md) covers the measurements and per-plot di
 - Two test accounts save a profile, exchange a friend request, invite a player into a shared game and use a third device to take control. The old controller loses access. Server tests also cover blocking, score privacy, opt-in presence, shared proxy limits and invitation checks.
 - Google and Steam tests use controlled provider responses. Email tests intercept messages. No live mail, identity or friend-list service is needed for these checks.
 - A separate Linux WebKit 27.2 run with a touch viewport verified profile setup, joining a game and reload. Account layout had no horizontal overflow at 320, 375 and 430 CSS pixels. Chromium rendered the spectator WebGL canvas at 3840 × 2160 with no horizontal overflow. These runs used emulation and software rendering.
-- The local Docker build reached a storage limit before producing an image. Verify both native builds and smoke tests on the tagged [Actions run](https://github.com/B-Pack/King-Oil/actions). Check the running service separately.
+- The local Docker build reached a storage limit. The [tagged Actions run](https://github.com/B-Pack/King-Oil/actions/runs/51810572720) passed native AMD64 and ARM64 builds. Both images passed health, package version, origin filtering, SQLite room creation, polling and WebSocket resume. The published manifest was independently checked with `docker buildx imagetools inspect ghcr.io/b-pack/king-oil-server:v0.4.0`.
+- The clean source archive passed frozen installation, production build, HTTP health and serving the app. Isolated browser checks with the new production web build passed the origin policy, sound loading, polling fallback, decoding the TV QR and opening a second display. The previous Pages bundle at `eca3426` could also host, join with two players, draw the first buyer, purchase and reload against v0.4.0. These checks used a disposable local API.
 
 ## Automated coverage
 

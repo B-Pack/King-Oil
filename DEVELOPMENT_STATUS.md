@@ -2,12 +2,13 @@
 
 ## Milestone 6 · Profiles, friends and sound · v0.4.0
 
-The `milestone-5-6` branch builds on `f7eee5f`. [Milestone 4 PR #3](https://github.com/B-Pack/King-Oil/pull/3) merged and the preceding release was `server-v0.3.0`.
+[PR #4](https://github.com/B-Pack/King-Oil/pull/4) proposes `milestone-5-6` against `main` from `f7eee5f`. [Milestone 4 PR #3](https://github.com/B-Pack/King-Oil/pull/3) merged and the preceding release was `server-v0.3.0`.
 
 - [Friends](docs/SOCIAL.md) includes saved names and company logos, codes, requests, blocking, lobby invites, private statistics and optional presence and rankings. The server derives results from the player's finished history.
 - [Provider setup](docs/PROVIDERS.md) describes optional Google sign-in and linking, Steam linking and discovery. Discovery requires both users to opt in. Provider tests use fixtures. No real credentials or provider configuration changes are included.
 - The browser schedules 14 sound effects against the shared game clock. Test the spinner, deed, drill, cash and gavel after a browser gesture. Mute is local. Visible shared displays can each play sounds.
-- The release version is 0.4.0. For publication check the [workflow runs](https://github.com/B-Pack/King-Oil/actions) for `server-v0.4.0`. The server image, a downstream VPS update and the static website are separate steps. Verify each independently using the [release guide](docs/DEPLOYMENT.md).
+- [Release workflow 51810572720](https://github.com/B-Pack/King-Oil/actions/runs/51810572720) passed for `server-v0.4.0` at `cb0ef5d`. Both native image smoke tests passed. The published image `ghcr.io/b-pack/king-oil-server:v0.4.0` contains Linux AMD64 and ARM64. Registry inspection confirmed digest `sha256:49ef1d2fd811b2db71fd39e9c60f8ddac8499673da93bb528fbdf9e16046771e`.
+- At publication the public API still returned 404 for `/version`, and the website served the previous bundle. Check the [running API](https://oil-api.packfam.ca/version) and the [web page](https://oil.packfam.ca) before assuming an update or making a new release. See the [release guide](docs/DEPLOYMENT.md). No manual VPS or Pages change was part of this publication.
 
 ## Milestone 5 · Spectators, controller recovery and testing
 
