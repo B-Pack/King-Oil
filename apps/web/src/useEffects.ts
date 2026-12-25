@@ -1,0 +1,123 @@
+import { useEffect, useRef } from 'react'
+import type { Snapshot } from '@king/protocol'
+import { clips, cues } from './cues'
+import { now } from './session'
+import source from './effects.mp3'
+
+// One context per page. Audio is optional and never gates a game command.
+export function useEffects(
+  room: Snapshot | null,
+  muted: boolean,
+  reduced: boolean,
+  duration: number,
+  skipped: number,
+) {
+  const audio = useRef<AudioContext | null>(null)
+  const buffer = useRef<Promise<AudioBuffer> | null>(null)
+  const playing = useRef(new Set<AudioBufferSourceNode>())
+  const sequence = useRef(0)
+  const previous = useRef<Snapshot | null>(null)
+  const stop = () => {
+    sequence.current++
+    for (const sound of playing.current) sound.stop()
+    playing.current.clear()
+  }
+  useEffect(() => {
+    if (!window.AudioContext) return
+    function unlock() {
+      try {
+        const ctx = (audio.current ??= new AudioContext())
+        if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+        if (!buffer.current) {
+          buffer.current = fetch(source)
+            .then((r) => r.arrayBuffer())
+            .then((b) => ctx.decodeAudioData(b))
+          void buffer.current.catch(() => {
+            buffer.current = null
+          })
+        }
+      } catch {
+        /* Audio can be unavailable on a locked device. */
+      }
+    }
+    const hide = () => {
+      if (document.hidden) stop()
+    }
+    const inputs = ['pointerdown', 'touchend', 'keydown']
+    for (const event of inputs) window.addEventListener(event, unlock, { passive: true })
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      stop()
+      for (const event of inputs) window.removeEventListener(event, unlock)
+      document.removeEventListener('visibilitychange', hide)
+      void audio.current?.close().catch(() => {})
+      audio.current = null
+      buffer.current = null
+    }
+  }, [])
+  useEffect(() => {
+    const last = previous.current
+    previous.current = room
+    if (
+      !room ||
+      room.paused ||
+      room.skipping ||
+      muted ||
+      document.hidden ||
+      (room.hold?.kind === 'drill' && room.hold.at === skipped)
+    ) {
+      stop()
+      return
+    }
+    const fresh = last?.code !== room.code
+    if (!fresh && last.revision === room.revision) return
+    const entry = room.activity?.at(-1)
+    const inLobby = room.phase === 'lobby'
+    if (inLobby && (!fresh || room.viewer || room.revision > 1)) return
+    if (!inLobby && !room.hold && entry?.revision !== room.revision) return
+    if (!fresh && room.hold && last.hold?.at === room.hold.at && last.hold.kind === room.hold.kind) return
+    const at = inLobby ? now() : (room.hold?.at ?? entry?.at)
+    if (!at || now() - at > 1200 || (fresh && !inLobby && room.hold?.kind !== 'drawOrder')) return
+    stop()
+    if (
+      document.querySelector('[data-browsing="true"]') &&
+      !document.querySelector('.mobile-board,.solo.split')
+    )
+      return
+    const ctx = audio.current
+    const pending = buffer.current
+    const key = sequence.current
+    if (!ctx || !pending) return
+    void pending
+      .then((data) => {
+        if (key !== sequence.current || ctx.state !== 'running') return
+        for (const { clip, delay, rate } of cues(room, duration, reduced)) {
+          const [offset, total] = clips[clip]
+          const time = delay - (now() - at) / 1000
+          const missed = Math.max(0, -time - 0.09) * rate
+          const length = clip === 'drill' ? Math.min(total, (duration / 2000) * rate) : total
+          if (missed >= length) continue
+          const sound = ctx.createBufferSource()
+          const gain = ctx.createGain()
+          sound.buffer = data
+          sound.playbackRate.value = rate
+          const start = ctx.currentTime + Math.max(0, time)
+          const end = start + (length - missed) / rate
+          const level = clip === 'drill' || clip === 'bell' ? 0.22 : 0.42
+          gain.gain.setValueAtTime(level, start)
+          gain.gain.setValueAtTime(level, Math.max(start, end - 0.05))
+          gain.gain.linearRampToValueAtTime(0, end)
+          sound.connect(gain).connect(ctx.destination)
+          sound.onended = () => {
+            playing.current.delete(sound)
+            sound.disconnect()
+            gain.disconnect()
+          }
+          sound.start(start, offset + missed, length - missed)
+          sound.stop(end)
+          playing.current.add(sound)
+        }
+      })
+      .catch(() => {})
+  }, [room, muted, skipped, reduced, duration])
+}

@@ -19,19 +19,22 @@ export function nextComputer(game: Game) {
   )?.id
 }
 
+const normalStep = 3000
+
 export function computerDelay(game: Game, now: number) {
   if (game.skipping && !game.auction && !game.offer) return 35
   const fast = game.botSpeed === 'fast'
   if (!game.hold) {
-    if (game.auction) return fast ? 500 : 1000
-    return fast ? 270 : 750
+    if (!fast) return normalStep
+    return game.auction ? 500 : 270
   }
-  // Give the click, card or plunger time to finish on every display. This
-  // delay applies only to the computer's own acknowledgements.
+
+  // A computer confirms only its own result. Preserve longer animations
+  // without shortening a normal step after a pause, reconnect or speed change.
   const { kind, at } = game.hold
-  let duration = fast ? 700 : 1550
+  let duration = fast ? 700 : normalStep
   if (kind === 'drawOrder') duration = 3500
   if (kind === 'drill') duration = fast ? 2300 : 5800
-  if (kind === 'card') duration = fast ? 1050 : 2300
-  return Math.max(400, at + duration - now)
+  if (fast && kind === 'card') duration = 1050
+  return Math.max(fast ? 400 : normalStep, at + duration - now)
 }

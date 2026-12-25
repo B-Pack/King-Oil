@@ -1,0 +1,131 @@
+.titlecard .home-tools,
+.table-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 0.75em;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.45em;
+}
+.home-tools .plain,
+.table-links button,
+.share-tv button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--green);
+  font-weight: 700;
+  line-height: 1.1;
+  min-height: 40px;
+  margin: 0;
+  font-size: max(14px, 0.9em);
+}
+.home-tools .plain {
+  font-size: max(13px, 0.86em);
+}
+.home-tools .plain:hover,
+.table-links button:hover,
+.share-tv button:hover {
+  text-decoration: underline;
+}
+.table-links {
+  justify-content: space-around;
+}
+.table-links button span,
+.watch-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.table-links button span {
+  border-radius: 6px;
+  background: #123b3012;
+  padding: 4px 7px;
+}
+.share-tv {
+  background: #fffcf0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  position: relative;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 9px 22px 9px 9px;
+  text-align: left;
+  font-size: 0.9em;
+}
+.share-tv img {
+  width: min(34%, 116px);
+  height: auto;
+}
+.share-tv b {
+  display: block;
+  font:
+    700 1.7em/1.2 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.share-tv > button {
+  position: absolute;
+  right: 4px;
+  top: 0;
+}
+.watch-live {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #92411b;
+}
+.watch-entry p {
+  font-size: 16px;
+  margin: 1em 0 1.3em;
+}
+.tv-panel .roster strong > svg {
+  vertical-align: -0.14em;
+  margin-right: 4px;
+}
+.ph-settings {
+  position: relative;
+}
+.new-social {
+  background: #b6371c;
+  color: white;
+  font:
+    700 13px/20px 'DM Sans',
+    sans-serif;
+  border-radius: 50px;
+  min-width: 20px;
+  text-align: center;
+}
+.ph-settings .new-social {
+  position: absolute;
+  right: 0;
+  top: 1px;
+  display: block;
+}
+.join .company-picker {
+  margin-bottom: 0.9em;
+}
+.company-picker div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.company-picker button {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid #785d3855;
+  min-height: 40px;
+  background: #fffbee99;
+}
+.company-picker button[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--paper);
+}
+.company-picker legend {
+  margin: 0 0 5px;
+}

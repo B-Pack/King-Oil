@@ -14,7 +14,7 @@ Computer seats are server identities without credentials. The host can add or ch
 
 ## Optional accounts
 
-Account authentication is separate from recovery of the current seat. Use HTTPS. Keep email credentials on the server. Protect the database and backups as personal information. Development without a sender allows fictional test registrations only on an isolated database. Never promote that database to production. Production requires a configured sender for new accounts and recovery. See [account details and retention considerations](ACCOUNTS.md).
+A signed-in player can transfer only a seat bound to that account. Recovery rotates the seat token and invalidates prior controllers. Keep TV codes private to spectators. Anyone with the code can watch until the room expires. Use HTTPS. Keep email credentials on the server. Protect the database and backups as personal information. Development without a sender allows fictional test registrations only on an isolated database. Never promote that database to production. Production requires a configured sender for email registration and password resets. Enable [identity providers](PROVIDERS.md) separately. Keep secrets and callback query strings out of logs. Friend presence, leaderboards and discovery default to private. See [account details and retention considerations](ACCOUNTS.md).
 
 ## Files and release checks
 

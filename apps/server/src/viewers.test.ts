@@ -1,0 +1,346 @@
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync, backup } from 'node:sqlite'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { io, type Socket } from 'socket.io-client'
+import type { Access, Action, ClientEvents, Preview, ServerEvents, Snapshot } from '@king/protocol'
+import type { Game } from '@king/engine'
+import { createGameServer } from './server'
+import * as computers from './computers'
+
+type Client = Socket<ServerEvents, ClientEvents>
+let directory: string,
+  path: string,
+  url: string,
+  db: DatabaseSync,
+  server: ReturnType<typeof createGameServer>
+const sockets: Client[] = []
+
+async function start() {
+  server = createGameServer(path)
+  server.http.listen(0, '127.0.0.1')
+  await once(server.http, 'listening')
+  const address = server.http.address()
+  if (!address || typeof address === 'string') throw Error('Missing local port')
+  url = 'http://127.0.0.1:' + address.port
+  db = new DatabaseSync(path)
+}
+
+beforeEach(async () => {
+  vi.stubEnv('RESEND_API_KEY', '')
+  vi.stubEnv('ACCOUNT_EMAIL_FROM', '')
+  directory = mkdtempSync(join(tmpdir(), 'king-oil-views-'))
+  path = join(directory, 'room.sqlite')
+  await start()
+})
+
+async function stop() {
+  for (const socket of sockets.splice(0)) socket.disconnect()
+  db.close()
+  await server.close()
+}
+
+afterEach(async () => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+  await stop()
+  rmSync(directory, { recursive: true, force: true })
+})
+
+async function account(route: string, body: object, token?: string) {
+  const result = await fetch(url + '/account/' + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    body: JSON.stringify(body),
+  })
+  expect(result.ok).toBe(true)
+  return result.json()
+}
+const signIn = async (email: string, route = 'register'): Promise<string> =>
+  (await account(route, { email, password: 'test only phrase' })).token
+
+function connect(login?: string) {
+  const socket: Client = io(url, {
+    forceNew: true,
+    reconnection: false,
+    auth: { account: login },
+    transports: ['websocket'],
+    ackTimeout: 3000,
+  })
+  sockets.push(socket)
+  return socket
+}
+
+async function enter(request: Access, login?: string) {
+  const socket = connect(login)
+  let room: Snapshot
+  const previews: Preview[] = []
+  socket.on('snapshot', (value) => {
+    room = value
+  })
+  socket.on('preview', (value) => previews.push(value))
+  const result = await socket.emitWithAck('access', request)
+  if (!result.ok || !result.snapshot) throw Error('Unable to join test game.')
+  room = result.snapshot
+  const sync = async () => {
+    // An acknowledgement follows any pending messages on this socket.
+    await socket.emitWithAck('clock')
+    return room
+  }
+  return {
+    socket,
+    previews,
+    sync,
+    seat: result.seatId,
+    token: result.token,
+    initial: result.snapshot,
+    async move(action: Action) {
+      const { revision } = await sync()
+      const reply = await socket.emitWithAck('command', { revision, action, id: randomUUID() })
+      expect(reply).toEqual({ ok: true, revision: revision + 1 })
+      return room
+    },
+  }
+}
+
+it('keeps multiple watch displays synchronized and read-only at a full four-player table', async () => {
+  const tv = await enter({ type: 'create', publicCash: false })
+  const { code, watchCode } = tv.initial
+  expect(watchCode).toMatch(/^[A-Z2-9]{8}$/)
+  const watch = { type: 'watch', code: watchCode! } as const
+  const screen = await enter(watch)
+  expect(screen.token).toBeUndefined()
+  expect(screen.seat).toBeUndefined()
+  expect(screen.initial).toMatchObject({ code: watchCode, viewer: true, viewers: 1, seats: [], ledger: [] })
+  expect(screen.initial.watchCode).toBeUndefined()
+  expect((await connect().emitWithAck('access', { type: 'watch', code })).ok).toBe(false)
+  expect(
+    (
+      await connect().emitWithAck('access', {
+        type: 'join',
+        code: watchCode!,
+        colour: 'red',
+        name: 'Visitor',
+      })
+    ).ok,
+  ).toBe(false)
+  const players = []
+  for (const colour of ['red', 'blue', 'yellow', 'white'] as const) {
+    const player = await enter({ type: 'join', colour, name: colour, code, mark: 'bolt' })
+    expect(player.initial.watchCode).toBeUndefined()
+    await player.move({ type: 'ready', ready: true })
+    players.push(player)
+  }
+  const before = await screen.sync()
+  expect(before.seats).toHaveLength(4)
+  expect(before.seats.every((s) => s.cash === null && s.mark === 'bolt')).toBe(true)
+  expect(before.ledger).toEqual([])
+  expect(JSON.stringify(before)).not.toMatch(/settings|deck|token|cursor|digest|watchCode/)
+  expect(
+    await screen.socket.emitWithAck('command', {
+      revision: before.revision,
+      id: 'start',
+      action: { type: 'start' },
+    }),
+  ).toMatchObject({ ok: false })
+  const draw = await players[0].move({ type: 'start' })
+  const winner = players.find((p) => p.seat === draw.active)!
+  expect((await screen.sync()).hold).toEqual(draw.hold)
+  expect(
+    await screen.socket.emitWithAck('command', {
+      revision: draw.revision,
+      id: 'skip',
+      action: { type: 'continue' },
+    }),
+  ).toMatchObject({ ok: false })
+  await winner.move({ type: 'continue' })
+  screen.socket.emit('preview', { plot: 2 })
+  await screen.sync()
+  await tv.sync()
+  expect(tv.previews).toEqual([])
+  winner.socket.emit('preview', { plot: 1 })
+  await winner.sync()
+  const other = await enter(watch)
+  expect((await other.sync()).viewers).toBe(2)
+  expect(other.previews).toEqual([{ plot: 1 }])
+  const bought = await winner.move({ type: 'buy', plot: 1 })
+  for (const display of [tv, screen, other]) {
+    const next = await display.sync()
+    expect(next.hold).toEqual(bought.hold)
+    expect(next.code).toBe(display === tv ? code : watchCode)
+    expect(next.watchCode).toBe(display === tv ? watchCode : undefined)
+    expect(next.ledger).toEqual([])
+    expect(next.viewers).toBe(2)
+    expect(next.seats.every((s) => s.cash === null)).toBe(true)
+    expect(display.previews).toEqual([{ plot: 1 }, null])
+  }
+  expect(db.prepare('SELECT count(*) n FROM credentials').get()?.n).toBe(5)
+  expect(db.prepare('SELECT count(*) n FROM events WHERE action LIKE ?').get('%watch%')?.n).toBe(0)
+  expect(await tv.move({ type: 'pause', paused: true })).toMatchObject({ paused: true })
+  expect((await screen.sync()).paused).toBe(true)
+  other.socket.disconnect()
+  await expect.poll(async () => (await screen.sync()).viewers).toBe(1)
+  await stop()
+  await start()
+  expect((await enter(watch)).initial).toMatchObject({ paused: true, hold: bought.hold, code: watchCode })
+  expect((await enter({ type: 'resume', code, token: tv.token! })).initial.watchCode).toBe(watchCode)
+})
+
+it('does not touch abandoned games or schedule computer turns for viewers', async () => {
+  const tv = await enter({ type: 'create', publicCash: true })
+  const { code, watchCode } = tv.initial
+  await tv.move({ type: 'addBot', difficulty: 'easy' })
+  const human = await enter({ type: 'join', code, name: 'Ada', colour: 'red' })
+  await human.move({ type: 'ready', ready: true })
+  await human.move({ type: 'start' })
+  await stop()
+  await start()
+  const game: Game = JSON.parse(String(db.prepare('SELECT snapshot FROM rooms').get()!.snapshot))
+  game.active = game.seats.find((s) => s.bot)!.id
+  game.hold = null
+  const before = Date.now() - 50000
+  db.prepare('UPDATE rooms SET snapshot=?, touched=?').run(JSON.stringify(game), before)
+  const choose = vi.spyOn(computers, 'nextComputer')
+  const display = await enter({ type: 'watch', code: watchCode! })
+  expect((await display.sync()).seats[1].connected).toBe(false)
+  expect(choose).not.toHaveBeenCalled()
+  expect(db.prepare('SELECT touched FROM rooms').get()?.touched).toBe(before)
+  db.prepare('UPDATE rooms SET touched=0').run()
+  await stop()
+  await start()
+  expect(db.prepare('SELECT * FROM watch_codes').all()).toHaveLength(0)
+  expect((await connect().emitWithAck('access', { type: 'watch', code: watchCode! })).ok).toBe(false)
+})
+
+it('rotates only the bound account’s seat across devices and restores pending play from backup', async () => {
+  const accountA = await signIn('ada@example.org')
+  const accountB = await signIn('bea@example.org')
+  const tv = await enter({ type: 'create', publicCash: false }, accountB)
+  const { code, watchCode } = tv.initial
+  const screen = await enter({ type: 'watch', code: watchCode! }, accountB)
+  const a = await enter({ type: 'join', code, colour: 'red', name: 'Ada' }, accountA)
+  const b = await enter({ type: 'join', code, colour: 'blue', name: 'Bea' })
+  const old = { type: 'resume', code, token: a.token! } as const
+  // A second account may earn history, but cannot take over another owner's seat.
+  const second = await enter(old, accountB)
+  const recover = { type: 'recover', code } as const
+  expect((await account('games', {}, accountA)).games).toMatchObject([{ name: 'Ada', code }])
+  expect((await account('games', {}, accountB)).games).toEqual([])
+  for (const login of [undefined, accountB, 'x'.repeat(43)]) {
+    expect((await connect(login).emitWithAck('access', recover)).ok).toBe(false)
+  }
+  await a.move({ type: 'ready', ready: true })
+  await b.move({ type: 'ready', ready: true })
+  const draw = await a.move({ type: 'start' })
+  const winner = draw.active === a.seat ? a : b
+  await winner.move({ type: 'continue' })
+  for (const p of winner === a ? [a, b] : [b, a]) {
+    await p.move({ type: 'buy', plot: p === a ? 1 : 2 })
+    await p.move({ type: 'continue' })
+  }
+  const pending = await a.move({ type: 'offer', buyer: b.seat!, seller: a.seat!, plot: 1, price: 18500 })
+  expect((await screen.sync()).offer).toBeNull()
+  expect(pending.offer).toMatchObject({ price: 18500 })
+  const notifications = [a, second].map(
+    (p) => new Promise<void>((resolve) => p.socket.once('transferred', resolve)),
+  )
+  const replacement = await enter(recover, await signIn('ada@example.org', 'login'))
+  await Promise.all(notifications)
+  expect(replacement.seat).toBe(a.seat)
+  expect(replacement.token).not.toBe(a.token)
+  expect(replacement.initial).toEqual(pending)
+  for (const prior of [a, second]) {
+    expect(
+      (
+        await prior.socket.emitWithAck('command', {
+          id: 'old',
+          revision: pending.revision,
+          action: { type: 'cancelOffer' },
+        })
+      ).ok,
+    ).toBe(false)
+    expect((await prior.socket.emitWithAck('access', old)).ok).toBe(false)
+  }
+  await b.move({ type: 'accept' })
+  const receipt = await replacement.sync()
+  expect(receipt.hold?.kind).toBe('sale')
+  expect(receipt.ledger[0].amount).toBe(18500)
+  expect(await connect().emitWithAck('resumable', old)).toBe(false)
+  const copy = join(directory, 'restored.sqlite')
+  await backup(db, copy)
+  await stop()
+  path = copy
+  await start()
+  expect((await connect().emitWithAck('access', old)).ok).toBe(false)
+  const restored = await enter(recover, accountA)
+  expect(restored.initial.hold).toEqual(receipt.hold)
+  expect(restored.initial.ledger).toEqual(receipt.ledger)
+  expect(restored.token).not.toBe(replacement.token)
+  expect((await restored.move({ type: 'continue' })).ledger).toEqual(receipt.ledger)
+  expect((await enter({ type: 'watch', code: watchCode! })).initial.ledger).toEqual([])
+})
+
+it('upgrades older host saves and never converts history links into control without the original seat', async () => {
+  const login = await signIn('retro@example.org')
+  const tv = await enter({ type: 'create', publicCash: false })
+  const { code } = tv.initial
+  const phone = await enter({ type: 'join', code, colour: 'yellow', name: 'Retro' }, login)
+  db.exec('DROP TABLE seat_owners; DROP TABLE watch_codes')
+  await stop()
+  await start()
+  expect(db.prepare('SELECT * FROM account_players').all()).toHaveLength(1)
+  const recover = { type: 'recover', code } as const
+  expect((await connect(login).emitWithAck('access', recover)).ok).toBe(false)
+  const host = await enter({ type: 'resume', code, token: tv.token! })
+  expect(host.initial.watchCode).toHaveLength(8)
+  await enter({ type: 'resume', code, token: phone.token! }, login)
+  expect((await enter(recover, login)).seat).toBe(phone.seat)
+  await host.move({ type: 'remove', seatId: phone.seat! })
+  expect((await connect(login).emitWithAck('access', recover)).ok).toBe(false)
+  expect((await account('games', {}, login)).games).toEqual([])
+})
+
+it('keeps solo play private and denies expired account sessions and completed seat transfers', async () => {
+  const login = await signIn('solo@example.org')
+  const solo = await enter(
+    { type: 'solo', name: 'Sam', colour: 'red', mark: 'sun', bots: ['easy'], publicCash: false },
+    login,
+  )
+  expect(solo.initial.seats[0].mark).toBe('sun')
+  expect(solo.initial.watchCode).toBeUndefined()
+  expect(db.prepare('SELECT * FROM watch_codes').all()).toHaveLength(0)
+  const { code } = solo.initial
+  const recover = { type: 'recover', code } as const
+  const previous = connect(login)
+  await previous.emitWithAck('clock')
+  db.prepare('UPDATE account_sessions SET expires=0').run()
+  expect((await previous.emitWithAck('access', recover)).ok).toBe(false)
+  const current = await signIn('solo@example.org', 'login')
+  expect((await enter(recover, current)).seat).toBe(solo.seat)
+  db.exec("UPDATE rooms SET snapshot=json_set(snapshot,'$.phase','finished')")
+  expect((await connect(current).emitWithAck('access', recover)).ok).toBe(false)
+  expect((await account('games', {}, current)).games).toEqual([])
+})
+
+it('leaves the original phone connected and its token valid if seat transfer rolls back', async () => {
+  const login = await signIn('retry@example.org')
+  const tv = await enter({ type: 'create', publicCash: false })
+  const { code } = tv.initial
+  const phone = await enter({ type: 'join', code, colour: 'red', name: 'Alex' }, login)
+  const notice = vi.fn()
+  phone.socket.on('transferred', notice)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  // The room touch runs after updating the seat digest in the transaction.
+  db.exec(
+    "CREATE TRIGGER late_failure BEFORE UPDATE OF touched ON rooms BEGIN SELECT RAISE(ABORT,'test'); END;",
+  )
+  expect((await connect(login).emitWithAck('access', { type: 'recover', code })).ok).toBe(false)
+  db.exec('DROP TRIGGER late_failure')
+  expect(error).toHaveBeenCalledWith('Could not process a game request.')
+  await phone.move({ type: 'ready', ready: true })
+  expect(notice).not.toHaveBeenCalled()
+  expect((await enter({ type: 'resume', code, token: phone.token! })).seat).toBe(phone.seat)
+})

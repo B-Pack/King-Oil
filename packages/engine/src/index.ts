@@ -538,11 +538,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         case 'addBot':
         case 'join': {
           check(seats.length < 4, 'This room is full.')
-          let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'bot'>
+          let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'mark' | 'bot'>
           if (move.type === 'join') {
             check(!game.solo || seats.length === 0, 'Solo games cannot be joined.')
             const { name, colour, company } = move
-            seat = { id: actor, name, colour, company }
+            seat = { id: actor, name, colour, company, mark: move.mark }
           } else {
             check(actor === host && ctx.newSeatId, 'Only the host may add computers.')
             check(seats.filter((s) => s.bot).length < 3, 'Leave a seat for a human player.')

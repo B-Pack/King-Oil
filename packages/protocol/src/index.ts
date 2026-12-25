@@ -2,7 +2,10 @@ export type Colour = 'red' | 'blue' | 'yellow' | 'white'
 export type Outcome = 'shallow' | 'medium' | 'deep' | 'dry'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export type BotSpeed = 'normal' | 'fast'
+export const companyMarks = ['derrick', 'drop', 'star', 'sun', 'bolt', 'crown'] as const
+export type CompanyMark = (typeof companyMarks)[number]
 export interface Seat {
+  mark?: CompanyMark
   bot?: Difficulty
   id: string
   name: string
@@ -153,6 +156,9 @@ export interface Activity {
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
 export interface Snapshot {
+  viewer?: boolean
+  viewers?: number
+  watchCode?: string
   drilling?: Difficulty
   odds?: number
   inactivity?: boolean
@@ -212,6 +218,7 @@ export type Command = { id: string; revision: number; action: Action }
 export type Access =
   | {
       type: 'solo'
+      mark?: CompanyMark
       name: string
       colour: Colour
       company?: string
@@ -220,8 +227,10 @@ export type Access =
       speed?: BotSpeed
       drilling?: Difficulty
     }
+  | { type: 'watch'; code: string }
+  | { type: 'recover'; code: string }
   | { type: 'create'; publicCash: boolean }
-  | { type: 'join'; code: string; name: string; colour: Colour; company?: string }
+  | { type: 'join'; mark?: CompanyMark; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }
 export type Preview = { plot: number; siteId?: string } | null
 export type Reply =
@@ -239,4 +248,5 @@ export interface ServerEvents {
   snapshot: (snapshot: Snapshot) => void
   preview: (target: Preview) => void
   removed: () => void
+  transferred: () => void
 }

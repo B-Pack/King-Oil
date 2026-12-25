@@ -1,11 +1,13 @@
-import { createHash, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
+import { authenticated, bearer, digest, sessionLifetime } from './accountAuth'
+import { mountSocial } from './social'
+import { mountProviders } from './providers'
+import { createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import express, { type Request, type Response } from 'express'
+import express, { type Response } from 'express'
 import { z } from 'zod'
 import { host, type Game } from '@king/engine'
 
 const minute = 60_000
-const sessionLifetime = 7 * 24 * 60 * minute
 const pageSize = 12
 const email = z.string().trim().toLowerCase().max(254).email()
 const password = z.string().min(12).max(128)
@@ -16,8 +18,6 @@ const recovery = z.strictObject({ email })
 const reset = credentials.extend({ code })
 const page = z.strictObject({ before: z.number().int().positive().optional() })
 
-const digest = (value: string) => createHash('sha256').update(value).digest('hex')
-const bearer = (req: Request) => /^Bearer ([\w-]{43})$/.exec(req.get('Authorization') ?? '')?.[1]
 const invalid = (res: Response) => res.status(400).json({ error: 'Check the details and try again.' })
 const limited = (res: Response) => res.status(429).json({ error: 'Too many attempts. Try again later.' })
 const invalidCode = (res: Response) =>
@@ -76,6 +76,11 @@ export class Accounts {
         room TEXT NOT NULL, actor TEXT NOT NULL, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
         FOREIGN KEY (room, actor) REFERENCES credentials ON DELETE CASCADE, PRIMARY KEY (room, account)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS seat_owners (
+        room TEXT NOT NULL, actor TEXT NOT NULL, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+        FOREIGN KEY (room, actor) REFERENCES credentials ON DELETE CASCADE, PRIMARY KEY (room, actor), UNIQUE (room,account)
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS owner_rooms ON seat_owners(account);
       CREATE TABLE IF NOT EXISTS account_history (
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
         actor TEXT NOT NULL, result TEXT NOT NULL, UNIQUE (account, actor)
@@ -87,6 +92,8 @@ export class Accounts {
   // Seat credentials were checked by access(). Signing out does not erase participation.
   link(token: string, code: string, seatId: string) {
     if (seatId === host || typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) return
+    // Prior history links alone never grant control. Ownership starts with an
+    // authenticated seat on this release. Another login can still earn history.
     this.db
       .prepare(
         `
@@ -98,6 +105,17 @@ export class Accounts {
     `,
       )
       .run(digest(token), code, seatId, Date.now())
+    this.db
+      .prepare(
+        `
+      INSERT INTO seat_owners (room,actor,account)
+      SELECT p.room,p.actor,p.account FROM account_players p
+      JOIN account_sessions s ON s.account=p.account JOIN rooms r ON r.code=p.room
+      WHERE s.digest=? AND s.expires>? AND p.room=? AND p.actor=?
+        AND json_extract(r.snapshot, '$.phase') <> 'finished'
+      ON CONFLICT DO NOTHING`,
+      )
+      .run(digest(token), Date.now(), code, seatId)
   }
 
   // Called inside the transaction that commits the final game. Human seat UUIDs
@@ -274,10 +292,36 @@ export class Accounts {
         return res.sendStatus(204)
       }
       if (req.method !== 'POST' || !req.is('application/json') || req.url.includes('?')) return invalid(res)
-      if (!this.allow('ip:' + req.socket.remoteAddress, 60, minute)) return limited(res)
+      // All browsers can share a tunnel peer. Charge authenticated game and social
+      // traffic to the account while keeping the login budget independent.
+      const member = ['/profile', '/friends', '/scores', '/pulse', '/history', '/games'].includes(req.path)
+        ? authenticated(this.db, req)
+        : undefined
+      const bucket = member ? 'account:' + member : 'ip:' + req.socket.remoteAddress
+      if (!this.allow(bucket, 60, minute)) return limited(res)
       next()
     })
     router.use(express.json({ limit: '2kb', inflate: false }))
+    mountSocial(router, this.db)
+    mountProviders(router, this.db, app, origins, production)
+    router.post('/games', (req, res) => {
+      const id = authenticated(this.db, req)
+      if (!id) return res.status(401).json({ error: 'Sign in again to see your games.' })
+      // Project single-seat labels only. Never return the private room aggregate.
+      const games = this.db
+        .prepare(
+          `
+        SELECT r.code AS code, r.touched AS touched, json_extract(seat.value,'$.name') AS name,
+        json_extract(r.snapshot,'$.turn') AS turn, json_extract(r.snapshot,'$.solo') AS solo
+        FROM seat_owners p JOIN rooms r ON p.room=r.code,
+          json_each(r.snapshot,'$.seats') seat
+        WHERE p.account=? AND p.actor=json_extract(seat.value,'$.id') AND r.touched>=?
+          AND json_extract(r.snapshot,'$.phase') <> 'finished'
+        ORDER BY r.touched DESC LIMIT 50`,
+        )
+        .all(id, Date.now() - sessionLifetime)
+      return res.json({ games })
+    })
     router.post('/register', (req, res) => {
       const input = registration.safeParse(req.body)
       if (!input.success) return invalid(res)

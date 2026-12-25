@@ -13,7 +13,8 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { colours, owner, plots, sites, type Plot } from '@king/config'
-import type { Snapshot } from '@king/protocol'
+import { emblems } from '../CompanyLogo'
+import type { Snapshot, CompanyMark } from '@king/protocol'
 import { table, plotShape } from './mould'
 import type { Bar } from './layout'
 
@@ -82,6 +83,7 @@ function pipe() {
   return mergeGeometries([section(3.05, 19, 0), section(3.8, 2, -9), section(4.1, 3.5, 8.25)])
 }
 function Pipeline({
+  mark,
   company,
   bar,
   shape,
@@ -91,6 +93,7 @@ function Pipeline({
 }: {
   bar: Bar
   company?: string
+  mark?: CompanyMark
   shape: ReturnType<typeof pipe>
   reduced: boolean
   payment?: number
@@ -128,7 +131,7 @@ function Pipeline({
         <mesh geometry={shape}>
           <meshPhongMaterial ref={material} color={colour} shininess={75} transparent depthWrite={!idle} />
         </mesh>
-        {!idle && company && <Mark name={company} />}
+        {!idle && company && <Mark name={company} mark={mark} />}
       </group>
       {!reduced && !idle && payment !== undefined && <Coins at={payment} now={now} />}
     </group>
@@ -136,7 +139,7 @@ function Pipeline({
 }
 
 // Enamel initials are applied to the collar of each company's pipes.
-function Mark({ name }: { name: string }) {
+function Mark({ name, mark }: { name: string; mark?: CompanyMark }) {
   const texture = useMemo(() => {
     const stamp = document.createElement('canvas')
     stamp.width = 192
@@ -156,11 +159,22 @@ function Mark({ name }: { name: string }) {
       .slice(0, 2)
       .map((w) => Array.from(w)[0])
       .join('')
-    ctx.fillText(initials.toUpperCase(), 96, 75, 168)
+    if (mark) {
+      ctx.save()
+      ctx.translate(12, 12)
+      ctx.scale(3, 3)
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = '#ffe5a1'
+      ctx.lineWidth = 2
+      ctx.stroke(new Path2D(emblems[mark]))
+      ctx.restore()
+    }
+    ctx.fillText(initials.toUpperCase(), mark ? 134 : 96, 75, mark ? 84 : 168)
     const badge = new CanvasTexture(stamp)
     badge.colorSpace = SRGBColorSpace
     return badge
-  }, [name])
+  }, [name, mark])
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh position={[0, 3.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -350,6 +364,7 @@ export function BoardEvents({
           <Pipeline
             key={bar.key}
             bar={bar}
+            mark={owner(room, bar.from)?.mark}
             company={owner(room, bar.from)?.company || owner(room, bar.from)?.name}
             reduced={reduced}
             shape={shape}

@@ -1,6 +1,15 @@
-# King Oil · Milestone 4
+# King Oil · Milestones 5 and 6 · v0.4.0
 
 Play alone against **one to three computers** or mix friends and computer opponents at a shared table with up to four players. The same server runs both modes. SQLite saves the board, private deck, disc positions, transactions and pending decisions. Solo play needs a connection to that server.
+
+## Try the new features
+
+1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. Use the separate six-character game code for players. Displays follow the game without using a seat. Solo games stay private.
+2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.
+3. Sign in and open **Account & history → Friends → Edit profile** to save a name, company and logo. Exchange friend codes, accept the request, then invite a friend from an open lobby. See [friends and statistics](docs/SOCIAL.md) for privacy choices and **Stats & ranks**.
+4. To switch phones, sign in on the original player device first. On the new device sign in to that account, then select **Games → Resume here → Move seat**. This disconnects the previous controller. Guest recovery still needs the original browser.
+
+Read [account setup](docs/ACCOUNTS.md) for email and password recovery. [Google sign-in and Steam discovery](docs/PROVIDERS.md) require separate, optional server configuration.
 
 ## Play solo
 
@@ -17,7 +26,7 @@ Easy picks from legal moves at random and bids conservatively. Medium seeks larg
 - Check the Bank or inspect a plot under **Properties** while you wait. Tap the banner to return when your turn arrives. Turn alerts can vibrate on supported phones. Drilling remembers the previous plot while it has open sites.
 - An auction gives each human bidder 15 seconds in sequence before the computers respond. Passing or running out of time withdraws that player for this plot.
 - A host can enable the five-minute inactivity limit for games starting with two or more people. In that mode, any player can pause. Missing a turn costs $10,000 and forfeits the rest of the turn. This option is off by default.
-- Guest play needs no account. Open **Account & history** at home or in Settings during play to save your placing. For development without email, use a fictional address and disposable password on localhost or the private HTTPS preview. See [accounts, email setup and the friends proposal](docs/ACCOUNTS.md).
+- Guest play needs no account. Open **Account & history** at home or in Settings during play to save your placing. For development without email, use a fictional address and disposable password on localhost or the private HTTPS preview. See [accounts and email setup](docs/ACCOUNTS.md).
 
 ## Start in VS Code on Windows
 

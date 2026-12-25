@@ -1,3 +1,4 @@
+import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
@@ -30,11 +31,12 @@ export const useSession = create<State>(() => ({
 const update = useSession.setState
 const state = useSession.getState
 let credential: Session | null = null
+let watching: Extract<Access, { type: 'watch' }> | null = null
 let offset = 0
 export const now = () => Date.now() + offset
 export const warn = (error: string) => update({ error })
 export const preview = (target: Preview) => {
-  if (state().connected && socket.connected) socket.volatile.emit('preview', target)
+  if (!state().room?.viewer && state().connected && socket.connected) socket.volatile.emit('preview', target)
 }
 
 // A room may finish while its player is on the home screen. This check
@@ -65,6 +67,7 @@ function clearFinished(room: Snapshot) {
 }
 export function leave() {
   credential = null
+  watching = null
   pending = null
   socket.disconnect()
   update({ room: null, seatId: null, connected: false, target: null, busy: false })
@@ -83,10 +86,18 @@ async function authenticate(access: Access) {
     const result = await socket.timeout(6500).emitWithAck('access', access)
     if (id !== socket.id) return
     if (!result.ok || !result.snapshot) {
-      if (access.type === 'resume') leave()
+      if (access.type === 'resume' || access.type === 'watch') leave()
       warn(result.ok ? 'Could not open this game.' : result.error)
       return
     }
+    if (access.type === 'watch' && result.snapshot.viewer) {
+      credential = null
+      watching = access
+      update({ room: result.snapshot, seatId: null, connected: true, error: '', target: null })
+      location.hash = '/watch/' + access.code
+      return
+    }
+    watching = null
     const token = result.token ?? (access.type === 'resume' ? access.token : undefined)
     if (!token) throw Error()
     const { code } = result.snapshot
@@ -109,6 +120,7 @@ let pending: Access | null = null
 socket.on('connect', () => {
   const access =
     pending ??
+    watching ??
     (credential ? ({ type: 'resume', code: credential.code, token: credential.token } as const) : null)
   pending = null
   if (access) void authenticate(access)
@@ -130,18 +142,31 @@ socket.on('snapshot', (room) => {
   }
 })
 socket.on('preview', (target) => update({ target }))
+socket.on('transferred', () => {
+  if (saved()?.token === credential?.token) localStorage.removeItem(savedKey)
+  leave()
+  warn('Your seat was moved to another device.')
+})
 socket.on('removed', () => {
+  if (watching) {
+    leave()
+    warn('This table has expired.')
+    return
+  }
   if (saved()?.token === credential?.token) localStorage.removeItem(savedKey)
   leave()
   warn('The host removed this seat.')
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && credential && !socket.connected) socket.connect()
+  if (document.visibilityState === 'visible' && (credential || watching) && !socket.connected)
+    socket.connect()
 })
 export function open(access: Access) {
   if (state().busy) return
   update({ busy: true, error: '' })
   if (access.type === 'resume' && saved()?.code === access.code) credential = saved()
+  // Recovery must use the current tab's latest signed-in identity.
+  if (access.type === 'recover' && socket.connected) socket.disconnect()
   if (socket.connected) void authenticate(access)
   else {
     pending = access
@@ -153,18 +178,28 @@ export function resume(session: Session) {
 }
 export async function send(action: Action) {
   const { room, connected, busy } = state()
-  if (!room || !connected || busy) return false
+  if (!room || room.viewer || !connected || busy) return false
   update({ busy: true, error: '' })
   // getRandomValues works over a plain LAN origin, unlike randomUUID.
   const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  const connection = socket.id
   const request = { action, id, revision: room.revision }
   try {
     let reply: Reply
     try {
       reply = await socket.timeout(4000).emitWithAck('command', request)
     } catch {
-      if (!socket.connected) return false
+      if (!socket.connected || socket.id !== connection) return false
       reply = await socket.timeout(4000).emitWithAck('command', request)
+    }
+    if (!reply.ok && action.type === 'pause' && action.paused) {
+      reply = await settlePause(
+        room.code,
+        request,
+        reply,
+        () => (socket.connected && socket.id === connection ? state().room : null),
+        (retry) => socket.timeout(4000).emitWithAck('command', retry),
+      )
     }
     if (!reply.ok) warn(reply.error)
     return reply.ok

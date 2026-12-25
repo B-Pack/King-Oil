@@ -1,4 +1,4 @@
-# Milestone 4 test report
+# Milestones 5 and 6 · v0.4.0 test report
 
 Local review used Node.js 24.22.3, pnpm 11.25.0 and Chromium 156 on Linux. The main browser test used a software WebGL renderer, a 1360 × 850 display and two independent 390 × 844 touch contexts. The report ran at 1440 × 1100. Each test used a local Node server and a disposable SQLite database. See [local play and repeatable checks](../README.md).
 
@@ -7,12 +7,28 @@ Local review used Node.js 24.22.3, pnpm 11.25.0 and Chromium 156 on Linux. The m
 | Check | Result |
 |---|---|
 | Frozen dependency install, ESLint, strict TypeScript and Vite build | Passed |
-| Vitest | 97 passed in ten suites |
-| Playwright | 10 passed |
+| Vitest | 125 passed in 15 suites |
+| Playwright | 12 Chromium scenarios passed |
 | Unchanged disc CLI | 580,608 evaluations across 336 positions, 1,728 distinct maps |
 | Board audit | 292,032 evaluations across 169 sockets, 1,728 distinct maps. All 18 plot counts and $169,000 in land match. |
 
 The [calibration report](CALIBRATION.md) covers the measurements and per-plot distribution. The largest residual was 2.45 corrected units at 15-03. No socket changed plots. The full-grid mean bill was $5,208.33. The playable-site mean was $5,196.58. The supplied model remains provisional.
+
+## Milestones 5 and 6
+
+- The tagged server build passed 120 tests. A later browser run exposed a race between a fast computer move and a pause. Five additional client tests cover a pause arriving after the board changes, duplicate suppression and rejection of stale decisions. A separate two-connection browser check inserted a speed change during the pause request. The browser retried once with the same command ID and the next revision. The table paused, then resumed with a single click. With software WebGL under load, two consecutive pause attempts reached the server after further bot actions. The bounded retry handled both conflicts and the server recorded one pause.
+
+- `apps/server/src/viewers.test.ts` exercises four players, a host and two read-only displays, spectator privacy, reconnect, older saves, revocation, transfers, a failed transfer rollback and a restore with a trade pending. Spectators alone cannot keep a table active.
+- The browser suite opens a second display and four touch controllers, reconnects the viewer, checks that the first-pick animation schedules decoded audio and verifies that muting stops subsequent cues. The sound unit tests cover every shared reveal type, fast drilling, reduced motion, pausing and skipping.
+- Two test accounts save a profile, exchange a friend request, invite a player into a shared game and use a third device to take control. The old controller loses access. Server tests also cover blocking, score privacy, opt-in presence, shared proxy limits and invitation checks.
+- Google and Steam tests use controlled provider responses. Email tests intercept messages. No live mail, identity or friend-list service is needed for these checks.
+- A separate Linux WebKit 27.2 run with a touch viewport verified profile setup, joining a game and reload. Account layout had no horizontal overflow at 320, 375 and 430 CSS pixels. Chromium rendered the spectator WebGL canvas at 3840 × 2160 with no horizontal overflow. These runs used emulation and software rendering.
+- The local Docker build reached a storage limit. The [tagged Actions run](https://github.com/B-Pack/King-Oil/actions/runs/51810572720) passed native AMD64 and ARM64 builds. Both images passed health, package version, origin filtering, SQLite room creation, polling and WebSocket resume. The published manifest was independently checked with `docker buildx imagetools inspect ghcr.io/b-pack/king-oil-server:v0.4.0`.
+- The clean source archive passed frozen installation, production build, HTTP health and serving the app. Isolated browser checks with the new production web build passed the origin policy, sound loading, polling fallback, decoding the TV QR and opening a second display. The previous Pages bundle at `eca3426` could also host, join with two players, draw the first buyer, purchase and reload against v0.4.0. These checks used a disposable local API.
+
+## Pages compatibility
+
+The v0.4.0 Pages bundle was exercised against separate disposable production-mode servers. With the previous API from `f7eee5f`, the test hosted a game with two players, started the turn draw, checked decoded effects, bought land, reloaded the controller, started solo play and paused. With the v0.4.0 API, the test verified the watch link, decoded its QR code, connected the second display, checked the viewer count, selected a logo and started solo play. The tests used the production origins with local routing and kept the public database untouched.
 
 ## Automated coverage
 
@@ -47,4 +63,4 @@ The Cloud proxy returned HTTP 503 for Chromium navigation to private addresses. 
 
 ## Still to verify
 
-Physical camera scanning and Wi-Fi, phone lock and sleep, iOS Safari, multiple remote displays and hardware frame rates need device testing. Browser tests verify shared state and timing behavior without measuring frame alignment between physical devices. The earlier Milestone 2 AMD64 container passed the disposable [image checks](DEPLOYMENT.md). Check the tagged workflow for native architecture results. The public site is running Milestone 2. Verify both modes again after an approved Milestone 4 release. Physical disc readings and a complete deck inspection would allow comparison against the supplied model and inventory.
+Physical camera scanning and Wi-Fi, phone lock and sleep, iOS Safari, multiple remote displays and hardware frame rates need device testing. Browser tests verify shared state and timing behavior without measuring frame alignment between physical devices. Check audio latency on actual speakers, including a muted phone next to a TV. Verify both live builds, optional identity callbacks and email delivery with approved accounts after configuration. Physical disc readings and a complete deck inspection would allow comparison against the supplied model and inventory.

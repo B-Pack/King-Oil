@@ -15,9 +15,12 @@ import {
 } from 'lucide-react'
 import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
-import { useSession, preview, send, refreshLogin, leave, now, resume, saved, warn } from './session'
+import { open, useSession, preview, send, refreshLogin, leave, now, resume, saved, warn } from './session'
 import { Inspect, GamePanel, Title } from './Panel'
-import Account from './account'
+import Account, { accountToken, post } from './account'
+import { useSocialNotice } from './account/Social'
+import { useEffects } from './useEffects'
+import { WatchEntry } from './Watch'
 import { ActionRibbon } from './ActionRibbon'
 import { PlayerSetup } from './Setup'
 import { BoardSelection, type BoardPick } from './BoardSelection'
@@ -54,7 +57,7 @@ function Modal({ title, children, close }: { title: string; children: ReactNode;
   }, [])
   return (
     <dialog
-      className="sheet"
+      className={'sheet' + (title === 'Account & history' ? ' account-sheet' : '')}
       ref={ref}
       onCancel={close}
       aria-label={title}
@@ -104,7 +107,21 @@ function App() {
     ...defaults,
     ...JSON.parse(localStorage.getItem(prefsKey) || '{}'),
   }))
-  const [modal, setModal] = useState<'rules' | 'settings' | 'account' | null>(null)
+  const [login, setLogin] = useState(accountToken)
+  // Pages and the game server release separately. The older API rejects
+  // unknown fields, including company logos, even for an ordinary solo game.
+  // Its account router supports CORS, while /version is for operators.
+  const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
+  useEffect(() => {
+    if (!import.meta.env.VITE_SERVER_URL) return
+    void post<{ google: boolean; steam: boolean }>('providers', {})
+      .then((info) => {
+        if (typeof info.google === 'boolean' && typeof info.steam === 'boolean') setExtended(true)
+      })
+      .catch(() => {}) // A missing or unreachable provider route still permits classic play.
+  }, [])
+  const notices = useSocialNotice(extended ? login : undefined)
+  const [modal, setModal] = useState<'rules' | 'settings' | 'account' | 'friends' | null>(null)
   const [route, navigate] = useState(location.hash)
   const [selection, select] = useState<Preview>(null)
   const [view, move] = useState<BoardProps['view']>({ mode: 'reset', key: 0 })
@@ -126,6 +143,7 @@ function App() {
   const last = room?.hold?.kind === 'drill' ? room.strikes.at(-1) : undefined
   const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
   const duration = prefs.fast || fastBot ? 1800 : 5000
+  useEffects(room, prefs.muted || !connected, prefs.reduced, duration, skipped)
   const animation =
     !room?.skipping && last && last.at !== skipped && !prefs.reduced && now() < last.at + duration
       ? last
@@ -149,8 +167,14 @@ function App() {
     const session = saved()
     if (!room && route === location.hash && route.startsWith('#/room/') && session?.code === route.slice(7))
       resume(session)
-    if (room && route !== '#/room/' + room.code && location.hash !== '#/room/' + room.code) leave()
-  }, [route, room?.code])
+    const watching = route.match(/^#\/watch\/([A-Z2-9]{8})$/i)
+    if (extended && !room && watching && route === location.hash)
+      open({ type: 'watch', code: watching[1].toUpperCase() })
+    if (room) {
+      const expected = (room.viewer ? '#/watch/' : '#/room/') + room.code
+      if (route !== expected && location.hash !== expected) leave()
+    }
+  }, [route, room?.code, extended])
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => warn(''), 5500)
@@ -181,6 +205,7 @@ function App() {
   const onBoard = player && (boardOpen || autoBoard)
   const active = player ? (selection ?? target) : (target ?? selection)
   const configuring = !room && route === '#/solo'
+  const watching = extended && !room && route.startsWith('#/watch')
   const joining = !room && route.startsWith('#/join')
   const resuming = !room && route.startsWith('#/room/') && saved()?.code === route.slice(7)
   const screen: ScreenProps | null = room
@@ -190,6 +215,7 @@ function App() {
         in3D: boardOpen && !autoBoard,
         awaitingDraw,
         vibration: prefs.vibration,
+        notices,
         reduced: prefs.reduced,
         connected,
         send,
@@ -250,9 +276,13 @@ function App() {
       ) : (
         <>
           {(!player || showBoard) && <Wood />}
-          {joining ? (
+          {watching ? (
             <main className="join-wrap">
-              <PlayerSetup mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
+              <WatchEntry />
+            </main>
+          ) : joining ? (
+            <main className="join-wrap">
+              <PlayerSetup extended={extended} mode="join" code={route.split('/')[2]?.toUpperCase() ?? ''} />
             </main>
           ) : (
             <div className={'desk ' + desk} role={player ? undefined : 'main'}>
@@ -285,15 +315,18 @@ function App() {
                     <GamePanel
                       reduced={prefs.reduced}
                       room={room}
+                      account={() => setModal('friends')}
                       exit={leave}
                       animation={animation}
                       skip={skip}
                       duration={duration}
                     />
                   ) : configuring ? (
-                    <PlayerSetup mode="solo" publicCash={prefs.publicCash} />
+                    <PlayerSetup extended={extended} mode="solo" publicCash={prefs.publicCash} />
                   ) : (
                     <Title
+                      extended={extended}
+                      notices={notices}
                       account={() => setModal('account')}
                       rules={controls.rules}
                       publicCash={prefs.publicCash}
@@ -319,7 +352,6 @@ function App() {
                         onSelect={(picked) => select(picked && picker.current?.(picked) ? null : picked)}
                         view={view}
                         duration={duration}
-                        muted={prefs.muted}
                         reduced={prefs.reduced}
                         quality={prefs.economy ? 'low' : 'high'}
                       />
@@ -352,11 +384,25 @@ function App() {
       )}
       {modal && (
         <Modal
-          title={modal === 'rules' ? 'How to play' : modal === 'account' ? 'Account & history' : 'Settings'}
+          title={
+            modal === 'rules'
+              ? 'How to play'
+              : modal === 'account' || modal === 'friends'
+                ? 'Account & history'
+                : 'Settings'
+          }
           close={() => setModal(null)}
         >
-          {modal === 'account' ? (
-            <Account close={() => setModal(null)} onChange={refreshLogin} />
+          {modal === 'account' || modal === 'friends' ? (
+            <Account
+              extended={extended}
+              friends={modal === 'friends'}
+              close={() => setModal(null)}
+              onChange={() => {
+                setLogin(accountToken())
+                refreshLogin()
+              }}
+            />
           ) : modal === 'rules' ? (
             <Guide room={room} close={() => setModal(null)} />
           ) : (
@@ -387,7 +433,7 @@ function App() {
               )}
               <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>
                 <UserRound size={18} />
-                Account &amp; history
+                Account &amp; history {notices > 0 && <span className="new-social">{notices}</span>}
               </button>
               <button className="plain" onClick={controls.rules}>
                 <BookOpen size={18} />

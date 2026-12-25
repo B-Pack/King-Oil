@@ -8,6 +8,8 @@ import {
   UserRound,
   House,
   Monitor,
+  Tv,
+  Radio,
   Pause,
   Play,
   Smartphone,
@@ -26,13 +28,19 @@ import { DrawOrder, useDrawing, Wildcat } from './DrawOrder'
 import { useReport } from './Report'
 import { DrillingLevel, DifficultySelect, ComputerSpeed, marks } from './Setup'
 import './table.css'
+import { TableLinks } from './Watch'
+import { CompanyLogo } from './CompanyLogo'
 
 export const money = (amount: number) => '$' + amount.toLocaleString('en-US')
 export function Title({
+  extended,
   rules,
   publicCash,
   account,
+  notices,
 }: {
+  extended: boolean
+  notices: number
   rules: () => void
   publicCash: boolean
   account: () => void
@@ -77,10 +85,18 @@ export function Title({
           Resume {last.code}
         </button>
       )}
-      <button className="plain account-link" data-testid="account-open" onClick={account}>
-        <UserRound size={18} />
-        Account &amp; history
-      </button>
+      <div className="home-tools">
+        {extended && (
+          <a href="#/watch" className="plain" data-testid="watch-game">
+            <Tv size={18} />
+            Watch
+          </a>
+        )}
+        <button className="plain account-link" data-testid="account-open" onClick={account}>
+          <UserRound size={18} />
+          Account &amp; history {notices > 0 && <span className="new-social">{notices}</span>}
+        </button>
+      </div>
       <button className="plain" onClick={rules}>
         <BookOpen size={18} />
         How to play
@@ -96,10 +112,12 @@ function Code({ code }: { code: string }) {
     let live = true
     async function generate() {
       const { default: QR } = await import('qrcode')
-      const origin = await fetch('/health')
-        .then((r) => r.json())
-        .then((info) => info.lanOrigin)
-        .catch(() => undefined)
+      const origin = import.meta.env.VITE_SERVER_URL
+        ? undefined
+        : await fetch('/health')
+            .then((r) => r.json())
+            .then((info) => info.lanOrigin)
+            .catch(() => undefined)
       const link = new URL(location.href)
       if (origin) link.host = new URL(origin).host
       link.hash = '/join/' + code
@@ -143,7 +161,7 @@ function producing(room: Snapshot, seat: Seat) {
 
 function Roster({ room }: { room: Snapshot }) {
   const { connected, busy } = useSession()
-  const lobby = room.phase === 'lobby'
+  const lobby = room.phase === 'lobby' && !room.viewer
   const bidding = room.phase === 'auction' && !room.hold
   const current = bidding ? room.auction?.leader : room.active
   return (
@@ -165,6 +183,7 @@ function Roster({ room }: { room: Snapshot }) {
             </span>
             <div>
               <strong title={seat.name}>
+                {seat.mark && <CompanyLogo size={16} mark={seat.mark} />}
                 {seat.name}
                 {!lobby && seat.bot && (
                   <span className="bot-level">
@@ -302,6 +321,29 @@ const headings: Record<Hold['kind'], string> = {
 
 function nextAction(room: Snapshot, active?: Seat) {
   if (active?.bot && room.phase !== 'finished') return null
+  if (room.viewer && active && room.phase !== 'finished') {
+    if (!active.connected) return 'Waiting for ' + active.name + ' to reconnect.'
+    switch (room.phase) {
+      case 'land':
+        return 'Choosing a first property.'
+      case 'draw':
+        return 'Waiting for the next Wildcat.'
+      case 'declare':
+        return 'Deciding how many wells to drill.'
+      case 'drill':
+        return 'Choosing a site · ' + count(room.remaining, 'drill') + ' left.'
+      case 'purchase':
+        return 'Considering a property purchase.'
+      case 'end':
+        return 'Reviewing the turn.'
+      case 'fire':
+        return 'Choosing wells to cap.'
+      case 'removePipes':
+        return 'Choosing pipelines to remove.'
+      case 'debt':
+        return 'Settling a debt of ' + money(room.debt?.amount ?? 0) + '.'
+    }
+  }
   switch (room.phase) {
     case 'land':
       return 'Choose your first property on your phone.'
@@ -418,7 +460,7 @@ function Lot({ room, auction }: { room: Snapshot; auction: Auction }) {
         <strong>{leader ? leader.name + ' · ' + money(auction.bid) : 'No bids'}</strong>
         <b>Next {money(auction.bid + bidStep)}</b>
       </div>
-      <p>Bid or pass on your phone.</p>
+      {!room.viewer && <p>Bid or pass on your phone.</p>}
     </div>
   )
 }
@@ -464,7 +506,9 @@ export function GamePanel({
   duration,
   skip,
   reduced = false,
+  account,
 }: {
+  account: () => void
   room: Snapshot
   exit: () => void
   animation: Strike | null
@@ -500,7 +544,7 @@ export function GamePanel({
     phase === 'fire' || hold?.kind === 'fire' || (hold?.kind === 'card' && room.card?.kind === 'fire')
   const focus = hold?.kind === 'drawOrder' || hold?.kind === 'card' || auction
   const recent = room.events.at(-1) === hold?.message ? room.events.slice(0, -1) : room.events
-  const speed = !ended && seats.some((s) => s.bot) && (
+  const speed = !room.viewer && !ended && seats.some((s) => s.bot) && (
     <ComputerSpeed
       testId="bot-speed"
       value={room.botSpeed ?? 'normal'}
@@ -514,13 +558,36 @@ export function GamePanel({
     <section className={'paper gamepanel tv-panel' + (reduced ? ' tv-static' : '')}>
       <header>
         <span className="smallbrand">KING OIL</span>
-        {phase !== 'lobby' && <small>Room {code}</small>}
+        {room.viewer ? (
+          <small className="watch-live" data-testid="watching">
+            <Radio size={16} />
+            Watching · {room.viewers}{' '}
+          </small>
+        ) : (
+          phase !== 'lobby' && <small>Room {code}</small>
+        )}
         <button aria-label="Back to home" onClick={exit}>
           <House size={20} />
         </button>
       </header>
       {!connected && <strong role="status">Reconnecting…</strong>}
-      {phase === 'lobby' ? (
+      {room.watchCode && !ended && (
+        <TableLinks
+          code={room.watchCode}
+          count={room.viewers ?? 0}
+          invite={phase === 'lobby' ? account : undefined}
+        />
+      )}
+      {phase === 'lobby' && room.viewer ? (
+        <>
+          <h2>Waiting for play</h2>
+          <p>The host or first player will start the game. Your view follows the table automatically.</p>
+          <Roster room={room} />
+          <p>
+            TV code <strong>{code}</strong>
+          </p>
+        </>
+      ) : phase === 'lobby' ? (
         <>
           <h2>Join the table</h2>
           <p>Scan or enter the code on each phone.</p>
@@ -581,7 +648,7 @@ export function GamePanel({
           {computerTurn && (
             <div className="computer-turn" data-testid="computer-turn">
               <Bot size={18} aria-hidden /> Computer turn · {active.bot}
-              {!room.auction && (
+              {!room.auction && !room.viewer && (
                 <button
                   className="skip-cpu"
                   disabled={busy || !connected || paused || room.skipping}
@@ -646,6 +713,10 @@ export function GamePanel({
                 View report
               </button>
             </>
+          ) : room.viewer ? (
+            <button className="plain" onClick={exit}>
+              Stop watching
+            </button>
           ) : (
             <button
               className="cta outline"

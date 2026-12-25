@@ -119,10 +119,11 @@ export function Camera({
   useLayoutEffect(() => {
     const location = sites.find((s) => s.id === animation?.siteId)
     if (!animation || !location || reduced) return
-    const point = new Vector3(...table(location.x, location.y, 65))
+    const dry = animation.outcome === 'dry'
+    const point = new Vector3(...table(location.x, location.y, dry ? 65 : 107))
     flight.current = {
       start: pose(),
-      end: viewAt(point, Math.max(695, 480 / aspect), 0.48, 0.24),
+      end: viewAt(point, Math.max(dry ? 695 : 850, 480 / aspect), 0.48, 0.24),
       time: animation.at,
       kind: 'drill',
     }

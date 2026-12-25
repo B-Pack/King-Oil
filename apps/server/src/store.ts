@@ -1,8 +1,9 @@
-import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Accounts } from './accounts'
+import { digest } from './accountAuth'
 import { resolveDrill } from './drilling'
 import { mapRevision } from '@king/config'
 import { apply, host, openRoom, RuleError, upgrade, type Game, type Move, type Posting } from '@king/engine'
@@ -12,10 +13,13 @@ import * as discs from '../../../King-Oil-Discs.mjs'
 export interface Session {
   code: string
   actor: string
+  watchCode?: string
 }
 
+export const viewer = 'viewer'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const digest = (token: string) => createHash('sha256').update(token).digest('hex')
+const invitation = (length: number) =>
+  Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('')
 const ttl = 7 * 24 * 60 * 60 * 1000
 
 export function nextDeadline(game: Game) {
@@ -59,6 +63,9 @@ export class Store {
         room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
         actor TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (room, actor)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS watch_codes (
+        room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE, code TEXT NOT NULL UNIQUE
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS events (
         room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
         revision INTEGER NOT NULL, turn INTEGER NOT NULL, actor TEXT NOT NULL,
@@ -91,7 +98,10 @@ export class Store {
   }
 
   expire() {
-    this.db.prepare('DELETE FROM rooms WHERE touched < ?').run(Date.now() - ttl)
+    return this.db
+      .prepare('DELETE FROM rooms WHERE touched < ? RETURNING code')
+      .all(Date.now() - ttl)
+      .map((row) => String(row.code))
   }
 
   touch(code: string) {
@@ -130,8 +140,8 @@ export class Store {
   }
 
   ledger(code: string, actor: string): LedgerRow[] {
-    // Filter inside SQLite. The TV has no postings and receives no ledger.
-    if (actor === host) return []
+    // Neither a shared display nor a spectator gets a private ledger.
+    if (actor === host || actor === viewer) return []
     return this.db
       .prepare(
         `SELECT l.sequence, COALESCE(l.posting_turn,e.turn) AS turn, l.revision, l.category, l.counterparty, l.plot,
@@ -228,8 +238,59 @@ export class Store {
       .get(code, digest(token), Date.now() - ttl)
   }
 
-  access(request: Access) {
+  // Allocate on first host access, including when resuming an older save.
+  // Watch invitations never grant a player seat or appear in game events.
+  private watchCode(room: string) {
+    const saved = this.db.prepare('SELECT code FROM watch_codes WHERE room = ?').get(room)
+    if (saved) return String(saved.code)
+    let code: string
+    do {
+      code = invitation(8)
+    } while (this.db.prepare('SELECT 1 FROM watch_codes WHERE code = ?').get(code))
+    this.db.prepare('INSERT INTO watch_codes (room, code) VALUES (?, ?)').run(room, code)
+    return code
+  }
+
+  // Only the account bound to this seat can rotate its capability. The old
+  // digest becomes invalid in the same transaction that checks the session.
+  private recover(code: string, login: unknown) {
+    const unavailable = new RuleError('No active player seat for this account. Check your sign-in.')
+    if (typeof login !== 'string' || !/^[\w-]{43}$/.test(login)) throw unavailable
+    const row = this.db
+      .prepare(
+        `
+      SELECT o.actor FROM seat_owners o
+        JOIN account_sessions s ON s.account = o.account
+      WHERE o.room = ? AND s.digest = ? AND s.expires > ?
+    `,
+      )
+      .get(code, digest(login), Date.now())
+    if (!row) throw unavailable
+    const actor = String(row.actor)
+    const game = this.read(code)
+    if (game.phase === 'finished' || !game.seats.some((s) => s.id === actor && !s.bot)) throw unavailable
+    const token = randomBytes(32).toString('base64url')
+    const updated = this.db
+      .prepare('UPDATE credentials SET digest = ? WHERE room = ? AND actor = ?')
+      .run(digest(token), code, actor)
+    if (!updated.changes) throw unavailable
+    this.touch(code)
+    return { game, actor, token }
+  }
+
+  access(
+    request: Access,
+    login?: unknown,
+  ): { game: Game; actor: string; token?: string; watchCode?: string } {
+    if (request.type === 'watch') {
+      const row = this.db.prepare('SELECT room FROM watch_codes WHERE code = ?').get(request.code)
+      if (!row) throw new RuleError('Watch code not found or expired.')
+      const game = this.read(String(row.room))
+      if (game.solo) throw new RuleError('Solo games are private.')
+      return { game, actor: viewer, watchCode: request.code, token: undefined }
+    }
     return this.transaction(() => {
+      if (request.type === 'recover') return this.recover(request.code, login)
       if (request.type === 'resume') {
         const { code, token } = request
         const row = this.db
@@ -238,7 +299,13 @@ export class Store {
         if (!row) throw new RuleError('Session not found. Check your room code.')
         const game = this.read(code)
         this.touch(code)
-        return { game, actor: String(row.actor), token }
+        const actor = String(row.actor)
+        return {
+          game,
+          actor,
+          token,
+          watchCode: actor === host && !game.solo ? this.watchCode(code) : undefined,
+        }
       }
 
       const at = Date.now()
@@ -248,7 +315,7 @@ export class Store {
       let game: Game
       const commit = (
         who: string,
-        action: Move | Exclude<Access, { type: 'resume' }>,
+        action: Move | Extract<Access, { type: 'create' | 'join' | 'solo' }>,
         result: { game: Game; entries: Posting[] },
       ) => {
         this.record(result.game, result.entries, who, randomUUID(), JSON.stringify(action), at)
@@ -264,7 +331,7 @@ export class Store {
       } else {
         let code: string
         do {
-          code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
+          code = invitation(6)
         } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
         const settings = discs.newSettings()
         const opening = openRoom(code, request.publicCash)
@@ -283,8 +350,8 @@ export class Store {
           const step = (who: string, action: Move) => {
             game = commit(who, action, apply(game, who, action, ctx))
           }
-          const { name, colour, company, bots } = request
-          step(actor, { type: 'join', name, colour, company })
+          const { name, colour, company, bots, mark } = request
+          step(actor, { type: 'join', name, colour, company, mark })
           step(actor, { type: 'ready', ready: true })
           for (const difficulty of bots) step(host, { type: 'addBot', difficulty })
           step(actor, { type: 'start' })
@@ -292,7 +359,7 @@ export class Store {
       }
       const token = randomBytes(32).toString('base64url')
       this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(game.code, actor, digest(token))
-      return { game, actor, token }
+      return { game, actor, token, watchCode: actor === host ? this.watchCode(game.code) : undefined }
     })
   }
 

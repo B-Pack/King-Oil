@@ -6,9 +6,17 @@ Guest play stays available. In **Account & history** on the home screen or under
 
 Join a table or play solo while signed in, or sign in partway through play. When the server checks both the account session and the human seat credential, it links the seat to that account. This includes a seat in the lobby. The first linked seat per account in a room counts. A removed lobby seat loses its link. The shared display and computers cannot earn results.
 
-Signing out, disconnecting or changing a password after linking preserves participation. The server saves the result with the final move, once, and only for seats still in the game. This includes a player who went bankrupt. Games already finished before linking, abandoned rooms and guest-only play leave no history on the account. An account cannot take over or recover a seat on a new device. Keep the original player tab available for reconnecting.
+Signing out, disconnecting or changing a password after linking preserves participation. The server saves the result with the final move, once, and only for seats still in the game. This includes a player who went bankrupt. Games already finished before linking, abandoned rooms and guest-only play leave no history on the account. Recovery uses a separate binding to an active seat.
 
 Sign in again on any supported device to see completed games, newest first. Each entry shows your finishing place, ties, number of players, date, player name and solo or table play. Expand a game for company, final net worth or bankruptcy, turn count, drilling difficulty and ending. The summary remains after the room expires. It contains no invitation, other player names, private offers or ledger. It cannot resume or replay the game.
+
+## Move an active game
+
+Sign in while controlling your seat. The first authenticated account bound to that seat on v0.4.0 or later can move it. For a game from an older release, resume on the original browser and sign in there once. A history entry alone gives no control. A different login on the same device cannot displace the owner.
+
+On the next device, sign in at the home screen. Choose **Games → Resume here → Move seat**. The server replaces the seat credential in a transaction, then removes all sessions using the old one. A failed transfer leaves the previous controller connected. The game keeps the current turn, cash, pending decision and deadlines. Pause first if you need more time.
+
+This works for solo and shared player seats while the room is active. Hosts, spectators, computers and finished games are excluded. Signing out leaves the local game credential in place. On a shared device, move your game to your own device before leaving it unattended.
 
 ## Email verification and recovery
 
@@ -20,7 +28,7 @@ A code works for one purpose and one address. It expires after 15 minutes, five 
 
 - Use HTTPS for both the web app and game API. Serve `/account/` on the game API origin alongside the socket service. Configure the exact web origin in `ALLOWED_ORIGINS` or `PUBLIC_WEB_URL`. The browser also supports localhost development. On a plain HTTP LAN address, use guest play.
 - Verify a sending domain with [Resend](https://resend.com/docs/dashboard/domains/introduction). Set `RESEND_API_KEY` to a sending-only key for that domain and `ACCOUNT_EMAIL_FROM` to an approved sender address in the **server process environment**. Keep both out of the repository, client build, Vite variables, URLs and logs. Restart the server to read new settings. The server sends the recipient and a plain-text code message to the [Resend email endpoint](https://resend.com/docs/api-reference/emails/send-email).
-- When either setting is missing, production disables registration and password recovery. Existing sign-in, history and guests continue to work. Development without mail allows immediate registration for local testing. Use fictional addresses and throwaway passwords on a separate development database. These local addresses have no proof of ownership.
+- When either setting is missing, production disables email registration and password recovery. Existing sign-in, history and guests continue to work. Development without mail allows immediate registration for local testing. Use fictional addresses and throwaway passwords on a separate development database. These local addresses have no proof of ownership.
 - Run `pnpm exec vitest run apps/server/src/accounts.test.ts` for a local check. The test mailbox intercepts delivery in memory. Before enabling a public service, separately verify delivery to a controlled inbox with operator approval.
 
 ### Data and safeguards
@@ -31,32 +39,9 @@ A random 32-byte bearer token lives in browser session storage. The server saves
 
 The single server limits account requests to 60 per minute per direct peer, eight password operations per address and operation type per 15 minutes, and three code requests per address and purpose per 15 minutes. These counters and outstanding codes reset on restart. Behind the tunnel the direct peer can represent many players. Review traffic limits at the trusted edge before scaling. The server ignores untrusted forwarding headers. Multiple server processes would need shared challenge and rate-limit storage.
 
-## Friends list proposal
+## Friends and linked accounts
 
-A first version could add **Friends** beside **Game history** in the account panel. Keep names separate from email and use a shareable, replaceable friend code. A friend request becomes a connection only after both sides agree. A compact phone view could look like this.
+- [Profiles, friend codes, invitations, stats and privacy](SOCIAL.md)
+- [Google sign-in and optional Steam discovery](PROVIDERS.md)
 
-| Friends                      | Available action          |
-| ---------------------------- | ------------------------- |
-| Your friend code · K7P4 W9CA | Copy · Replace            |
-| Add by friend code           | Enter code · Send request |
-| Requests (1) · Bea           | Accept · Decline · Block  |
-| Friends (2) · Ada            | Invite to lobby · Remove  |
-| Cal · Invitation pending     | Cancel invite             |
-
-Use an optional public nickname. Share lobby invitations only when the host permits them, with an expiry and a fresh seat check at join. Keep emails, history, live presence and room codes private by default. Blocking removes pending requests and invitations in both directions. Avoid a searchable directory. A first release can use the existing room invitation link without adding chat, presence or push notifications.
-
-| Scope                       | Relative effort                  | Main work                                                                                     |
-| --------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
-| Native requests and friends | Moderate                         | Unique codes, per-pair request states, blocks, abuse limits, private UI and concurrency tests |
-| Direct in-game invitations  | Moderate additional work         | Account-targeted delivery, expiry, host permission and full or closed lobbies                 |
-| Find friends through Steam  | Moderate to high additional work | Identity linking, API access, consent, private-list handling, unlinking and provider failures |
-| Steam overlay invitations   | High and separate                | Steamworks client integration and mapping Steam lobbies to browser rooms                      |
-
-### Steam feasibility
-
-Start with friend codes. A later opt-in **Find Steam friends** button could suggest existing King Oil players who have also opted in. No Steam credentials or friend data are used in this release.
-
-1. [Steam OpenID](https://partner.steamgames.com/doc/features/auth#website) lets a browser user prove a Steam identity. Bind the verified callback to the signed-in account, reject replay, store the 64-bit SteamID as a decimal string and support unlinking. Signing in with Steam alone gives no friend-list access.
-2. Obtain an appropriate [Steam Web API key](https://partner.steamgames.com/doc/webapi_overview/auth), review its terms and send it only from the server using the `x-webapi-key` header. [GetFriendList](https://partner.steamgames.com/doc/webapi/ISteamUser#GetFriendList) can return HTTP 401 for a private list. Keep the friend-code path available if access is private or Steam is unavailable.
-3. Match only consenting linked accounts, discard the raw list, exclude blocks and show suggestions for manual approval. Keep local friendships independent of future imports. Unlinking stops discovery and removes the Steam association.
-4. Browser invitations can use the existing King Oil lobby link. Valve’s [overlay invite dialog](https://partner.steamgames.com/doc/api/ISteamFriends#ActivateGameOverlayInviteDialog) operates on a Steam lobby through the Steamworks client. Treat that as separate work if a native Steam release is planned.
+Profiles, friend relationships, opt-ins, invitations, seat associations and linked provider identifiers are personal data. Restrict access to live databases and backups. A friend code grants permission to send a request only. A lobby invite shares a join code. Neither can recover a seat.

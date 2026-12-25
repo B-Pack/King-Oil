@@ -1,12 +1,37 @@
 # Development status
 
-## Milestone 4 · Live testing branch
+## PR #4 follow-up · Computer pace and drilling
 
-[PR #3](https://github.com/B-Pack/King-Oil/pull/3) proposes `milestone-4` against `main` for live testing. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below. PR checks run automatically. Production activation is separate. The public release remains Milestone 2.
+- Normal computer actions, bids and confirmations now take at least three seconds. Longer opening draws and drills, Fast and Skip retain their timing.
+- Oil jets start at the moving cap. The camera leaves room for the spray. Dry wells scatter grit and dust at the base.
+- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Public rollout still needs a new server release and web publication.
+
+## Milestone 6 · Profiles, friends and sound · v0.4.0
+
+[PR #4](https://github.com/B-Pack/King-Oil/pull/4) proposes `milestone-5-6` against `main` from `f7eee5f`. [Milestone 4 PR #3](https://github.com/B-Pack/King-Oil/pull/3) merged and the preceding release was `server-v0.3.0`.
+
+- [Friends](docs/SOCIAL.md) includes saved names and company logos, codes, requests, blocking, lobby invites, private statistics and optional presence and rankings. The server derives results from the player's finished history.
+- [Provider setup](docs/PROVIDERS.md) describes optional Google sign-in and linking, Steam linking and discovery. Discovery requires both users to opt in. Provider tests use fixtures. No real credentials or provider configuration changes are included.
+- The browser schedules 14 sound effects against the shared game clock. Test the spinner, deed, drill, cash and gavel after a browser gesture. Mute is local. Visible shared displays can each play sounds.
+- [Release workflow 51810572720](https://github.com/B-Pack/King-Oil/actions/runs/51810572720) passed for `server-v0.4.0` at `cb0ef5d`. Both native image smoke tests passed. The published image `ghcr.io/b-pack/king-oil-server:v0.4.0` contains Linux AMD64 and ARM64. Registry inspection confirmed digest `sha256:49ef1d2fd811b2db71fd39e9c60f8ddac8499673da93bb528fbdf9e16046771e`.
+- A later CI run exposed a timing race between a pause tap and a fast computer move. The PR includes a browser-only correction after the server tag. Refresh the web bundle from the PR for this fix. No server files changed. A slow 3D frame can span several computer moves. The browser now retries an explicit pause only after a confirmed conflict with a newer board, using the original command ID, up to six times within five seconds. Purchases, bids, Continue and Resume are never resubmitted against a changed board.
+- The owner authorized GitHub Pages publication. [Pages commit 2eae43e](https://github.com/B-Pack/King-Oil/commit/2eae43ed34ef586e6a3f1cf362c4e2bc26bc2f07f44dba36fe006c0d6a786242) publishes the v0.4.0 web client at [oil.packfam.ca](https://oil.packfam.ca/), preserving the domain and previous assets. At publication the [API version endpoint](https://oil-api.packfam.ca/version) still returned 404. No manual VPS changes were made.
+- The web build supports both API versions. Sound and existing play work with the previous server. On page load the web build checks the API for spectator, logo and account support. Once the updated server is running, reload the page to see those controls. See the [release guide](docs/DEPLOYMENT.md).
+
+## Milestone 5 · Spectators, controller recovery and testing
+
+- **Share TV** issues a separate read-only invitation with an eight-character code and a QR. **Watch** follows a shared game across displays without taking a seat, exposing private balances or giving viewers host authority. Solo stays private.
+- A human can [transfer an active seat](docs/ACCOUNTS.md#move-an-active-game) after signing in on the original device. Transfer revokes prior controllers. Existing history alone cannot authorize it.
+- Verified backup and restart with a pending trade. Checked a host, four clients and two additional read-only displays at the server. Browser coverage includes a host and a second display with four emulated touch controllers. The private preview retains a separate test database and passed health, version, recovery, polling, WebSocket, watch access and mixed play after a verified online backup.
+- Combined [checks](docs/TESTING.md) passed with 125 Vitest cases in 15 suites, 12 Chromium scenarios, a mobile WebKit review, a 4K layout check, strict types, lint, production build, Compose validation, supplied disc CLI and unchanged map calibration. Physical devices and live provider callbacks remain separate checks.
+
+## Milestone 4 · Released in v0.3.0
+
+[PR #3](https://github.com/B-Pack/King-Oil/pull/3) merged `milestone-4` into `main`. It includes the separate Milestone 3 commit `aaa1f3e` and the changes below.
 
 - Play from the 3D controller, inspect individual plots, keep the last drill selection and follow computers without leaving the Bank or another reference tab. Use **Skip computers** and **History** for a recap. Company initials appear on lines. Payments, purchases, bankruptcy and construction have board feedback. Mobile vibration depends on device support.
 - Review the [rules](docs/GAME_DESIGN.md) for sequential 15-second auction windows, the irreversible pass for a single plot, manual no-site fines, the optional five-minute limit with a $10,000 penalty, computer trade pricing and final rankings. Three drilling modes start at 45.5%, 51.7% and 57.7% oil. Hard preserves the supplied model.
-- Guest play remains the default. [Account & history](docs/ACCOUNTS.md) supports email and password, email verification, recovery and results for authenticated participation. Finished games disappear from Resume. Configure a verified sender on the server before public registration. Development without mail uses a separate database for disposable test accounts. Friends and Steam linking are design proposals only.
+- Guest play remains the default. [Account & history](docs/ACCOUNTS.md) supports email and password, email verification, recovery and results for authenticated participation. Finished games disappear from Resume. Configure a verified sender on the server before public registration. Development without mail uses a separate database for disposable test accounts. Friends and Steam linking were added in Milestone 6.
 - The private testing preview uses a separate SQLite file. Its previous contents were backed up with the SQLite online API before restart. The new server passed health, solo recovery, mixed start, odds, time settings, private cash and both transport checks. See [test evidence](docs/TESTING.md) for the build, rules and browser runs.
 
 ## Milestone 3 · Solo and mixed play
@@ -34,8 +59,8 @@ The public API now returns a successful game health response. Headless Chromium 
 
 1. Read `AGENTS.md`, `King-Oil-Codex-Update.md` and the [roadmap](docs/ROADMAP.md). Follow the [VS Code and local play instructions](README.md) with Node 24 and pnpm 11.25.0. Preserve the SQLite database before upgrading. A practice save retains cash, land and drilled sites. Regular play resumes at a fresh Wildcat.
 2. Run `pnpm check`, `pnpm build`, `node King-Oil-Discs.mjs`, `pnpm audit:map` and `pnpm test:e2e`. Use the original checkout with `refs/01-board.webp` for the numbered photo overlay. The standalone ZIP excludes the raw photographs.
-3. Review the Milestone 4 PR, confirm the phone turn banner and vibration on hardware, and test auctions, inactivity, trade responses and both board views with multiple people. The original hardware review remains open, including two synchronized displays, four independent phones, Safari, remote recovery, accessibility, performance and a restore rehearsal. Keep map and disc changes versioned for old saves.
-4. Keep Milestone 2 live until release approval. For an authorized release, review the combined Milestone 4 branch, decide on mail configuration and data retention, test a versioned ARM64 and AMD64 image, back up the database, verify the matching API first, then update the frontend. Old hosted rooms remain human-only unless the host adds computers before starting. Refresh older clients for the new commands, screens and auction rules. Keep account mail secrets outside the browser and repository.
+3. For v0.4.0, check the PR and tagged workflow, then the actual API at `/version` and the web HTML metadata. Keep the previous version and database backup available. Do not assume image publication activated the server. Never change secrets or infrastructure without authorization.
+4. Test the mobile controls, sound timing, sleep and recovery, private cash, pause and auctions with four physical phones and two displays across networks. Check accessibility and frame rates. Verify delivery to a controlled inbox and any configured provider callbacks with approved test identities. Confirm personal-data retention with the owner. Keep map and disc revisions compatible with older saves.
 
 ## Milestone 1 · Reviewed and published
 
