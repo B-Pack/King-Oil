@@ -63,6 +63,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          if [[ -z "$COBBLE_CODEX_SSH_KEY" ]]; then
+            echo "::error::COBBLE_CODEX_SSH_KEY is unavailable. Check repository Actions secrets."
+            exit 1
+          fi
           umask 077
           mkdir -p ~/.ssh
           # OpenSSH needs a final newline. A pasted secret may also use CRLF.

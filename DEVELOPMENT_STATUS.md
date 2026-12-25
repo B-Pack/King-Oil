@@ -6,7 +6,10 @@
 
 - Normal computer actions, bids and confirmations now take at least three seconds. Longer opening draws and drills, Fast and Skip retain their timing.
 - Oil jets start at the moving cap. The camera leaves room for the spray. Dry wells scatter grit and dust at the base.
-- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Verify the [server version](https://oil-api.packfam.ca/version) and the version in the [Pages site](https://oil.packfam.ca/) after publishing both builds.
+- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. A local solo game measured 3.025, 3.003 and 3.002 seconds between normal computer actions.
+- [Release checks](https://github.com/B-Pack/King-Oil/actions/runs/51864531390) passed all 12 browser tests and both native smoke tests. The published image `ghcr.io/b-pack/king-oil-server:v0.4.1` covers ARM64 and AMD64. Manifest digest `sha256:3e85451429bcc0c9f2b020f2d76e27442d4c9350e5c21a4c66370cb5d24afa8e`.
+- [Pages commit 96dcf20](https://github.com/B-Pack/King-Oil/commit/96dcf204dc4ad66ecdbc7510ecd0c018252e9615e514381865901933fbe4dc3c) is live at [oil.packfam.ca](https://oil.packfam.ca/). Verified v0.4.1, the exact 3D bundle, solo setup, audio, WebSocket and polling.
+- **Server rollout pending.** [Automatic deployment](https://github.com/B-Pack/King-Oil/actions/runs/51865203787) and [manual retry](https://github.com/B-Pack/King-Oil/actions/runs/51865317460) received an empty deployment secret. The [API](https://oil-api.packfam.ca/version) stayed healthy on v0.4.0. [PR #6](https://github.com/B-Pack/King-Oil/pull/6) validates the key before SSH. Restore the repository Actions secret, then run **Deploy server to VPS** with `v0.4.1` from the release branch or main after merge. Verify the API version and a saved game. Reuse the published image and tag.
 
 ## Milestone 6 · Profiles, friends and sound · v0.4.0
 
