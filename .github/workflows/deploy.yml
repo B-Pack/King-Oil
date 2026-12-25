@@ -1,0 +1,82 @@
+name: Deploy server to VPS
+
+# Auto-deploy for King Oil releases.
+#
+# A `server-v*` tag push runs "Local game checks": the native-image job builds
+# and smoke-tests both architectures, and the manifest job publishes the
+# multi-arch image as `ghcr.io/b-pack/king-oil-server:<version>` (the tag
+# without the `server-` prefix). This workflow runs when that checks run
+# completes successfully and deploys the published version to cobbleverse-a1.
+#
+# Only explicit version tags deploy. Merging a PR does not deploy anything:
+# the release is the tag push. See docs/DEPLOYMENT.md.
+# A manual redeploy of any published version is available via workflow_dispatch.
+on:
+  workflow_run:
+    workflows: ["Local game checks"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Server version to deploy, e.g. v0.2.0-rc.1. Must already be published in GHCR."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'server-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: king-oil-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            version="${{ inputs.version }}"
+          else
+            version="${{ github.event.workflow_run.head_branch }}"
+            version="${version#server-}"
+          fi
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "Refusing unexpected version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Deploying $version"
+
+      - name: Verify the image is published (both architectures)
+        run: |
+          docker buildx imagetools inspect "ghcr.io/b-pack/king-oil-server:${{ steps.version.outputs.version }}" --raw | jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
+
+      - name: Deploy to cobbleverse-a1
+        env:
+          COBBLE_CODEX_SSH_KEY: ${{ secrets.COBBLE_CODEX_SSH_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s' "$COBBLE_CODEX_SSH_KEY" > ~/.ssh/codex-cobble
+          chmod 600 ~/.ssh/codex-cobble
+          cat >> ~/.ssh/known_hosts <<'EOF'
+          40.233.124.40 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIASMDqiDRFbrGF9edHZjYmwW8h5V6SM0KIvccO03OU4r
+          EOF
+          ssh -i ~/.ssh/codex-cobble -o StrictHostKeyChecking=yes -o ConnectTimeout=30 \
+            codex@40.233.124.40 "sudo /opt/king-oil/scripts/deploy.sh $VERSION"
+
+      - name: Remove the deploy key from the runner
+        if: always()
+        run: rm -f ~/.ssh/codex-cobble
+
+      - name: Verify public health
+        run: |
+          curl -sf --max-time 20 https://oil-api.packfam.ca/health
+          echo "Deployed ${{ steps.version.outputs.version }} to cobbleverse-a1"
