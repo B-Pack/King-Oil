@@ -1,10 +1,15 @@
 # Development status
 
-## PR #4 follow-up · Computer pace and drilling
+## v0.4.1 · Computer pace and drilling
+
+[PR #4](https://github.com/B-Pack/King-Oil/pull/4) merged the game changes. [PR #5](https://github.com/B-Pack/King-Oil/pull/5) added auto-deployment. This patch aligns the server, frontend and Compose example with the new release tag.
 
 - Normal computer actions, bids and confirmations now take at least three seconds. Longer opening draws and drills, Fast and Skip retain their timing.
 - Oil jets start at the moving cap. The camera leaves room for the spray. Dry wells scatter grit and dust at the base.
-- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Public rollout still needs a new server release and web publication.
+- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. A local solo game measured 3.025, 3.003 and 3.002 seconds between normal computer actions.
+- [Release checks](https://github.com/B-Pack/King-Oil/actions/runs/51864531390) passed all 12 browser tests and both native smoke tests. The published image `ghcr.io/b-pack/king-oil-server:v0.4.1` covers ARM64 and AMD64. Manifest digest `sha256:3e85451429bcc0c9f2b020f2d76e27442d4c9350e5c21a4c66370cb5d24afa8e`.
+- [Pages commit 96dcf20](https://github.com/B-Pack/King-Oil/commit/96dcf204dc4ad66ecdbc7510ecd0c018252e9615e514381865901933fbe4dc3c) is live at [oil.packfam.ca](https://oil.packfam.ca/). Verified v0.4.1, the exact 3D bundle, solo setup, audio, WebSocket and polling.
+- **Server v0.4.1 is live.** After the repository secret was restored, [the deployment run](https://github.com/B-Pack/King-Oil/actions/runs/51867375224) confirmed the database backup, deployed the published image and passed the host health check. The runner's final HTTP check returned curl exit 22, so GitHub marked the run failed. Subsequent independent checks returned HTTP 200 for [health](https://oil-api.packfam.ca/health) and [version](https://oil-api.packfam.ca/version) with v0.4.1. Chromium also verified the mobile lobby, audio loading, solo setup, WebSocket and polling. No further deployment is pending.
 
 ## Milestone 6 · Profiles, friends and sound · v0.4.0
 
