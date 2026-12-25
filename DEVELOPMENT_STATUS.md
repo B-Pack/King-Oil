@@ -1,5 +1,11 @@
 # Development status
 
+## PR #4 follow-up · Computer pace and drilling
+
+- Normal computer actions, bids and confirmations now take at least three seconds. Longer opening draws and drills, Fast and Skip retain their timing.
+- Oil jets start at the moving cap. The camera leaves room for the spray. Dry wells scatter grit and dust at the base.
+- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Public rollout still needs a new server release and web publication.
+
 ## Milestone 6 · Profiles, friends and sound · v0.4.0
 
 [PR #4](https://github.com/B-Pack/King-Oil/pull/4) proposes `milestone-5-6` against `main` from `f7eee5f`. [Milestone 4 PR #3](https://github.com/B-Pack/King-Oil/pull/3) merged and the preceding release was `server-v0.3.0`.

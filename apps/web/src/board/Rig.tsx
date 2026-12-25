@@ -9,6 +9,7 @@ import { Shade } from './Pieces'
 
 const bodyHeight = 104
 const bandHeight = 16
+const capHeight = 2.8
 
 // X braces, rails and uprights are raised mouldings on all four faces.
 function braces() {
@@ -80,20 +81,36 @@ function Plunger() {
           <meshPhongMaterial color={colour} specular="#504748" shininess={52} />
         </mesh>
       ))}
-      <mesh position={[0, bandHeight * 3 + 1.4, 0]}>
-        <cylinderGeometry args={[10, 10, 2.8, 32]} />
+      <mesh position={[0, bandHeight * 3 + capHeight / 2, 0]}>
+        <cylinderGeometry args={[10, 10, capHeight, 32]} />
         <meshPhongMaterial color="#215ce8" specular="#504748" shininess={52} />
       </mesh>
     </>
   )
 }
 
-const drops = Array.from({ length: 48 }, (_, i) => ({
+// Deterministic paths keep every spectator on the same frame.
+const jets = Array.from({ length: 192 }, (_, i) => {
+  const stream = i % 6
+  const angle = stream * 2.4
+  const range = stream === 0 ? 22 : 75 + 9 * stream
+  return {
+    time: Math.floor(i / 6) * 0.018 + stream * 0.004,
+    x: Math.cos(angle) * range,
+    z: Math.sin(angle) * range,
+    height: 82 - 8 * stream,
+    size: 3.6 + Math.sin(i * 7),
+  }
+})
+const grit = Array.from({ length: 280 }, (_, i) => ({
   angle: i * 2.4,
-  time: i * 0.0125,
-  speed: 1 + 0.17 * Math.sin(i * 7),
-  size: 1.8 + 1.25 * (i % 3),
+  time: (i % 41) * 0.014,
+  range: 47 + 32 * Math.sin(i * 7),
+  height: 19 + 15 * Math.sin(i * 13),
+  size: 1.3 + 0.65 * Math.sin(i * 5),
 }))
+const up = new Vector3(0, 1, 0)
+
 export function Rig({
   site,
   strike,
@@ -110,9 +127,12 @@ export function Rig({
   const rig = useRef<Group>(null)
   const plunger = useRef<Group>(null)
   const spray = useRef<InstancedMesh>(null)
+  const haze = useRef<InstancedMesh>(null)
   const shade = useRef<Group>(null)
   const dry = strike.outcome === 'dry'
   const matrix = useMemo(() => new Matrix4(), [])
+  const direction = useMemo(() => new Vector3(), [])
+  const rotation = useMemo(() => new Quaternion(), [])
   const replaced = useRef(false)
   useFrame(({ invalidate }) => {
     const t = (now() - strike.at) / duration
@@ -125,26 +145,46 @@ export function Rig({
 
     // Ballistic droplets and spreading dust use the same clock as the
     // plunger, so a slow or rejoining screen can jump directly to its frame.
-    const burst = (t - 0.5) / 0.29
+    const burst = (t - 0.5) / (dry ? 0.29 : 0.25)
     const particles = spray.current!
     particles.visible = burst > 0 && burst < 1
+    if (haze.current) haze.current.visible = particles.visible
     if (particles.visible) {
-      drops.forEach(({ angle, time, speed, size }, i) => {
-        const age = MathUtils.clamp((burst - time) / 0.41, 0, 1)
-        const scale =
-          size *
-          (dry
-            ? Math.sin(age * Math.PI)
-            : MathUtils.smoothstep(age, 0, 0.08) * (1 - age * 0.6) * (1 - MathUtils.smoothstep(age, 0.86, 1)))
-        const height = dry ? 40 * age : 420 * speed * age * (1 - age)
-        const spread = (dry ? 50 : 30) * age
-        const x = 20 + age * 55 + spread * Math.sin(angle)
-        const z = spread * Math.cos(angle)
-        const width = dry ? scale * 2.6 : scale * 0.8
-        matrix.makeScale(width, dry ? width : scale * (1.5 + Math.abs(age - 0.5)), width)
-        matrix.setPosition(x, height, z)
-        particles.setMatrixAt(i, matrix)
-      })
+      particles.count = 0
+      if (dry) {
+        const cloud = haze.current!
+        cloud.count = 0
+        for (const grain of grit) {
+          const a = (burst - grain.time) / 0.44
+          if (a <= 0 || a >= 1) continue
+          const r = 18 + grain.range * a
+          const x = r * Math.cos(grain.angle),
+            z = r * Math.sin(grain.angle)
+          const size = grain.size * Math.sin(a * Math.PI)
+          matrix.makeScale(size, size * 0.75, size)
+          matrix.setPosition(x, 2 + grain.height * 4 * a * (1 - a), z)
+          particles.setMatrixAt(particles.count++, matrix)
+          // Faint overlapping puffs under the loose flecks of dirt.
+          matrix.makeScale(size * 5, size * 4, size * 5)
+          matrix.setPosition(x, 3 + 21 * a, z)
+          cloud.setMatrixAt(cloud.count++, matrix)
+        }
+        cloud.instanceMatrix.needsUpdate = true
+      } else {
+        for (const jet of jets) {
+          const a = (burst - jet.time) / 0.42
+          if (a <= 0 || a >= 1) continue
+          const y = jet.height * a * (5 - 6.25 * a)
+          const slope = jet.height * (5 - 12.5 * a)
+          direction.set(jet.x, slope, jet.z).normalize()
+          rotation.setFromUnitVectors(up, direction)
+          const width = jet.size * (1 - a)
+          const length = width * (1.3 + Math.abs(slope) / 115)
+          matrix.makeRotationFromQuaternion(rotation).scale(direction.set(width, length, width))
+          matrix.setPosition(jet.x * a, y, jet.z * a)
+          particles.setMatrixAt(particles.count++, matrix)
+        }
+      }
       particles.instanceMatrix.needsUpdate = true
     }
     if (t >= 0.81 && !replaced.current) {
@@ -162,18 +202,31 @@ export function Rig({
         <Body />
         <group ref={plunger}>
           <Plunger />
+          {!dry && (
+            <instancedMesh
+              ref={spray}
+              position={[0, 3 * bandHeight + capHeight, 0]}
+              args={[undefined, undefined, jets.length]}
+              frustumCulled={false}
+            >
+              <sphereGeometry args={[1, 12, 8]} />
+              <meshPhongMaterial color="#211718" specular="#c6ae92" shininess={40} />
+            </instancedMesh>
+          )}
         </group>
       </group>
-      <instancedMesh ref={spray} args={[undefined, undefined, drops.length]} frustumCulled={false}>
-        <sphereGeometry args={[1, 12, 8]} />
-        <meshPhongMaterial
-          color={dry ? '#c99954' : '#221a18'}
-          specular={dry ? '#463924' : '#a99573'}
-          transparent={dry}
-          depthWrite={!dry}
-          opacity={dry ? 0.56 : 1}
-        />
-      </instancedMesh>
+      {dry && (
+        <group>
+          <instancedMesh ref={spray} args={[undefined, undefined, grit.length]} frustumCulled={false}>
+            <octahedronGeometry args={[1]} />
+            <meshPhongMaterial color="#bc833e" />
+          </instancedMesh>
+          <instancedMesh ref={haze} args={[undefined, undefined, grit.length]} frustumCulled={false}>
+            <icosahedronGeometry args={[1, 1]} />
+            <meshBasicMaterial color="#ebc185" transparent depthWrite={false} opacity={0.13} />
+          </instancedMesh>
+        </group>
+      )}
     </group>
   )
 }
