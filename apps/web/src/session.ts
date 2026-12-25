@@ -1,3 +1,4 @@
+import { retryPause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
@@ -181,15 +182,19 @@ export async function send(action: Action) {
   update({ busy: true, error: '' })
   // getRandomValues works over a plain LAN origin, unlike randomUUID.
   const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  const connection = socket.id
   const request = { action, id, revision: room.revision }
   try {
     let reply: Reply
     try {
       reply = await socket.timeout(4000).emitWithAck('command', request)
     } catch {
-      if (!socket.connected) return false
+      if (!socket.connected || socket.id !== connection) return false
       reply = await socket.timeout(4000).emitWithAck('command', request)
     }
+    const retry = retryPause(room.code, request, reply, state().room)
+    if (retry && socket.connected && socket.id === connection)
+      reply = await socket.timeout(4000).emitWithAck('command', retry)
     if (!reply.ok) warn(reply.error)
     return reply.ok
   } catch {
