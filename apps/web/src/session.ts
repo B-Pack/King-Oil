@@ -1,4 +1,4 @@
-import { retryPause } from './pause'
+import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
@@ -192,9 +192,15 @@ export async function send(action: Action) {
       if (!socket.connected || socket.id !== connection) return false
       reply = await socket.timeout(4000).emitWithAck('command', request)
     }
-    const retry = retryPause(room.code, request, reply, state().room)
-    if (retry && socket.connected && socket.id === connection)
-      reply = await socket.timeout(4000).emitWithAck('command', retry)
+    if (!reply.ok && action.type === 'pause' && action.paused) {
+      reply = await settlePause(
+        room.code,
+        request,
+        reply,
+        () => (socket.connected && socket.id === connection ? state().room : null),
+        (retry) => socket.timeout(4000).emitWithAck('command', retry),
+      )
+    }
     if (!reply.ok) warn(reply.error)
     return reply.ok
   } catch {

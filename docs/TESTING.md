@@ -7,7 +7,7 @@ Local review used Node.js 24.22.3, pnpm 11.25.0 and Chromium 156 on Linux. The m
 | Check | Result |
 |---|---|
 | Frozen dependency install, ESLint, strict TypeScript and Vite build | Passed |
-| Vitest | 123 passed in 15 suites |
+| Vitest | 125 passed in 15 suites |
 | Playwright | 12 Chromium scenarios passed |
 | Unchanged disc CLI | 580,608 evaluations across 336 positions, 1,728 distinct maps |
 | Board audit | 292,032 evaluations across 169 sockets, 1,728 distinct maps. All 18 plot counts and $169,000 in land match. |
@@ -16,7 +16,7 @@ The [calibration report](CALIBRATION.md) covers the measurements and per-plot di
 
 ## Milestones 5 and 6
 
-- The tagged server build passed 120 tests. A later browser run exposed a race between a fast computer move and a pause. Three additional client tests cover a pause arriving after the board changes, duplicate suppression and rejection of stale decisions. A separate two-connection browser check inserted a speed change during the pause request. The browser retried once with the same command ID and the next revision. The table paused, then resumed with a single click.
+- The tagged server build passed 120 tests. A later browser run exposed a race between a fast computer move and a pause. Five additional client tests cover a pause arriving after the board changes, duplicate suppression and rejection of stale decisions. A separate two-connection browser check inserted a speed change during the pause request. The browser retried once with the same command ID and the next revision. The table paused, then resumed with a single click. With software WebGL under load, two consecutive pause attempts reached the server after further bot actions. The bounded retry handled both conflicts and the server recorded one pause.
 
 - `apps/server/src/viewers.test.ts` exercises four players, a host and two read-only displays, spectator privacy, reconnect, older saves, revocation, transfers, a failed transfer rollback and a restore with a trade pending. Spectators alone cannot keep a table active.
 - The browser suite opens a second display and four touch controllers, reconnects the viewer, checks that the first-pick animation schedules decoded audio and verifies that muting stops subsequent cues. The sound unit tests cover every shared reveal type, fast drilling, reduced motion, pausing and skipping.

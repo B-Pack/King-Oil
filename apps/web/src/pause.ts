@@ -28,3 +28,22 @@ export function retryPause(
     return
   return { ...request, revision: current.revision }
 }
+
+// A slow WebGL frame can span several fast bot commits. Each retry must
+// follow a confirmed newer revision. Never queue a pause for a later visit.
+export async function settlePause(
+  code: string,
+  request: Command,
+  reply: Reply,
+  latest: () => Table | null,
+  submit: (command: Command) => Promise<Reply>,
+): Promise<Reply> {
+  const until = performance.now() + 5000
+  for (let attempt = 0; attempt < 6 && performance.now() < until; attempt++) {
+    const retry = retryPause(code, request, reply, latest())
+    if (!retry) break
+    request = retry
+    reply = await submit(request)
+  }
+  return reply
+}
