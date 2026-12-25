@@ -1,6 +1,8 @@
-# King Oil · Milestones 5 and 6 · v0.4.0
+# King Oil · Milestones 5 and 6 · v0.4.1
 
 Play alone against **one to three computers** or mix friends and computer opponents at a shared table with up to four players. The same server runs both modes. SQLite saves the board, private deck, disc positions, transactions and pending decisions. Solo play needs a connection to that server.
+
+In **v0.4.1**, computer moves take at least three seconds at normal speed. Fast and Skip still work. A producing well sprays oil from the top of the rig. A dry well kicks up dust at the base.
 
 ## Try the new features
 

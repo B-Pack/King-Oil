@@ -1,10 +1,12 @@
 # Development status
 
-## PR #4 follow-up · Computer pace and drilling
+## v0.4.1 · Computer pace and drilling
+
+[PR #4](https://github.com/B-Pack/King-Oil/pull/4) merged the game changes. [PR #5](https://github.com/B-Pack/King-Oil/pull/5) added auto-deployment. This patch aligns the server, frontend and Compose example with the new release tag.
 
 - Normal computer actions, bids and confirmations now take at least three seconds. Longer opening draws and drills, Fast and Skip retain their timing.
 - Oil jets start at the moving cap. The camera leaves room for the spray. Dry wells scatter grit and dust at the base.
-- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Public rollout still needs a new server release and web publication.
+- Passed lint, type checking, 128 tests and the production build. Reviewed shallow, deep and dry frames in Chromium, including an alternate angle. The private preview includes these changes. Verify the [server version](https://oil-api.packfam.ca/version) and the version in the [Pages site](https://oil.packfam.ca/) after publishing both builds.
 
 ## Milestone 6 · Profiles, friends and sound · v0.4.0
 
