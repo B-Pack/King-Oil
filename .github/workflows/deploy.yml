@@ -87,5 +87,17 @@ jobs:
 
       - name: Verify public health
         run: |
-          curl -sf --max-time 20 https://oil-api.packfam.ca/health
-          echo "Deployed ${{ steps.version.outputs.version }} to cobbleverse-a1"
+          # The new container can still be starting when deploy.sh returns,
+          # so a single curl can fail even though the deploy succeeded
+          # (this marked the v0.4.1, v0.5.0 and v0.6.0 runs as failed).
+          # Retry until the public health endpoint answers, up to ~5 minutes.
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 10 https://oil-api.packfam.ca/health; then
+              echo "Deployed ${{ steps.version.outputs.version }} to cobbleverse-a1"
+              exit 0
+            fi
+            echo "Health check attempt $i/30 not ready; waiting 10s..."
+            sleep 10
+          done
+          echo "::error::Public health check did not pass after 5 minutes"
+          exit 1
