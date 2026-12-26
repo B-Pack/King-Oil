@@ -138,7 +138,7 @@ socket.on('snapshot', (room) => {
   const last = state().room
   if (last?.code === room.code && room.revision >= last.revision) {
     clearFinished(room)
-    update({ room })
+    update({ room, seatId: room.passPlay?.seat ?? state().seatId })
   }
 })
 socket.on('preview', (target) => update({ target }))

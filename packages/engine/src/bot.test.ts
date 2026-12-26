@@ -195,6 +195,75 @@ it('bids by one increment or passes without self-outbidding or releasing human l
   expect(choose(room)).toBeNull()
 })
 
+it('varies risk tolerance independently of difficulty, staying within the card and available cash', () => {
+  const room = table('declare')
+  room.card = { kind: 'royalty', max: 4, purchase: false, rate: 2000 }
+  const me = room.seats[0]
+  me.bot = 'medium'
+  for (const [personality, count] of [
+    ['conservative', 1],
+    ['classic', 2],
+    ['aggressive', 3],
+  ] as const) {
+    me.personality = personality
+    expect(choose(room)).toEqual({ type: 'declare', count })
+  }
+  room.card.max = 2
+  expect(choose(room)).toEqual({ type: 'declare', count: 2 })
+  me.cash = 9000
+  expect(choose(room)).toEqual({ type: 'declare', count: 1 })
+})
+
+it('bids and buys more boldly with an aggressive style but protects the next drill', () => {
+  const room = table('auction')
+  room.active = null
+  room.auction = {
+    lots: [3],
+    index: 0,
+    bid: 9000,
+    deadline: 30000,
+    pausedAt: null,
+    leader: 'human',
+    passed: [],
+  }
+  const me = room.seats[0]
+  expect(choose(room)).toEqual({ type: 'pass' })
+  me.personality = 'aggressive'
+  expect(choose(room)).toEqual({ type: 'bid', amount: 9500 })
+  me.cash = 15000
+  expect(choose(room)).toEqual({ type: 'pass' })
+  me.cash = 68000
+  room.auction = null
+  room.phase = 'purchase'
+  room.active = 'bot'
+  produce(room, 1, 6)
+  expect(choose(room)?.type).toBe('buy')
+  me.personality = 'conservative'
+  expect(choose(room)).toEqual({ type: 'end' })
+  room.active = 'human'
+  room.offer = { seller: 'human', buyer: 'bot', plot: 2, by: 'human', price: 8000 }
+  expect(choose(room)).toEqual({ type: 'counter', price: 6500 })
+  me.personality = 'aggressive'
+  expect(choose(room)).toEqual({ type: 'accept' })
+})
+
+it('prefers a potential pipeline to an isolated field when strategic', () => {
+  const room = table('drill')
+  room.remaining = 1
+  room.seats[0].plots.push(13)
+  produce(room, 1, 3)
+  produce(room, 13, 4)
+  produce(room, 2, 4)
+  // Plot 1 borders 2. Plot 13 has no neighbouring producers.
+  expect(choose(room)).toEqual({ type: 'drill', siteId: '13-05' })
+  room.seats[0].personality = 'strategic'
+  expect(choose(room)).toEqual({ type: 'drill', siteId: '1-04' })
+  // A reverse route makes the opportunity impossible, even on Medium.
+  room.seats[0].bot = 'medium'
+  room.pipes = [{ id: 'line', from: 2, to: 1 }]
+  expect(choose(room)).toEqual({ type: 'drill', siteId: '13-05' })
+})
+
 function rng(seed: number) {
   return (n: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0

@@ -102,14 +102,14 @@ function Cluster({
     if (falling.current.size) invalidate()
   })
   return (
-    <instancedMesh ref={mesh} args={[geometry, undefined, items.length]}>
+    <instancedMesh castShadow ref={mesh} args={[geometry, undefined, items.length]}>
       <meshPhongMaterial shininess={70} specular="#646257" />
     </instancedMesh>
   )
 }
 
-// A short radial gradient gives small pieces contact with the printed surface
-// without a second render pass or a wide shadow map for the whole room.
+// Contact under small pieces stays visible on lower graphics quality,
+// where we skip directional shadow rendering entirely.
 function shadow() {
   const g = new CylinderGeometry(1, 1, 0.02, 20, 1, false, 0, Math.PI * 2).toNonIndexed()
   const p = g.getAttribute('position')
@@ -126,7 +126,7 @@ export function Shade({ width, depth }: { width: number; depth: number }) {
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} scale={[width, 1, depth]} position={[width * 0.25, 0.3, depth * 0.19]}>
-      <meshBasicMaterial vertexColors transparent depthWrite={false} />
+      <meshBasicMaterial vertexColors transparent opacity={0.8} depthWrite={false} />
     </mesh>
   )
 }

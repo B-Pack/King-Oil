@@ -1,5 +1,14 @@
 # Development status
 
+## Milestone 7 · v0.5.0 review
+
+Branch `milestone-7` follows merged [PR #6](https://github.com/B-Pack/King-Oil/pull/6) at `a678b33`. Production remains v0.4.1.
+
+- Added installable site assets and an offline rulebook, the [offline desktop package](docs/OFFLINE.md), private shared-device turns for two to four players, four computer styles, board replay, expanded statistics and improved 3D lighting.
+- A guest handoff blocks actions and hides the new seat’s private data until accepted. Shared auctions wait to start the full 15 seconds. Games from earlier builds retain their existing summaries. Only new histories contain board replay and detailed income data.
+- [Test report](docs/TESTING.md) covers 140 passing tests, 15 browser scenarios, calibration, production-mode web compatibility and a clean offline package. Review the browser captures and test native phone installation, device handoffs and the Windows launcher.
+- No release tag or public deployment. When approved, use the [release guide](docs/DEPLOYMENT.md) and include the worker, manifest and icons when publishing the web client.
+
 ## v0.4.1 · Computer pace and drilling
 
 [PR #4](https://github.com/B-Pack/King-Oil/pull/4) merged the game changes. [PR #5](https://github.com/B-Pack/King-Oil/pull/5) added auto-deployment. This patch aligns the server, frontend and Compose example with the new release tag.

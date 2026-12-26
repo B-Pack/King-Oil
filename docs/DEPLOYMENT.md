@@ -16,6 +16,12 @@ The owner requested a version bump for the server release workflow. The existing
 - `infrastructure/compose.yaml` represents the agreed service, external network, origin list, health check and SQLite volume. Validate the template offline with `KING_OIL_VERSION=0.0.0-review docker compose --env-file infrastructure/.env.example -f infrastructure/compose.yaml config --quiet`. Keep real environment files on the host. Never commit credentials or use a floating image tag.
 - The app listens on port 3000 inside the container. The sole host bind is loopback port 3000. The existing tunnel owns HTTPS and public routing. No second listener, Caddy, DNS, OCI, host firewall or tunnel changes. No other host services are in scope.
 
+## Verify v0.5.0
+
+For an authorized deployment, publish all of the production web build, including `sw.js`, `manifest.webmanifest`, `icons/`, `index.html` and `assets/`. Preserve the Pages domain, `.nojekyll` and prior hashed files for open tabs. Avoid long-lived caching of the HTML or service worker. Keep the desktop offline kit out of Pages.
+
+Verify the API version, both image architectures and the site version separately. The new replay tables are created at server startup. Confirm the backup before deploying. Test installation from HTTPS, the offline rulebook after a first visit, a shared-device handoff, and replay access using a completed test game.
+
 ## Verify v0.4.1
 
 Check that `server-v0.4.1` points to the reviewed commit and the workflow produced `ghcr.io/b-pack/king-oil-server:v0.4.1`. The version tag triggers publication. A package edit by itself does not. Verify a healthy API and `GET https://oil-api.packfam.ca/version` returning `{"version":"0.4.1"}` to confirm server activation. The Pages HTML carries `<meta name="king-oil-version" content="0.4.1">`. Keep the existing custom domain and HTTPS settings.

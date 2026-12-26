@@ -3,7 +3,7 @@ import { viewer, type Session } from './store'
 import { z } from 'zod'
 import { bidStep, supply } from '@king/config'
 import { host, type Game } from '@king/engine'
-import { companyMarks, type LedgerRow, type Snapshot } from '@king/protocol'
+import { companyMarks, personalities, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
   .string()
@@ -20,6 +20,7 @@ const label = z
   .regex(/^[^\p{Cc}\p{Cf}]+$/u)
 const distinct = (ids: string[]) => new Set(ids).size === ids.length
 const difficulty = z.enum(['easy', 'medium', 'hard'])
+const personality = z.enum(personalities)
 const speed = z.enum(['normal', 'fast'])
 const player = {
   name: label.max(24),
@@ -28,6 +29,12 @@ const player = {
   colour: z.enum(['red', 'blue', 'yellow', 'white']),
 }
 export const access = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('passPlay'),
+    players: z.array(z.strictObject(player)).min(2).max(4),
+    publicCash: z.boolean(),
+    drilling: difficulty,
+  }),
   z.strictObject({ type: z.literal('create'), publicCash: z.boolean() }),
   z.strictObject({
     type: z.literal('watch'),
@@ -48,14 +55,17 @@ export const access = z.discriminatedUnion('type', [
     code,
     ...player,
   }),
-  z.strictObject({
-    type: z.literal('solo'),
-    ...player,
-    publicCash: z.boolean(),
-    bots: z.array(difficulty).min(1).max(3),
-    speed: speed.optional(),
-    drilling: difficulty.optional(),
-  }),
+  z
+    .strictObject({
+      type: z.literal('solo'),
+      ...player,
+      publicCash: z.boolean(),
+      bots: z.array(difficulty).min(1).max(3),
+      personalities: z.array(personality).min(1).max(3).optional(),
+      speed: speed.optional(),
+      drilling: difficulty.optional(),
+    })
+    .refine((solo) => !solo.personalities || solo.personalities.length === solo.bots.length),
 ])
 
 // Only phone and TV intents belong here. A deadline is a server event.
@@ -64,8 +74,13 @@ export const command = z.strictObject({
   revision: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('options'), drilling: difficulty, inactivity: z.boolean() }),
-    z.strictObject({ type: z.literal('addBot'), difficulty }),
-    z.strictObject({ type: z.literal('setBot'), seatId: z.uuid(), difficulty }),
+    z.strictObject({ type: z.literal('addBot'), difficulty, personality: personality.optional() }),
+    z.strictObject({
+      type: z.literal('setBot'),
+      seatId: z.uuid(),
+      difficulty,
+      personality: personality.optional(),
+    }),
     z.strictObject({ type: z.literal('botSpeed'), speed }),
     z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
     z.strictObject({ type: z.literal('remove'), seatId: z.uuid() }),
@@ -82,6 +97,7 @@ export const command = z.strictObject({
     z.strictObject({
       type: z.enum([
         'skipBots',
+        'takeSeat',
         'payFine',
         'start',
         'continue',
@@ -114,6 +130,7 @@ export function snapshot(
     viewer: actor === viewer || undefined,
     viewers,
     watchCode: actor === host ? watchCode : undefined,
+    passPlay: game.passPlay,
     solo: game.solo,
     drilling: game.drilling ?? 'hard',
     odds: oilOdds(game),
@@ -144,8 +161,9 @@ export function snapshot(
     ledger,
     report: finished ? game.report : null,
     seats: game.seats.map(
-      ({ id, name, company, mark, colour, ready, cash, plots, eliminated, unpaid, bot }) => ({
+      ({ id, name, company, mark, colour, ready, cash, plots, eliminated, unpaid, bot, personality }) => ({
         bot,
+        personality,
         id,
         name,
         company,
@@ -155,7 +173,7 @@ export function snapshot(
         plots,
         eliminated,
         unpaid,
-        connected: !!bot || connected.has(id),
+        connected: !!bot || !!game.passPlay || connected.has(id),
         cash: publicCash || id === actor || finished ? cash : null,
       }),
     ),

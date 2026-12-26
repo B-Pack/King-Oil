@@ -300,6 +300,7 @@ export function mountProviders(
     const steam = rows.find((row) => row.provider === 'steam')
     const address = allowed(req)
     res.json({
+      passPlay: true,
       google: !!address && enabled.google,
       steam: !!address && enabled.steam,
       discovery: !!address && discovery,

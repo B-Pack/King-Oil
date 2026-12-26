@@ -50,7 +50,7 @@ export function Header({
   const level = room.drilling ?? 'hard'
   const odds = room.odds ?? drillingOdds[level]
   const person = active ?? me
-  const roomName = room.solo ? 'Solo game' : 'Room ' + room.code
+  const roomName = room.passPlay ? 'Pass & play' : room.solo ? 'Solo game' : 'Room ' + room.code
   const title = person.company || (active?.bot ? 'Computer · ' + difficulties[active.bot] : roomName)
   const identity = [person.name, person.company].filter(Boolean).join(' · ')
   return (

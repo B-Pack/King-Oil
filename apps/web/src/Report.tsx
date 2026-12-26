@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { create } from 'zustand'
-import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined, Play } from 'lucide-react'
 import { ordinal, colours, wellValue, pipePrice } from '@king/config'
 import type { Frame, Seat, Snapshot, Standing } from '@king/protocol'
+import { GameReplay } from './GameReplay'
 import { leave } from './session'
 import './report.css'
 
@@ -171,6 +172,11 @@ export function Report({ room }: { room: Snapshot }) {
   const [filter, setFilter] = useState<string[]>([])
   const [table, setTable] = useState(false)
   const [details, setDetails] = useState(false)
+  const [watching, setWatching] = useState(false)
+  if (watching)
+    return (
+      <GameReplay replay={{ seats: room.seats, history }} exit={() => setWatching(false)} back="Results" />
+    )
   const names = (ids: string[]) =>
     room.seats
       .filter((s) => ids.includes(s.id))
@@ -186,16 +192,28 @@ export function Report({ room }: { room: Snapshot }) {
       <h3>
         {names(report.winners)} {report.winners.length === 1 ? 'wins' : 'tie'}
       </h3>
-      <button
-        className="cta end-lobby"
-        data-testid="report-lobby"
-        onClick={() => {
-          useReport.getState().close()
-          leave()
-        }}
-      >
-        Back to lobby
-      </button>
+      <div className="report-actions">
+        <button
+          className="cta end-lobby"
+          data-testid="report-lobby"
+          onClick={() => {
+            useReport.getState().close()
+            leave()
+          }}
+        >
+          Back to lobby
+        </button>
+        {history[0]?.board && (
+          <button
+            type="button"
+            className="cta outline end-lobby"
+            data-testid="report-replay"
+            onClick={() => setWatching(true)}
+          >
+            <Play /> Replay game
+          </button>
+        )}
+      </div>
       <div className="score-grid">
         {history
           .at(-1)!

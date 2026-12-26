@@ -1,10 +1,18 @@
-# King Oil · Milestones 5 and 6 · v0.4.1
+# King Oil · Milestone 7 · v0.5.0
 
 Play alone against **one to three computers** or mix friends and computer opponents at a shared table with up to four players. The same server runs both modes. SQLite saves the board, private deck, disc positions, transactions and pending decisions. Solo play needs a connection to that server.
 
 In **v0.4.1**, computer moves take at least three seconds at normal speed. Fast and Skip still work. A producing well sprays oil from the top of the rig. A dry well kicks up dust at the base.
 
-## Try the new features
+## Try Milestone 7
+
+- **Pass & play** starts a two-to-four-person guest game on one device. Hand it to the person named on the screen. Only that seat’s balance, ledger and private offers are revealed after **I’m ready**. The auction timer starts on acceptance.
+- Choose each computer’s **personality** independently from its difficulty, in solo setup or in a hosted lobby. Classic keeps the familiar behavior, Aggressive drills more and bids higher, Conservative protects cash and Strategic looks for pipeline opportunities.
+- Choose **Replay game** in the results of a new game. Play at 1×, 2× or 4×, scrub the timeline or jump to a turn. If you linked your seat to an account, open **Account & history → Games** to replay it later. **Friends → Stats & ranks** includes drilling results, win rate and income.
+- Open **Settings → Install King Oil** on HTTPS or localhost. The installed site can open the rulebook offline. For a game without internet, use the [offline edition](docs/OFFLINE.md). Run `pnpm pack:offline` to build it in `dist/` with a private local server.
+- The 3D board uses directional shadows for pieces, pipelines and the rig. Enable **Lower graphics quality** to skip the shadow map.
+
+## TV and account features
 
 1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. Use the separate six-character game code for players. Displays follow the game without using a seat. Solo games stay private.
 2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.

@@ -1,0 +1,112 @@
+.titlecard .share-table {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  margin: 1.05em 0 0.18em;
+  padding: 0.76em 0.2em;
+  border-block: 1px solid var(--rule);
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+}
+.titlecard .share-table:hover {
+  background: #1846310c;
+}
+.share-table small {
+  font-weight: 500;
+  opacity: 0.86;
+}
+.titlecard .share-table + .home-tools {
+  margin-top: 0;
+  border-top: 0;
+}
+.join .shared-player {
+  display: flex;
+  gap: 0.7em;
+  margin: 0.6em 0;
+}
+.shared-piece {
+  width: 2.5em;
+  height: 2.5em;
+  flex-shrink: 0;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  box-shadow:
+    inset 0 0 0 2px #fffcf466,
+    0 2px 0 #705632;
+  color: #182c25;
+}
+.shared-player:nth-of-type(-n + 2) .shared-piece {
+  color: #fff9e1;
+}
+.join.solo-form .shared-player input {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+}
+.shared-setup p,
+.pass-screen p {
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+  font:
+    500 0.96em/1.46 'DM Sans',
+    sans-serif;
+  margin: 0.55em 0 1em;
+}
+.shared-setup .shared-note {
+  margin: 1.3em 0 0;
+  font-size: 0.84em;
+}
+.shared-setup p[role='alert'] {
+  color: #9e271e;
+}
+.pass-screen {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 24px 0;
+}
+.pass-screen .paper {
+  width: min(90vw, 390px);
+  padding: 32px 30px 22px;
+}
+.pass-screen .eyeline {
+  margin: 0 0 1.6em;
+}
+.pass-screen .shared-piece {
+  width: 80px;
+  height: 80px;
+  background-image: linear-gradient(#fff5, #fff0);
+  box-shadow:
+    inset 0 0 0 3px #fff7d273,
+    0 4px 0 #705632,
+    0 10px 10px #55310f25;
+}
+.pass-screen .pass-label {
+  margin: 1.65em 0 0.25em;
+  font:
+    700 1em 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.pass-screen h2 {
+  font:
+    400 2em/1.2 'Alfa Slab One',
+    serif;
+  overflow-wrap: anywhere;
+  margin: 0.32em 0;
+}
+.pass-screen .plain {
+  margin: 0.95em auto 0;
+  min-height: 42px;
+}
+.pass-screen .opening-wheel {
+  margin: 0 auto;
+  width: min(100%, 28vh);
+}

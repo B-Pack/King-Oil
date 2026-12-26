@@ -1,0 +1,27 @@
+.install-app {
+  border-bottom: 1px solid var(--rule);
+}
+.install-app button {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  width: 100%;
+  min-height: 62px;
+  font-weight: 700;
+}
+.install-app img {
+  border-radius: 9px;
+  box-shadow: 0 2px 2px #55361344;
+}
+.install-app svg {
+  margin-left: auto;
+}
+.install-app [aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.install-app p {
+  text-align: left;
+  padding: 0 0 1em;
+  line-height: 1.45;
+  font-size: 0.91em;
+}

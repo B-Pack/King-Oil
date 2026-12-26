@@ -212,3 +212,68 @@
     max-width: 69%;
   }
 }
+.join .solo-bot:has(.bot-options),
+.tv-panel .roster > div:has(.bot-options) {
+  flex-wrap: wrap;
+  gap: 0.35em;
+  padding-block: 0.55em;
+}
+.solo-bot small {
+  font-weight: 500;
+  text-align: left;
+}
+.join .solo-bot .bot-options,
+.tv-panel .roster .bot-options {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.45em;
+  flex: 0 0 100%;
+  order: 1;
+}
+.join .bot-options .game-choice,
+.tv-panel .roster .bot-options .game-choice {
+  width: 100%;
+}
+@media (max-width: 720px) {
+  .tv-panel .roster .bot-options .game-choice {
+    min-height: 44px;
+  }
+}
+
+/* Keep the start button in view with three independent style selectors. */
+@media (min-width: 1080px) and (min-aspect-ratio: 11/10) {
+  .solo-form .player-identity {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.65em;
+  }
+  .join.solo-form .player-identity label {
+    font-size: 0.9em;
+    letter-spacing: 0.065em;
+  }
+  .join.solo-form:not(.shared-setup) {
+    font-size: clamp(14px, 1.74svh, 20px);
+    padding: 5% 6%;
+  }
+  .solo-form.join fieldset {
+    margin-bottom: 0.62em;
+  }
+  .join.solo-form .solo-bot:has(.bot-options) {
+    padding-block: 0.25em;
+  }
+  .join.solo-form input {
+    margin-bottom: 0.5em;
+  }
+  .solo-form .swatches span {
+    display: inline;
+    margin-right: 0.24em;
+    font-size: 1.18em;
+  }
+  .solo-form .swatches button {
+    min-height: 36px;
+  }
+  .join.solo-form:not(.shared-setup) h1 {
+    font-size: 1.8em;
+    margin: 0.22em 0;
+  }
+}

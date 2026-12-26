@@ -872,6 +872,39 @@ it('opens solo atomically with one private credential, three distinct opponents 
   expect(room).not.toHaveProperty('settings')
 })
 
+it('validates, persists and projects solo personalities in computer order', async () => {
+  const socket = client()
+  for (const personalities of [['classic'], ['classic', 'strategic', 'unknown']]) {
+    expect((await socket.emitWithAck('access', { ...solo, personalities } as Access)).ok).toBe(false)
+  }
+  const human = await enter({ ...solo, personalities: ['classic', 'aggressive', 'strategic'] })
+  const { code } = human.room
+  human.socket.disconnect()
+  const back = await enter({ type: 'resume', code, token: human.token })
+  expect(back.room.seats.map((seat) => seat.personality)).toEqual([
+    undefined,
+    undefined,
+    'aggressive',
+    'strategic',
+  ])
+  expect(back.room.seats.map((seat) => seat.bot)).toEqual([undefined, 'easy', 'medium', 'hard'])
+})
+
+it('only lets the host set a computer personality, retaining it across changes of difficulty', async () => {
+  const { tv, a } = await lobby()
+  const mixed = await move(tv, { type: 'addBot', difficulty: 'easy', personality: 'conservative' })
+  const seatId = mixed.seats[2].id
+  const action = { type: 'setBot', seatId, difficulty: 'hard' } as const
+  expect(
+    (await a.command(randomUUID(), (await sync(a)).revision, { ...action, personality: 'aggressive' })).ok,
+  ).toBe(false)
+  expect((await move(tv, action)).seats[2]).toMatchObject({ bot: 'hard', personality: 'conservative' })
+  await move(tv, { ...action, personality: 'strategic' })
+  expect((await sync(a)).seats[2].personality).toBe('strategic')
+  await move(tv, { ...action, personality: 'classic' })
+  expect((await sync(a)).seats[2]).not.toHaveProperty('personality')
+})
+
 it('reserves a human seat and leaves the first human in charge of starting a mixed game', async () => {
   const tv = await enter({ type: 'create', publicCash: true })
   const code = tv.room.code
@@ -1147,4 +1180,105 @@ it('gives humans exclusive bidding time before the computer can respond', async 
   expect((await b.command('reenter', a.room.revision, { type: 'bid', amount: 1500 })).ok).toBe(false)
   await move(a, { type: 'pass' })
   await expect.poll(() => tv.room.phase).toBe('draw')
+})
+
+const sharedPlayers: Extract<Access, { type: 'passPlay' }> = {
+  type: 'passPlay',
+  publicCash: false,
+  drilling: 'medium',
+  players: [
+    { name: 'Ada', colour: 'red' },
+    { name: 'Ben', colour: 'blue' },
+    { name: 'Cali', colour: 'white' },
+  ],
+}
+
+it('isolates pass-and-play ledgers and private negotiations across handoffs, retries and reconnects', async () => {
+  const s = await enter(sharedPlayers)
+  const { code, active, revision } = s.room
+  expect(s.room.passPlay).toEqual({ seat: active, locked: true })
+  expect(s.room.watchCode).toBeUndefined()
+  expect(s.room.ledger).toEqual([])
+  expect(s.room.seats.every((p) => p.cash === null)).toBe(true)
+  expect((await s.command(randomUUID(), revision, { type: 'continue' })).ok).toBe(false)
+  const open = await move(s, { type: 'takeSeat' })
+  expect(open.seats.filter((p) => p.cash !== null).map((p) => p.id)).toEqual([active])
+  expect((await s.command(randomUUID(), open.revision, { type: 'takeSeat' })).ok).toBe(false)
+  await move(s, { type: 'continue' })
+  for (const plot of [1, 2, 3]) {
+    await move(s, { type: 'buy', plot })
+    const prior = s.room.revision
+    const id = randomUUID()
+    const receipt = await s.command(id, prior, { type: 'continue' })
+    expect(receipt.ok).toBe(true)
+    expect(await s.command(id, prior, { type: 'continue' })).toEqual(receipt)
+    expect(s.room.revision).toBe(prior + 1)
+    if (s.room.passPlay?.locked) await move(s, { type: 'takeSeat' })
+  }
+  const seller = s.room.seats.find((p) => p.id === s.room.active)!
+  const buyer = s.room.seats.find((p) => p.id !== seller.id)!
+  const locked = await move(s, {
+    type: 'offer',
+    buyer: buyer.id,
+    seller: seller.id,
+    price: 3000,
+    plot: seller.plots[0],
+  })
+  expect(locked.passPlay).toEqual({ seat: buyer.id, locked: true })
+  expect(locked.offer).toBeNull()
+  expect(locked.ledger).toEqual([])
+  expect(locked.seats.every((p) => p.cash === null)).toBe(true)
+  s.socket.disconnect()
+  const resumed = await enter({ type: 'resume', code, token: s.token })
+  expect(resumed.room.offer).toBeNull()
+  const offer = await move(resumed, { type: 'takeSeat' })
+  expect(offer.offer?.price).toBe(3000)
+  expect(offer.ledger.at(0)?.balance).toBe(offer.seats.find((p) => p.id === buyer.id)?.cash)
+  const counter = await move(resumed, { type: 'counter', price: 2500 })
+  expect(counter.offer).toBeNull()
+  expect(counter.passPlay).toEqual({ seat: seller.id, locked: true })
+  await move(resumed, { type: 'takeSeat' })
+  expect(resumed.room.offer?.price).toBe(2500)
+  expect((await move(resumed, { type: 'accept' })).hold?.kind).toBe('sale')
+})
+
+it('leaves all 15 seconds for each shared bidder after the device changes hands', async () => {
+  const s = await enter(sharedPlayers)
+  const [owner, first, second] = s.room.seats
+  fixture(s.room.code, (g) => {
+    g.hold = null
+    g.active = owner.id
+    g.seats[0].plots = [1]
+    g.debt = { amount: g.seats[0].cash + 500, category: 'drill', plot: 1, to: 'bank' }
+    g.phase = 'debt'
+    g.passPlay = { seat: owner.id, locked: false }
+  })
+  const auction = await move(s, { type: 'bankrupt' })
+  expect(auction.passPlay).toEqual({ seat: first.id, locked: true })
+  fixture(s.room.code, (g) => {
+    g.auction!.deadline = Date.now() - 60000
+  })
+  const before = Date.now()
+  const ready = await move(s, { type: 'takeSeat' })
+  expect(ready.auction!.deadline).toBeGreaterThanOrEqual(before + 15000)
+  const next = await move(s, { type: 'pass' })
+  expect(next.passPlay).toEqual({ seat: second.id, locked: true })
+  expect(next.auction?.passed).toEqual([first.id])
+  expect((await s.command(randomUUID(), next.revision, { type: 'bid', amount: 500 })).ok).toBe(false)
+  await move(s, { type: 'takeSeat' })
+  const result = await move(s, { type: 'bid', amount: 500 })
+  expect(result.hold?.kind).toBe('lot')
+  expect(result.passPlay).toEqual({ seat: second.id, locked: false })
+})
+
+it('rejects handoff commands on ordinary tables and invalid shared rosters', async () => {
+  const { a } = await lobby()
+  expect((await a.command(randomUUID(), (await sync(a)).revision, { type: 'takeSeat' })).ok).toBe(false)
+  for (const players of [
+    sharedPlayers.players.slice(0, 1),
+    [sharedPlayers.players[0], sharedPlayers.players[0]],
+  ]) {
+    const reply = await client().emitWithAck('access', { ...sharedPlayers, players })
+    expect(reply.ok).toBe(false)
+  }
 })

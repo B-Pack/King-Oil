@@ -1,3 +1,6 @@
+import { useV5 } from './useV5'
+import { Handoff, Offline, SharedTable } from './SharedTable'
+import { InstallApp, registerApp } from './InstallApp'
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -107,19 +110,34 @@ function App() {
     ...defaults,
     ...JSON.parse(localStorage.getItem(prefsKey) || '{}'),
   }))
+  const [online, setOnline] = useState(
+    () => navigator.onLine && !document.querySelector('meta[name="king-oil-offline"]'),
+  )
+  useEffect(() => {
+    const change = () => setOnline(navigator.onLine)
+    window.addEventListener('online', change)
+    window.addEventListener('offline', change)
+    return () => {
+      window.removeEventListener('online', change)
+      window.removeEventListener('offline', change)
+    }
+  }, [])
+  const newer = useV5()
+  const local = !import.meta.env.VITE_SERVER_URL
   const [login, setLogin] = useState(accountToken)
   // Pages and the game server release separately. The older API rejects
   // unknown fields, including company logos, even for an ordinary solo game.
   // Its account router supports CORS, while /version is for operators.
   const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
   useEffect(() => {
-    if (!import.meta.env.VITE_SERVER_URL) return
-    void post<{ google: boolean; steam: boolean }>('providers', {})
+    if (local || !online) return
+    void post<{ google: boolean; steam: boolean; passPlay?: boolean }>('providers', {})
       .then((info) => {
+        useV5.setState(info.passPlay === true, true)
         if (typeof info.google === 'boolean' && typeof info.steam === 'boolean') setExtended(true)
       })
       .catch(() => {}) // A missing or unreachable provider route still permits classic play.
-  }, [])
+  }, [local, online])
   const notices = useSocialNotice(extended ? login : undefined)
   const [modal, setModal] = useState<'rules' | 'settings' | 'account' | 'friends' | null>(null)
   const [route, navigate] = useState(location.hash)
@@ -165,6 +183,7 @@ function App() {
   }, [])
   useEffect(() => {
     const session = saved()
+    if (!local && !online && !room) return
     if (!room && route === location.hash && route.startsWith('#/room/') && session?.code === route.slice(7))
       resume(session)
     const watching = route.match(/^#\/watch\/([A-Z2-9]{8})$/i)
@@ -174,7 +193,7 @@ function App() {
       const expected = (room.viewer ? '#/watch/' : '#/room/') + room.code
       if (route !== expected && location.hash !== expected) leave()
     }
-  }, [route, room?.code, extended])
+  }, [route, room?.code, extended, local, online])
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => warn(''), 5500)
@@ -201,10 +220,15 @@ function App() {
   }
   const controls = { settings: () => setModal('settings'), rules: () => setModal('rules') }
   const player = !!room && !!seatId
-  const autoBoard = !!room?.solo && !onePane
+  const autoBoard = !!(room?.solo || room?.passPlay) && !onePane
   const onBoard = player && (boardOpen || autoBoard)
   const active = player ? (selection ?? target) : (target ?? selection)
-  const configuring = !room && route === '#/solo'
+  const sharing = !room && newer && route === '#/pass'
+  const configuring = sharing || (!room && route === '#/solo')
+  const handoff = room?.passPlay?.locked
+  useEffect(() => {
+    if (handoff) setModal(null)
+  }, [handoff])
   const watching = extended && !room && route.startsWith('#/watch')
   const joining = !room && route.startsWith('#/join')
   const resuming = !room && route.startsWith('#/room/') && saved()?.code === route.slice(7)
@@ -238,7 +262,7 @@ function App() {
   const showBoard = player ? onBoard : tv || !narrow || explore
   const controller = screen && seatId && (
     <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
-      <Phone {...screen} boardToggle={!autoBoard ? () => setBoardOpen(!boardOpen) : undefined} />
+      <Phone key={seatId} {...screen} boardToggle={!autoBoard ? () => setBoardOpen(!boardOpen) : undefined} />
     </Suspense>
   )
   const desk = player
@@ -264,7 +288,17 @@ function App() {
   )
   return (
     <Motion.Provider value={prefs.reduced}>
-      {resuming ? (
+      {!room && !local && !online ? (
+        <>
+          <Wood />
+          <Offline rules={controls.rules} />
+        </>
+      ) : room && handoff ? (
+        <>
+          <Wood />
+          <Handoff room={room} drawing={awaitingDraw} />
+        </>
+      ) : resuming ? (
         <div className="loading">
           <div>
             Resuming room…
@@ -321,6 +355,8 @@ function App() {
                       skip={skip}
                       duration={duration}
                     />
+                  ) : sharing ? (
+                    <SharedTable />
                   ) : configuring ? (
                     <PlayerSetup extended={extended} mode="solo" publicCash={prefs.publicCash} />
                   ) : (
@@ -382,7 +418,7 @@ function App() {
           <Report room={room} />
         </Modal>
       )}
-      {modal && (
+      {modal && !handoff && (
         <Modal
           title={
             modal === 'rules'
@@ -431,10 +467,13 @@ function App() {
                     </button>
                   ),
               )}
-              <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>
-                <UserRound size={18} />
-                Account &amp; history {notices > 0 && <span className="new-social">{notices}</span>}
-              </button>
+              <InstallApp />
+              {!room?.passPlay && (
+                <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>
+                  <UserRound size={18} />
+                  Account &amp; history {notices > 0 && <span className="new-social">{notices}</span>}
+                </button>
+              )}
               <button className="plain" onClick={controls.rules}>
                 <BookOpen size={18} />
                 Rulebook
@@ -463,4 +502,5 @@ function App() {
     </Motion.Provider>
   )
 }
+registerApp()
 createRoot(document.getElementById('root')!).render(<App />)

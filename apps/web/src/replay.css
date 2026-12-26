@@ -1,0 +1,141 @@
+.sheet:has(.game-replay) {
+  width: min(920px, 96vw);
+  max-width: 96vw;
+}
+.sheet:has(.game-replay) section {
+  padding: clamp(12px, 2.3vw, 22px);
+}
+.game-replay {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.replay-nav,
+.replay-toolbar,
+.replay-bank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.replay-nav {
+  margin-bottom: 8px;
+}
+.replay-nav b,
+.replay-bank b {
+  color: var(--red);
+  font:
+    700 17px 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.game-replay button,
+.game-replay select {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 6px;
+  background: #fff8e1;
+  border: 1px solid #173f3340;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+.game-replay button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+.replay-layout {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+}
+.replay-board {
+  background: #183b30;
+  padding: 5px;
+  border-radius: 10px;
+  display: grid;
+  justify-items: center;
+}
+.replay-board .ph-map {
+  display: block;
+  width: min(100%, 35dvh);
+  aspect-ratio: 1;
+}
+.replay-console {
+  min-width: 0;
+}
+.replay-console input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--red);
+  height: 34px;
+  cursor: pointer;
+}
+.replay-controls {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px auto;
+  gap: 5px;
+}
+.replay-controls .replay-play {
+  color: var(--paper);
+  background: var(--green);
+}
+.replay-event {
+  min-height: 4em;
+  padding: 10px 12px;
+  margin: 10px 0;
+  line-height: 1.35;
+  border-left: 4px solid #d79630;
+  background: #ffe6a7aa;
+  font-weight: 600;
+}
+.replay-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 7px;
+}
+.replay-seats div {
+  background: #133328;
+  color: #fff3d0;
+  border-radius: 5px;
+  padding: 7px 9px;
+}
+.replay-seats span {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.replay-seats i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #fffea680;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.replay-seats strong {
+  font:
+    700 21px 'Barlow Condensed',
+    sans-serif;
+}
+.replay-seats small {
+  margin-left: 6px;
+  color: #99e7a6;
+}
+.replay-seats small.out {
+  color: #ffb49d;
+}
+@container (min-width: 675px) {
+  .replay-layout {
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+  }
+  .replay-board .ph-map {
+    width: 100%;
+  }
+}

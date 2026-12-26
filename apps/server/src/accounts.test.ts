@@ -228,6 +228,10 @@ it('credits a midgame sign-in once after logout and retains the private result b
     at: expect.any(Number),
     name: 'Ada',
     company: 'Prairie',
+    attempts: 0,
+    discoveries: 0,
+    income: 0,
+    replay: expect.any(Number),
     place: 2,
     players: 2,
     tied: false,
@@ -238,6 +242,23 @@ it('credits a midgame sign-in once after logout and retains the private result b
     score: null,
   })
   expect((await (await post('history', {}, other)).json()).games).toEqual([])
+  const id = history.games[0].replay
+  expect((await post('replay', { id })).status).toBe(401)
+  expect((await post('replay', { id }, other)).status).toBe(404)
+  expect((await post('replay', { id, account: 1 }, replacement)).status).toBe(400)
+  const result = await post('replay', { id }, replacement)
+  expect(result.headers.get('cache-control')).toBe('no-store')
+  expect(await result.json()).toEqual({
+    seats: final.seats.map(({ id, name, colour }) => ({ id, name, colour })),
+    history: final.report!.history.map(({ event, turn, bank, board, players }) => ({
+      event,
+      turn,
+      bank,
+      board,
+      players: players.map(({ seatId, cash, eliminated }) => ({ seatId, cash, eliminated })),
+    })),
+  })
+  expect(db.prepare('SELECT * FROM replay_archive').all()).toHaveLength(1)
 })
 
 it('keeps wins and ties newest first across pages and a server restart', async () => {
@@ -276,6 +297,9 @@ it('keeps wins and ties newest first across pages and a server restart', async (
   await start()
   const page = await (await post('history', {}, token)).json()
   expect(page.games).toHaveLength(12)
+  const result = await post('replay', { id: page.games[0].replay }, token)
+  expect(result.status).toBe(200)
+  expect((await result.json()).history[0].board).toEqual({})
   expect(page.games[0]).toMatchObject({
     name: 'Player 13',
     place: 1,
@@ -288,4 +312,65 @@ it('keeps wins and ties newest first across pages and a server restart', async (
   expect(last.next).toBeUndefined()
   expect(last.games).toHaveLength(1)
   expect(last.games[0]).toMatchObject({ name: 'Player 1', place: 1, tied: false, score: 346_500 })
+})
+
+it('stores one replay for linked accounts and counts only earned cash and their own discoveries', async () => {
+  await start()
+  const { game, actor } = store.access({
+    type: 'solo',
+    name: 'Ada',
+    colour: 'red',
+    bots: ['easy'],
+    publicCash: false,
+  })
+  const first = await login('register')
+  const second = await login('register', 'second@example.org')
+  store.accounts.link(first, game.code, actor)
+  store.accounts.link(second, game.code, actor)
+  const bot = game.seats.find((s) => s.bot)!
+  game.history[0].drills = [
+    { seatId: actor, outcome: 'shallow' },
+    { seatId: actor, outcome: 'dry' },
+    { seatId: bot.id, outcome: 'deep' },
+  ]
+  game.phase = 'draw'
+  game.active = actor
+  game.hold = { kind: 'card', at: Date.now(), message: 'Final royalty' }
+  game.bank = 0
+  game.seats[0].cash = 612000
+  db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), game.code)
+  const add = db.prepare(
+    'INSERT INTO ledger(room, revision, category, participant, amount, balance) VALUES (?,?,?,?,?,?)',
+  )
+  for (const [category, amount] of [
+    ['payment', 12000],
+    ['trade', 4500],
+    ['depletion', 500],
+    ['royalty', 2000],
+    ['payment', -1000],
+  ] as const) {
+    add.run(game.code, game.revision, category, actor, amount, 80000)
+  }
+  add.run(game.code, game.revision, 'royalty', bot.id, 60000, 80000)
+  store.command(
+    { code: game.code, actor },
+    { revision: game.revision, id: randomUUID(), action: { type: 'continue' } },
+    new Set([actor]),
+  )
+  const archiveCount = () => db.prepare('SELECT count(*) n FROM replay_archive').get()!.n
+  expect(archiveCount()).toBe(1)
+  const ids = []
+  for (const token of [first, second]) {
+    const { games } = await (await post('history', {}, token)).json()
+    expect(games[0]).toMatchObject({ attempts: 2, discoveries: 1, income: 19000 })
+    ids.push(games[0].replay)
+    expect((await post('replay', { id: games[0].replay }, token)).status).toBe(200)
+  }
+  expect((await post('replay', { id: ids[0] }, second)).status).toBe(404)
+  db.exec('PRAGMA foreign_keys=ON')
+  const remove = db.prepare('DELETE FROM account_history WHERE id=?')
+  remove.run(ids[0])
+  expect(archiveCount()).toBe(1)
+  remove.run(ids[1])
+  expect(archiveCount()).toBe(0)
 })

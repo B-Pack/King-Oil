@@ -136,21 +136,35 @@ export const Tabletop = memo(function Tabletop() {
 
   return (
     <>
-      <hemisphereLight args={['#fffdf5', '#deb083', 1.57]} />
-      <directionalLight position={[-400, 720, 240]} intensity={1.45} color="#fff5e2" />
-      <directionalLight position={[450, 400, -580]} intensity={1.05} color="#dceeff" />
+      <hemisphereLight args={['#fffdf5', '#deb083', 1.42]} />
+      <directionalLight
+        position={[-600, 1080, 360]}
+        intensity={1.65}
+        color="#fff3dc"
+        castShadow
+        shadow-mapSize={[1536, 1536]}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.5}
+        shadow-camera-left={-725}
+        shadow-camera-right={725}
+        shadow-camera-top={725}
+        shadow-camera-bottom={-725}
+        shadow-camera-near={250}
+        shadow-camera-far={2100}
+      />
+      <directionalLight position={[450, 400, -580]} intensity={1.02} color="#dceeff" />
       <mesh position={[0, floor - 0.4, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1230, 1230]} />
         <meshBasicMaterial map={parts.shadow} transparent depthWrite={false} />
       </mesh>
-      <mesh geometry={parts.shell}>
+      <mesh receiveShadow geometry={parts.shell}>
         <meshPhongMaterial {...plastic} vertexColors />
       </mesh>
-      <mesh geometry={parts.insert}>
+      <mesh receiveShadow geometry={parts.insert}>
         <meshLambertMaterial map={parts.art} />
       </mesh>
       <Sockets />
-      <mesh geometry={parts.cover}>
+      <mesh receiveShadow castShadow geometry={parts.cover}>
         <meshPhongMaterial {...housing} vertexColors />
       </mesh>
       <mesh position={[0, 28.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>

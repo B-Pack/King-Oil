@@ -11,6 +11,7 @@ import {
   owner,
   pipePrice,
   pipeRates,
+  pipeSegment,
   plotOfSite,
   plots,
   routes,
@@ -59,11 +60,25 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   const { cash, plots: owned } = me
   const easy = me.bot === 'easy'
   const hard = me.bot === 'hard'
+  const aggressive = me.personality === 'aggressive'
+  const conservative = me.personality === 'conservative'
+  const strategic = me.personality === 'strategic'
   const lines = routes(room)
   const bills = (rs: typeof lines) => rs.reduce((n, r) => n + (r.target === seatId ? r.amount : 0), 0)
   const income = (rs: typeof lines) => rs.reduce((n, r) => n + (r.source === seatId ? r.amount : 0), 0)
   // Never budget future receipts against the next mandatory settlement.
-  const reserve = (rs = lines) => maxBill * (easy ? 1 : 2) + (hard ? bills(rs) : 0)
+  const buffer = aggressive ? 1 : (easy ? 1 : 2) + (conservative ? 2 : 0)
+  const reserve = (rs = lines) => maxBill * buffer + (hard ? bills(rs) : 0)
+
+  // A strategic driller prefers fields that can support a line to an
+  // established producer. Only count visible wells and shared borders.
+  const targetWells = (plot: number) =>
+    neighbors[plot - 1].reduce((best, n) => {
+      if (owned.includes(n) || !owner(room, n) || pipes.some((p) => p.from === n && p.to === plot))
+        return best
+      const count = pipes.filter((p) => p.from === plot && p.to === n).length
+      return pipeSegment(plot, n, count) ? Math.max(best, wells(room, n)) : best
+    }, 0)
 
   function valuation(plot: number, buyer: string) {
     const production = wells(room, plot)
@@ -100,7 +115,11 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     const option =
       hard && cash > pipePrice + reserve(after) ? Math.min(2, potential) * opportunities * 500 : 0
     const future = easy ? 0 : rounds * revenue + option - risk
-    const price = assets + future + (buying ? Math.min(scarce, noSiteFee) : scarce)
+    // Risk tolerance applies to the bid for land, not existing pipes or
+    // guaranteed revenue. Never spend the cash set aside for the next turn.
+    const riskBudget = aggressive ? 0.2 : conservative ? -0.2 : 0
+    const premium = buying ? riskBudget * (plots[plot - 1].price + production * wellValue) : 0
+    const price = assets + premium + future + (buying ? Math.min(scarce, noSiteFee) : scarce)
     const rounded = Math.round(price / bidStep) * bidStep
     if (buying) return Math.min(cash - reserve(after), rounded)
     return Math.max(bidStep, rounded)
@@ -184,32 +203,34 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   const open = openSites(room, seatId)
   if (phase === 'declare' && room.card && open.length) {
     const max = Math.min(room.card.max, open.length)
-    if (easy) return { type: 'declare', count: 1 + random(max) }
+    if (conservative) return { type: 'declare', count: 1 }
+    if (easy && !aggressive) return { type: 'declare', count: 1 + random(max) }
     const budget = cash - (hard ? bills(lines) + maxBill : 0)
     // Hard eases off after the first few wells so royalties can fund
     // additional drilling and sites last between buying opportunities.
     const production = owned.reduce((n, plot) => n + wells(room, plot), 0)
-    const pace = hard && (production >= 2 || budget < 8 * maxBill) ? 1 : 2
+    const base = hard && (production >= 2 || budget < 8 * maxBill) ? 1 : 2
+    const pace = aggressive ? base + 1 : base
     const count = Math.max(1, Math.min(max, pace, Math.floor(budget / maxBill)))
     return { type: 'declare', count }
   }
   if (phase === 'drill' && room.remaining && open.length) {
-    const chosen = best(
-      open,
-      ({ plot }) => {
-        if (easy) return 0
-        const n = wells(room, plot)
-        if (!hard) return n
-        // Concentrate on reaching the next support threshold, avoiding sites
-        // where a new well would increase an opponent's receipts.
-        return (n < 6 ? n * 500 : 0) - 3 * perWell(plot)
-      },
-      random,
-    )
+    const scores = new Map<number, number>()
+    for (const plot of owned) {
+      const n = wells(room, plot)
+      const targets = strategic && n < 6 ? targetWells(plot) : 0
+      // Strategic players pursue support thresholds, especially the fourth
+      // well. Hard players also weigh the added cost of incoming pipelines.
+      const opportunity = targets * (capacity(n + 1) > capacity(n) ? 2000 : 500)
+      const priority = hard ? (n < 6 ? n * 500 : 0) - 3 * perWell(plot) : easy ? 0 : n * 500
+      scores.set(plot, priority + opportunity)
+    }
+    const chosen = best(open, (site) => scores.get(site.plot)!, random)
     return { type: 'drill', siteId: chosen.id }
   }
 
-  if (phase === 'land' || (phase === 'purchase' && open.length <= (easy ? 2 : 4))) {
+  const expandAt = aggressive ? 6 : conservative ? 1 : easy ? 2 : 4
+  if (phase === 'land' || (phase === 'purchase' && open.length <= expandAt)) {
     const available = plots.filter(
       ({ id, price }) =>
         !room.closed.includes(id) && !owner(room, id) && price <= cash - (phase === 'land' ? 0 : reserve()),
@@ -218,13 +239,16 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
       const chosen = best(
         available,
         ({ id, price }) => {
-          if (!hard) return easy ? 0 : price
+          const borders = neighbors[id - 1].filter((n) => !owned.includes(n) && !room.closed.includes(n))
+          const potential = strategic ? (borders.length + 2 * targetWells(id)) * bidStep : 0
+          const landValue = conservative || (hard && cash < 35000) ? -price : easy && !aggressive ? 0 : price
+          if (!hard) return landValue + potential
           // Prefer the highest unique opening price. Avoid expanding next to
           // established producers who could immediately charge us per well.
           const tied =
             phase === 'land' && room.seats.some((s) => s.plots.some((p) => plots[p - 1].price === price))
-          const threat = neighbors[id - 1].filter((p) => !owned.includes(p) && wells(room, p) >= 3).length
-          return (cash < 35000 ? -price : price) - threat * maxBill - (tied ? 1500 : 0)
+          const threat = borders.filter((p) => wells(room, p) >= 3).length
+          return landValue + potential - threat * maxBill - (tied ? 1500 : 0)
         },
         random,
       )
@@ -245,9 +269,11 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
         const chosen = best(
           options,
           ({ from, to }) => {
-            if (easy) return 0
+            if (easy && !strategic) return 0
             const count = pipes.filter((p) => p.from === from && p.to === to).length
-            return wells(room, to) * (hard ? pipeRates[count + 1] - pipeRates[count] : pipeRates[1])
+            return (
+              wells(room, to) * (hard || strategic ? pipeRates[count + 1] - pipeRates[count] : pipeRates[1])
+            )
           },
           random,
         )

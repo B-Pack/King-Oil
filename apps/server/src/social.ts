@@ -126,7 +126,11 @@ function scores(db: DatabaseSync, account: number) {
     count(*) FILTER (WHERE json_extract(result,'$.solo')) solo,
     count(*) FILTER (WHERE json_extract(result,'$.score') IS NULL) bankruptcies,
     max(json_extract(result,'$.score')) best,
-    round(avg(json_extract(result,'$.place')),1) average
+    round(avg(json_extract(result,'$.place')),1) average,
+    count(json_extract(result,'$.attempts')) tracked,
+    sum(json_extract(result,'$.attempts')) attempts,
+    sum(json_extract(result,'$.discoveries')) discoveries,
+    sum(json_extract(result,'$.income')) income
     FROM account_history WHERE account=?`,
     )
     .get(account)

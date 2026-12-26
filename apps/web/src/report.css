@@ -177,3 +177,15 @@
   overflow: hidden;
   container-type: inline-size;
 }
+
+.report-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  max-width: 670px;
+  gap: 0 12px;
+  margin-inline: auto;
+}
+.report .report-actions .cta.end-lobby {
+  margin-top: 0;
+  min-height: 48px;
+}
