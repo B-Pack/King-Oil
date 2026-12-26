@@ -1,5 +1,33 @@
 # Test report
 
+## Configurable expansion · v0.6.0
+
+Local testing used Node 24.22.3, pnpm 11.25.0 and Chromium 156 on Linux. The release checks include the following.
+
+- Lint, strict TypeScript and 212 tests in 24 files passed. The integration suite covers live clients, all eleven roster sizes, twelve separate seat credentials, private signals and auction limits, reconnects, SQLite recovery, multi-property bankruptcy auctions, deadlines, equal-opportunity round boundaries and simultaneous attempts. Future modules remain excluded from v1.
+- The original disc program evaluated 580,608 site outcomes over 1,728 settings. Its 336 ring positions are distinct from the 169 sockets used on the measured map. The map audit left the existing calibration unchanged.
+- The production Vite build and Compose configuration validation passed. The offline archive ran from a fresh extraction with a disposable home directory. Its health check and browser tests passed with outside requests blocked. The two-player test covered handoff privacy and recovery. A second test imported the twelve-seat Moderate preset, switched between all twelve players, reloaded before the seventh acceptance, bought twelve different properties and reached the first regular draw.
+- All 19 Chromium scenarios passed. The main suite completed 18 in 8.2 minutes. The additional 12-company Moderate test passed separately on both the local server and the packaged edition. The first Chromium run exposed a spinner test reading the winner prematurely and a pause racing a fast computer. The test now waits for the announced player. The server checks recent computer-only events before allowing a solo pause to cross a revision. A new regression test rejects stale speed changes, resumes and pauses spanning human input.
+- A clean copy of the tracked source without the photo folder or reference archive passed a frozen offline install using the existing package cache. It built successfully and ran the disc and calibration tools. The Moderate comparison preset reproduced the seed zero simulation exactly over 220 turns, apart from its scenario label and measured execution time.
+- The [simulation report](BALANCE.md) distinguishes playtest pacing from elapsed compute time. Reproduce the five comparisons by importing the files in `docs/balance/presets`. Use the same number of players, strategy rotation and numeric seed range when comparing runs.
+
+### Recheck locally
+
+```sh
+pnpm install --frozen-lockfile
+node King-Oil-Discs.mjs
+pnpm audit:map
+git diff --exit-code docs/CALIBRATION.md
+pnpm check
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm pack:offline
+docker compose --env-file infrastructure/.env.example -f infrastructure/compose.yaml config --quiet
+```
+
+To exercise a freshly extracted offline edition, launch it in a disposable user profile, then run `TEST_OFFLINE_KIT=1 pnpm exec playwright test tests/shared.spec.ts tests/expansion.spec.ts -g 'one phone passes|the Moderate preset'`. Set `CAPTURE_DIR` to a local folder for screenshots. The desktop and touch tests use local Chromium with software rendering. They do not establish performance on real phones, iOS or Android installation, Windows launcher behavior, remote latency, physical board accuracy or human game length. Native container releases and deployment were outside this local review.
+
 ## Milestone 7 · v0.5.0
 
 - Lint, strict type checking and 140 tests passed in 17 files. The disc simulation and map audit passed with no calibration changes.
