@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { plots, sites } from '@king/config'
+import { boardFor, owner, colours } from '@king/config'
+import { Finder, overview, matches, useSearch, type Search } from './Finder'
+import { Expansion, FieldGuide } from './Expansion'
+import { inkOn, marks } from '../PlayerKey'
+import { usePlan } from './usePlan'
+import { pipeTargets } from './routes'
 import type { BoardProps } from '../contract'
 import { Camera, fov } from './Camera'
 import { Pieces, Highlight } from './Pieces'
@@ -8,25 +13,80 @@ import { eventTarget, layout } from './layout'
 import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
-function Plan({ room, onSelect, target, reduced }: BoardProps) {
+function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { search: Search }) {
+  const map = boardFor(room)
+  const { plots, sites, height, width, expanded } = map
+  const { gestures } = usePlan(map, search, view)
   const { sheds, pieces, bars } = room ? layout(room) : { sheds: [], pieces: [], bars: [] }
+  const marked = new Map(pieces.map((s) => [s.id, s]))
   const selected = target ?? eventTarget(room)
+  const destinations = pipeTargets(room, selected?.plot)
+  function pick(plot: number, siteId?: string) {
+    if (!room || matches(room, plot, search.filter)) onSelect(siteId ? { plot, siteId } : { plot })
+  }
   return (
-    <svg viewBox="0 0 1000 1000" width="100%" height="100%" aria-label="Top-down board, WebGL unavailable">
-      <rect x="20" y="20" width="960" height="960" fill="#14513a" rx="64" />
+    <svg
+      {...(expanded ? gestures : { viewBox: '0 0 1000 1000' })}
+      width="100%"
+      height="100%"
+      aria-label="Top-down board, WebGL unavailable"
+    >
+      <rect
+        x={expanded ? 480 - width / 2 : 20}
+        y={expanded ? 480 - height / 2 : 20}
+        width={expanded ? width + 40 : 960}
+        height={expanded ? height + 40 : 960}
+        fill="#14513a"
+        rx={expanded ? 22 : 64}
+      />
       {plots.map(({ id, label, polygon }) => {
         const closed = room?.closed.includes(id)
+        const holder = room && expanded && owner(room, id)
         return (
-          <g key={id} onClick={() => onSelect({ plot: id })}>
+          <g key={id} opacity={room && !matches(room, id, search.filter) ? 0.35 : 1} onClick={() => pick(id)}>
             <polygon
-              fill={closed ? '#8a846a' : selected?.plot === id ? '#ffd245' : '#c2c773'}
+              fill={
+                closed
+                  ? '#8a846a'
+                  : selected?.plot === id
+                    ? '#ffd245'
+                    : holder
+                      ? colours[holder.colour]
+                      : '#c2c773'
+              }
               stroke="#493f2b"
               strokeWidth="6"
               points={polygon.map((p) => p.join(',')).join(' ')}
             />
-            <text x={label[0]} y={label[1] + 8} fontSize="24" fontWeight="bold" textAnchor="middle">
+            {destinations.has(id) && (
+              <polygon
+                points={polygon.map((p) => p.join(',')).join(' ')}
+                stroke="#80f8ec"
+                strokeDasharray="12 6"
+                strokeWidth={5}
+                fill="none"
+              />
+            )}
+            <text
+              fill={holder && selected?.plot !== id ? inkOn(holder.colour) : '#26190e'}
+              x={label[0]}
+              y={label[1] + 8}
+              fontSize={expanded ? 34 : 24}
+              fontWeight="bold"
+              textAnchor="middle"
+            >
               {id}
             </text>
+            {holder && (
+              <text
+                x={label[0] + 46}
+                y={label[1] + 8}
+                fontSize="30"
+                fill={selected?.plot === id ? '#26190e' : inkOn(holder.colour)}
+              >
+                {marks[holder.colour]}
+              </text>
+            )}
             {closed && (
               <text
                 x={label[0]}
@@ -50,15 +110,15 @@ function Plan({ room, onSelect, target, reduced }: BoardProps) {
           stroke="#271e16"
           fill={colour}
           strokeWidth="3"
-          onClick={() => onSelect({ plot })}
+          onClick={() => pick(plot)}
         />
       ))}
       {sites.map(({ id, plot, x, y }) => {
         if (room?.closed.includes(plot)) return null
-        const piece = pieces.find((s) => s.id === id)
+        const piece = marked.get(id)
         const fire = room?.hold?.kind === 'fire' && room.hold.sites?.includes(id)
         return (
-          <g key={id} transform={`translate(${x} ${y})`} onClick={() => onSelect({ plot, siteId: id })}>
+          <g key={id} transform={`translate(${x} ${y})`} onClick={() => pick(plot, id)}>
             {piece && !piece.capped ? (
               <path d="M-10 7 L-4 -20 4 -20 10 7Z" fill={piece.colour} stroke="#271e16" strokeWidth="3" />
             ) : (
@@ -78,7 +138,7 @@ function Plan({ room, onSelect, target, reduced }: BoardProps) {
       {bars.map(({ key, from, to, a, b, colour, idle }) => (
         <g
           key={key}
-          onClick={() => onSelect({ plot: from })}
+          onClick={() => pick(from)}
           opacity={idle ? 0.3 : 1}
           style={{ transition: reduced ? 'none' : 'opacity 450ms' }}
         >
@@ -91,12 +151,16 @@ function Plan({ room, onSelect, target, reduced }: BoardProps) {
           <circle cx={b[0]} cy={b[1]} fill={colour} r="4" stroke="#26190e" />
         </g>
       ))}
-      <text textAnchor="middle" fill="#fff8e6" fontSize="28" x="500" y="500">
-        KING OIL
-      </text>
-      <text textAnchor="middle" fill="#fff8e6" fontSize="18" x="500" y="61">
-        2D view · WebGL unavailable
-      </text>
+      {!expanded && (
+        <>
+          <text textAnchor="middle" fill="#fff8e6" fontSize="28" x="500" y="500">
+            KING OIL
+          </text>
+          <text textAnchor="middle" fill="#fff8e6" fontSize="18" x="500" y="61">
+            2D view · WebGL unavailable
+          </text>
+        </>
+      )}
     </svg>
   )
 }
@@ -107,49 +171,69 @@ export default function Board(props: BoardProps) {
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     return !gl
   })
+  const map = boardFor(props.room)
+  const { sites, expanded } = map
+  const [search, change] = useSearch(props.room)
+  useEffect(() => {
+    if (props.view.mode === 'reset' || props.view.mode === 'overhead') change(overview)
+  }, [props.view.key, map])
   const [placed, setPlaced] = useState<number>()
   const drill = props.reduced ? null : props.animation
   const site = sites.find((s) => s.id === drill?.siteId)
-  const lobby = props.room?.phase === 'lobby' ? props.room.code : null
+  const lobby = !expanded && props.room?.phase === 'lobby' ? props.room.code : null
   const started = useMemo(() => (lobby ? performance.now() : 0), [lobby])
-  if (fallback) return <Plan {...props} />
+  const target = site
+    ? { plot: site.plot, siteId: site.id }
+    : (props.target ?? eventTarget(props.room) ?? (search.plot ? { plot: search.plot } : null))
   return (
-    <Canvas
-      flat
-      frameloop="demand"
-      shadows={props.quality === 'high'}
-      camera={{ fov, position: [0, 2600, 1400], near: 2, far: 30000 }}
-      dpr={props.quality === 'high' ? [1, 2] : 1}
-      gl={{ alpha: true, antialias: true }}
-      onCreated={({ gl }) =>
-        gl.domElement.addEventListener('webglcontextlost', () => setFallback(true), { once: true })
-      }
-      aria-label="Interactive 3D oil field. Drag to orbit, scroll to zoom, double tap to focus."
-    >
-      <Tabletop />
-      <DiscWindow started={started} reduced={props.reduced || !lobby} />
-      {props.room && (
-        <Pieces
-          room={props.room}
-          reduced={props.reduced}
-          now={props.now}
-          hidden={drill?.at === placed ? null : drill}
-        />
+    <>
+      {expanded && props.room && <Finder floating room={props.room} search={search} change={change} />}
+      {fallback ? (
+        <Plan {...props} target={target} search={search} />
+      ) : (
+        <Canvas
+          flat
+          frameloop="demand"
+          shadows={props.quality === 'high'}
+          camera={{ fov, position: [0, 2600, 1400], near: 2, far: 30000 }}
+          dpr={props.quality === 'high' ? [1, 2] : 1}
+          gl={{ alpha: true, antialias: true }}
+          onCreated={({ gl }) =>
+            gl.domElement.addEventListener('webglcontextlost', () => setFallback(true), { once: true })
+          }
+          aria-label="Interactive 3D oil field. Drag to orbit, scroll to zoom, double tap to focus."
+        >
+          {expanded ? (
+            <Expansion map={map} />
+          ) : (
+            <>
+              <Tabletop />
+              <DiscWindow started={started} reduced={props.reduced || !lobby} />
+            </>
+          )}
+          {props.room && expanded && <FieldGuide room={props.room} search={search} focus={target?.plot} />}
+          {props.room && (
+            <Pieces
+              room={props.room}
+              reduced={props.reduced}
+              now={props.now}
+              hidden={drill?.at === placed ? null : drill}
+            />
+          )}
+          <Highlight map={map} target={target} />
+          {site && drill && (
+            <Rig
+              key={drill.at}
+              site={site}
+              strike={drill}
+              now={props.now}
+              duration={props.duration}
+              onReplace={() => setPlaced(drill.at)}
+            />
+          )}
+          <Camera {...props} started={started} search={search} />
+        </Canvas>
       )}
-      <Highlight
-        target={site ? { plot: site.plot, siteId: site.id } : (props.target ?? eventTarget(props.room))}
-      />
-      {site && drill && (
-        <Rig
-          key={drill.at}
-          site={site}
-          strike={drill}
-          now={props.now}
-          duration={props.duration}
-          onReplace={() => setPlaced(drill.at)}
-        />
-      )}
-      <Camera {...props} started={started} />
-    </Canvas>
+    </>
   )
 }

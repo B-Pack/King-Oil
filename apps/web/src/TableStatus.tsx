@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react'
+import { eventRegistry, victoryLabel, noSiteFee } from '@king/config'
+import type { Snapshot } from '@king/protocol'
+import { now } from './session'
+import './status.css'
+
+function obligation(room: Snapshot) {
+  const amount = room.debt?.amount ?? (room.phase === 'fine' && !room.hold ? noSiteFee : 0)
+  if (amount) return '$' + amount.toLocaleString('en-US') + ' due'
+  if (room.remaining) return room.remaining + (room.remaining === 1 ? ' drill left' : ' drills left')
+  if (room.phase === 'fire' && !room.hold) return 'Choose wells to cap'
+  if (room.phase === 'removePipes' && !room.hold) return 'Remove unsupported lines'
+}
+
+export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean }) {
+  const [time, tick] = useState(now)
+  const clock = room.endsAt !== undefined || (tv && room.idleDeadline !== undefined)
+  useEffect(() => {
+    if (!clock || room.paused) return
+    const timer = setInterval(() => tick(now()), 500)
+    return () => clearInterval(timer)
+  }, [clock, room.paused])
+  const c = room.config
+  if (!c || room.phase === 'lobby' || room.phase === 'finished' || room.hold?.kind === 'drawOrder')
+    return null
+  const seats = room.seats.filter((p) => !p.eliminated)
+  const index = seats.findIndex((p) => p.id === room.active)
+  const candidate = index >= 0 && !room.auction ? seats[(index + 1) % seats.length] : undefined
+  // The first regular turn depends on the purchases, including any ties.
+  const next = room.phase === 'land' && candidate?.plots.length ? undefined : candidate
+  const target = c.victory === 'classic' ? 'Classic scoring' : victoryLabel(c)
+  const pending = obligation(room)
+  const effects = room.modifiers?.length ?? 0
+  const matchTime =
+    room.endsAt !== undefined && !room.paused
+      ? room.endsAt > time
+        ? Math.ceil((room.endsAt - time) / 1000) + 's to time limit'
+        : 'Time limit reached. Finish this round.'
+      : undefined
+  const turnTime =
+    tv && room.idleDeadline !== undefined
+      ? Math.max(0, Math.ceil((room.idleDeadline - (room.idlePausedAt ?? time)) / 1000))
+      : null
+  return (
+    <details className="table-status">
+      <summary>
+        {turnTime !== null && (
+          <b role="timer">
+            {room.paused && 'Paused · '}
+            {turnTime}s ·{' '}
+          </b>
+        )}
+        {room.round ? 'R' + room.round + ' · ' : ''}
+        {pending && <span>{pending} · </span>}
+        {next && <span>Next {next.name} · </span>}
+        {effects ? effects + (effects === 1 ? ' active effect' : ' active effects') : (matchTime ?? target)}
+      </summary>
+      <div>
+        {victoryLabel(c)}.{room.endsAt !== undefined && <p>{matchTime ?? 'Match clock paused'}</p>}
+        {next && <p>Up next · {next.name}</p>}
+        {room.modifiers?.map((m, i) => (
+          <p key={i}>
+            <b>{eventRegistry.find((e) => e.id === m.id)?.name}</b> ·{' '}
+            {m.id === 'technology' ? (
+              (room.seats.find((s) => s.id === m.seatId)?.name ?? 'Player') +
+              ' saves up to $' +
+              m.value.toLocaleString('en-US') +
+              ' on their next drill.'
+            ) : (
+              <>
+                {m.region !== undefined ? 'Region ' + (m.region + 1) : 'All regions'} ·{' '}
+                {m.id === 'moratorium'
+                  ? 'Drilling suspended'
+                  : (m.id === 'crash' ? '−' : '+') + m.value + '% on production'}{' '}
+                through turn {m.through}.
+              </>
+            )}
+          </p>
+        ))}
+        {c.planning && !room.passPlay && <p>Plan actions in Company. Each requires confirmation.</p>}
+        {c.surveys && <p>Find private surveys in Properties.</p>}
+      </div>
+    </details>
+  )
+}

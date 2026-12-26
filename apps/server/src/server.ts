@@ -1,5 +1,4 @@
 import manifest from '../package.json' with { type: 'json' }
-import { randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { Socket as NetworkSocket } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -74,7 +73,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
   })
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
-    maxHttpBufferSize: 8192,
+    maxHttpBufferSize: 16384,
     path: socketPath,
     cors: { origin: origins },
     allowRequest(req, done) {
@@ -171,7 +170,11 @@ export function createGameServer(path: string, options = socketConfig({})) {
         }
         // Exactly the projection a connected phone for this seat would get.
         // The strategy gets no deck, underlying discs or other players' ledgers.
-        const action = chooseBotAction(view(current, { code, actor }, audience), actor, randomInt)
+        const action = chooseBotAction(
+          view(current, { code, actor }, audience),
+          actor,
+          store.computerRandom(code, revision),
+        )
         if (!action) throw new Error('No computer decision available.')
         const result = store.command(
           { code, actor },

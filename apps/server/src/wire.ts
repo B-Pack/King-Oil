@@ -1,18 +1,18 @@
 import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
-import { bidStep, supply } from '@king/config'
+import { bidStep, setupSchema } from '@king/config'
 import { host, type Game } from '@king/engine'
-import { companyMarks, personalities, type LedgerRow, type Snapshot } from '@king/protocol'
+import { companyMarks, personalities, playerColours, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
   .string()
   .trim()
   .toUpperCase()
   .regex(/^[A-Z2-9]{6}$/)
-const plot = z.number().int().min(1).max(18)
+const plot = z.number().int().min(1).max(81)
 const siteId = z.string().min(1).max(64)
-const price = z.number().int().positive().max(supply).multipleOf(bidStep)
+const price = z.number().int().positive().max(10000000).multipleOf(bidStep)
 const label = z
   .string()
   .trim()
@@ -26,16 +26,17 @@ const player = {
   name: label.max(24),
   company: label.max(40).optional(),
   mark: z.enum(companyMarks).optional(),
-  colour: z.enum(['red', 'blue', 'yellow', 'white']),
+  colour: z.enum(playerColours),
 }
 export const access = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('passPlay'),
-    players: z.array(z.strictObject(player)).min(2).max(4),
+    setup: setupSchema.optional(),
+    players: z.array(z.strictObject(player)).min(2).max(12),
     publicCash: z.boolean(),
     drilling: difficulty,
   }),
-  z.strictObject({ type: z.literal('create'), publicCash: z.boolean() }),
+  z.strictObject({ type: z.literal('create'), setup: setupSchema.optional(), publicCash: z.boolean() }),
   z.strictObject({
     type: z.literal('watch'),
     code: z
@@ -58,10 +59,11 @@ export const access = z.discriminatedUnion('type', [
   z
     .strictObject({
       type: z.literal('solo'),
+      setup: setupSchema.optional(),
       ...player,
       publicCash: z.boolean(),
-      bots: z.array(difficulty).min(1).max(3),
-      personalities: z.array(personality).min(1).max(3).optional(),
+      bots: z.array(difficulty).min(1).max(11),
+      personalities: z.array(personality).min(1).max(11).optional(),
       speed: speed.optional(),
       drilling: difficulty.optional(),
     })
@@ -90,10 +92,12 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('declare'), count: z.number().int().min(1).max(4) }),
     z.strictObject({ type: z.literal('pipe'), from: plot, to: plot }),
     z.strictObject({ type: z.literal('fire'), sites: z.array(siteId).min(1).max(3).refine(distinct) }),
-    z.strictObject({ type: z.literal('removePipes'), ids: z.array(siteId).min(1).max(54).refine(distinct) }),
+    z.strictObject({ type: z.literal('removePipes'), ids: z.array(siteId).min(1).max(243).refine(distinct) }),
     z.strictObject({ type: z.literal('offer'), seller: z.uuid(), buyer: z.uuid(), plot, price }),
     z.strictObject({ type: z.literal('counter'), price }),
     z.strictObject({ type: z.literal('bid'), amount: price }),
+    z.strictObject({ type: z.literal('maxBid'), amount: price }),
+    z.strictObject({ type: z.literal('survey'), plot }),
     z.strictObject({
       type: z.enum([
         'skipBots',
@@ -121,6 +125,7 @@ export function snapshot(
   connected: ReadonlySet<string>,
   ledger: LedgerRow[],
   viewers: number,
+  includeOdds = true,
 ): Snapshot {
   const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
   const finished = phase === 'finished' && !game.hold
@@ -132,8 +137,15 @@ export function snapshot(
     watchCode: actor === host ? watchCode : undefined,
     passPlay: game.passPlay,
     solo: game.solo,
+    config: game.config,
+    plotCount: game.plotCount,
+    round: game.round,
+    endsAt: game.endsAt,
+    modifiers: game.modifiers,
+    surveys: game.privateSurveys?.[actor],
+    maxBid: game.maxBids?.[actor],
     drilling: game.drilling ?? 'hard',
-    odds: oilOdds(game),
+    odds: includeOdds ? oilOdds(game) : undefined,
     inactivity: game.inactivity,
     idleDeadline: game.idleDeadline,
     idlePausedAt: game.idlePausedAt,

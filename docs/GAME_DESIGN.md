@@ -1,5 +1,7 @@
 # Game rules and design decisions
 
+The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.0. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
+
 ## Setup and confirmations
 
 Two to four companies play in seat order. At a hosted table, each human must be connected and ready. Computers are ready on entry. The TV host and first remaining human may start. The host manages the lobby. Only the host can pause or resume a shared game unless the inactivity rule is enabled. The server chooses a uniformly random seat once. All screens animate a wheel towards that seat using the same timestamp. This replaces the fixed initial buyer from Milestone 1.

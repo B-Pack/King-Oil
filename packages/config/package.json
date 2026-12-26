@@ -3,7 +3,8 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "@king/protocol": "workspace:*"
+    "@king/protocol": "workspace:*",
+    "zod": "^4.6.7"
   },
   "exports": "./src/index.ts"
 }

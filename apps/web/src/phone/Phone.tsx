@@ -1,3 +1,8 @@
+import { TableStatus } from '../TableStatus'
+import { PrivatePlans, PlannedAction, Queue } from './Planning'
+import type { Intent } from './planning'
+import { TableSummary } from '../GameOptions'
+import { Hints } from '../Help'
 import { useEffect, useRef, useState } from 'react'
 import {
   Building2,
@@ -173,6 +178,8 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
           </div>
         )}
         {room.idleDeadline !== undefined && <IdleTimer room={room} now={props.now} />}
+        <TableStatus room={room} />
+        <Hints room={room} seatId={me.id} />
         <div className="ph-stage">
           <div className="ph-game">
             {lobby ? (
@@ -205,6 +212,7 @@ function Game(props: GameProps) {
   // Wildcat and Drilling follow the live turn. An explicitly opened reference
   // tab must retain its local filters, selections and scroll even when a hold
   // or another player's action happens to use that very same tab.
+  const [queue, setQueue] = useState<Intent[]>([])
   const [chosen, setChosen] = useState<{ tab: Tab; step?: string }>()
   const step = [
     room.turn,
@@ -304,25 +312,28 @@ function Game(props: GameProps) {
           <ChevronRight size={18} />
         </button>
       )}
-      <div className="ph-content" data-browsing={!following}>
-        <main
-          className="ph-scroll"
-          key={browsing ? 'browse/' + tab : step}
-          aria-label={tab}
-          inert={!!reveal || reviewing}
-        >
-          <Page
-            {...props}
-            disabled={disabled || reviewing}
-            act={act}
-            navigate={navigate}
-            tab={tab}
-            follow={!browsing}
-          />
-        </main>
-        {reviewing && <ActivityLog room={room} close={close} />}
-        {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
-      </div>
+      <PrivatePlans.Provider value={[queue, setQueue]}>
+        <div className="ph-content" data-browsing={!following}>
+          <main
+            className="ph-scroll"
+            key={browsing ? 'browse/' + tab : step}
+            aria-label={tab}
+            inert={!!reveal || reviewing}
+          >
+            {(following || (!reviewing && tab === 'Company')) && <PlannedAction {...props} follow={follow} />}
+            <Page
+              {...props}
+              disabled={disabled || reviewing}
+              act={act}
+              navigate={navigate}
+              tab={tab}
+              follow={!browsing}
+            />
+          </main>
+          {reviewing && <ActivityLog room={room} close={close} />}
+          {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
+        </div>
+      </PrivatePlans.Provider>
       <nav className="ph-nav" aria-label="Game">
         {tabs.map(([name, Icon]) => (
           <button
@@ -412,14 +423,18 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
   return (
     <section className="ph-section ph-lobby">
       <Intro label={'Room ' + room.code} title="At the table">
-        <p>2–4 players · {room.seats.length} joined</p>
+        <p>
+          2–{room.config?.maxPlayers ?? 4} players · {room.seats.length} joined
+        </p>
       </Intro>
+      <TableSummary room={room} />
       <FieldMap room={room} target={null} />
       <div className="ph-roster">
         {room.seats.map((s) => (
           <div key={s.id} className="ph-row">
             <b>
               <Piece seat={s} />
+              {room.seats.length > 4 && room.seats.indexOf(s) + 1 + ' · '}
               {s.name}
               {s.id === me.id && ' (you)'}
               {s.company && ' · ' + s.company}
@@ -488,7 +503,8 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
   )
 }
 
-function Company({ room, me, exit }: Table) {
+function Company(props: Table) {
+  const { room, me, exit } = props
   const report = useReport((s) => s.open)
   const places = room.report?.places
   const final = room.phase === 'finished'
@@ -512,11 +528,13 @@ function Company({ room, me, exit }: Table) {
           </button>
         </>
       )}
+      <Queue {...props} />
       {seats.map((s) => (
         <article key={s.id}>
           <div className="ph-row">
             <b>
               <Piece seat={s} />
+              {room.seats.length > 4 && room.seats.indexOf(s) + 1 + ' · '}
               {s.name}
               {s.id === me.id && ' (you)'}
             </b>

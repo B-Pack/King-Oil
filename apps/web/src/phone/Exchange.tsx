@@ -1,6 +1,7 @@
+import { Survey } from './Survey'
 import { useRef, useState } from 'react'
 import { ArrowRightLeft, Gavel, LockKeyhole } from 'lucide-react'
-import { bidStep, openSites, owner, plots, plotOfSite, supply } from '@king/config'
+import { bidStep, openSites, owner, boardFor, plotOfSite, supply, gamePlan } from '@king/config'
 import { useBoardSelection } from '../BoardSelection'
 import { FieldMap } from './Map'
 import { FlowSummary } from './Pipelines'
@@ -25,7 +26,8 @@ function Parcel({ room, plot }: { room: Panel['room']; plot: number }) {
     <p>
       {producing} producing · {capped} capped · {open} open
       <br />
-      Printed price {money(plotOf(plot).price)}
+      Printed price {money(plotOf(plot, room).price)}
+      {room.config?.expansion && ' · Region ' + (1 + Math.floor((plot - 1) / 18))}
     </p>
   )
 }
@@ -40,7 +42,18 @@ function Projection({ room, me, plot, buyer }: Panel & { plot: number; buyer: st
   )
 }
 
-function Price({ price, setPrice }: { price: string; setPrice: (price: string) => void }) {
+function tableSupply(room: Panel['room']) {
+  return room.config ? gamePlan(room.config, room.seats.length).supply : supply
+}
+function Price({
+  price,
+  setPrice,
+  room,
+}: {
+  room: Panel['room']
+  price: string
+  setPrice: (price: string) => void
+}) {
   return (
     <label className="ph-field">
       Price in dollars
@@ -50,7 +63,7 @@ function Price({ price, setPrice }: { price: string; setPrice: (price: string) =
         type="number"
         inputMode="numeric"
         min={bidStep}
-        max={supply}
+        max={tableSupply(room)}
         step={bidStep}
         value={price}
         onChange={(e) => setPrice(e.target.value)}
@@ -59,7 +72,8 @@ function Price({ price, setPrice }: { price: string; setPrice: (price: string) =
   )
 }
 
-function priceProblem(value: string, cash: number | null) {
+function priceProblem(value: string, cash: number | null, room: Panel['room']) {
+  const supply = tableSupply(room)
   const price = Number(value)
   if (!Number.isSafeInteger(price) || price < bidStep || price > supply || price % bidStep)
     return 'Use ' + money(bidStep) + ' steps from ' + money(bidStep) + ' to ' + money(supply) + '.'
@@ -76,13 +90,13 @@ export function Trade({ room, me, act, disabled }: Controls) {
   const seller = buying ? other : me
   const buyer = buying ? me : other
   const plot = seller?.plots.find((p) => p === chosen) ?? seller?.plots[0]
-  const price = value ?? (plot ? String(plotOf(plot).price) : '')
+  const price = value ?? (plot ? String(plotOf(plot, room).price) : '')
   const emergency = room.phase === 'debt'
   const remaining = openSites(room, me.id).filter((s) => s.plot !== plot).length
   const blocked = !buying && !emergency && remaining < room.remaining
   const problem = blocked
     ? 'Keep enough open sites to finish your committed drills.'
-    : priceProblem(price, buying ? me.cash : null)
+    : priceProblem(price, buying ? me.cash : null, room)
   const reset = () => {
     setChosen(undefined)
     setValue(undefined)
@@ -158,7 +172,7 @@ export function Trade({ room, me, act, disabled }: Controls) {
             </small>
           )}
           <Projection {...{ room, me, plot }} buyer={buyer.id} />
-          <Price price={price} setPrice={setValue} />
+          <Price room={room} price={price} setPrice={setValue} />
           <small className={problem ? 'ph-loss' : ''}>
             {problem ?? 'Use ' + money(bidStep) + ' steps. Only ' + other.name + ' can see your offer.'}
           </small>
@@ -191,7 +205,7 @@ export function Offer({ room, me, act, disabled }: Controls) {
   const mine = by === me.id
   const other = player(room, buying ? seller : buyer)!
   const canPay = !buying || (me.cash ?? 0) >= price
-  const problem = priceProblem(value, buying ? me.cash : null)
+  const problem = priceProblem(value, buying ? me.cash : null, room)
   return (
     <section className="ph-section ph-details">
       <Intro
@@ -230,7 +244,7 @@ export function Offer({ room, me, act, disabled }: Controls) {
             )}
           </div>
           <div className="ph-stack">
-            <Price price={value} setPrice={setValue} />
+            <Price room={room} price={value} setPrice={setValue} />
             <small className={problem ? 'ph-loss' : ''}>
               {problem ?? 'Change the price in ' + money(bidStep) + ' steps to counter.'}
             </small>
@@ -273,7 +287,9 @@ export function Debt(props: Controls) {
               ? 'Drilling bill'
               : debt.category === 'inactivity'
                 ? 'Inactivity fine'
-                : 'No open sites'
+                : debt.category === 'event'
+                  ? 'Equipment or pipeline bill'
+                  : 'No open sites'
         }
         title={'Due ' + money(debt.amount)}
       >
@@ -341,6 +357,7 @@ export function Debt(props: Controls) {
 
 export function Auction({ room, me, act, disabled, now }: Table) {
   const auction = room.auction!
+  const [ceiling, setCeiling] = useState('')
   const { lots, index, bid, leader, passed } = auction
   const plot = lots[index]
   const high = player(room, leader)
@@ -392,6 +409,42 @@ export function Auction({ room, me, act, disabled, now }: Table) {
         </p>
         <p>Available {money(me.cash)}</p>
       </div>
+      {room.maxBid !== undefined && <small>Private bid limit · {money(room.maxBid)}</small>}
+      {room.config?.autoBid && bidder && mine && !leading && !out && !short && (
+        <details className="ph-maximum">
+          <summary>Automatic maximum bid</summary>
+          <p>
+            Bid {money(next)} now and authorize {money(bidStep)} raises up to your private limit on this lot.
+            You pass automatically if the next bid exceeds this limit.
+          </p>
+          <label>
+            Maximum in dollars
+            <input
+              type="number"
+              inputMode="numeric"
+              min={next}
+              max={me.cash ?? 0}
+              step={bidStep}
+              value={ceiling}
+              onChange={(e) => setCeiling(e.target.value)}
+            />
+          </label>
+          <button
+            data-testid="max-bid"
+            className="ph-secondary"
+            disabled={
+              disabled ||
+              !Number.isSafeInteger(Number(ceiling)) ||
+              Number(ceiling) < next ||
+              Number(ceiling) > (me.cash ?? 0) ||
+              !!(Number(ceiling) % bidStep)
+            }
+            onClick={() => act({ type: 'maxBid', amount: Number(ceiling) })}
+          >
+            Bid up to {money(Number(ceiling))}
+          </button>
+        </details>
+      )}
       <FieldMap room={room} target={{ plot }} />
       {!me.eliminated &&
         (room.pipes.length ? (
@@ -487,6 +540,7 @@ export function Properties(props: Table) {
           </>
         )}
       </div>
+      <Survey {...props} />
       {tradingPhase(props) ? (
         <Trade {...props} />
       ) : (
@@ -494,7 +548,7 @@ export function Properties(props: Table) {
       )}
       <article>
         <h2>Property register</h2>
-        {plots.map((p) => {
+        {boardFor(room).plots.map((p) => {
           const seller = room.seats.find((s) => s.plots.includes(p.id))
           const closed = room.closed.includes(p.id)
           return (

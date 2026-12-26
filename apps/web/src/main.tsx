@@ -1,3 +1,5 @@
+import { useExpansion } from './useExpansion'
+import type { HelpPage } from './Help'
 import { useV5 } from './useV5'
 import { Handoff, Offline, SharedTable } from './SharedTable'
 import { InstallApp, registerApp } from './InstallApp'
@@ -131,9 +133,10 @@ function App() {
   const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
   useEffect(() => {
     if (local || !online) return
-    void post<{ google: boolean; steam: boolean; passPlay?: boolean }>('providers', {})
+    void post<{ google: boolean; steam: boolean; passPlay?: boolean; expansion?: boolean }>('providers', {})
       .then((info) => {
         useV5.setState(info.passPlay === true, true)
+        useExpansion.setState(info.expansion === true, true)
         if (typeof info.google === 'boolean' && typeof info.steam === 'boolean') setExtended(true)
       })
       .catch(() => {}) // A missing or unreachable provider route still permits classic play.
@@ -218,7 +221,22 @@ function App() {
     localStorage.setItem(prefsKey, JSON.stringify(value))
     setPrefs(value)
   }
-  const controls = { settings: () => setModal('settings'), rules: () => setModal('rules') }
+  const [section, showSection] = useState<HelpPage>('book')
+  useEffect(() => {
+    const show = (e: Event) => {
+      showSection((e as CustomEvent<HelpPage>).detail)
+      setModal('rules')
+    }
+    window.addEventListener('king-guide', show)
+    return () => window.removeEventListener('king-guide', show)
+  }, [])
+  const controls = {
+    settings: () => setModal('settings'),
+    rules: () => {
+      showSection('book')
+      setModal('rules')
+    },
+  }
   const player = !!room && !!seatId
   const autoBoard = !!(room?.solo || room?.passPlay) && !onePane
   const onBoard = player && (boardOpen || autoBoard)
@@ -440,7 +458,7 @@ function App() {
               }}
             />
           ) : modal === 'rules' ? (
-            <Guide room={room} close={() => setModal(null)} />
+            <Guide initial={section} room={room} close={() => setModal(null)} />
           ) : (
             <>
               {(

@@ -1,0 +1,53 @@
+# King Oil balance review · v0.6.0
+
+**Try 30% on a standard-density Expanded table with twelve people.** Keep the Classic deck at 7 of 32. The 30% target brought the first extra purchase forward by 3.40 turns and added 3.77 direct purchases per game. The 50% target brought that purchase forward by 9.82 turns, but added almost ten auction lots and doubled the number of unaffordable buying opportunities. Additional chances did little to shorten games.
+
+To play a comparison, select **Game options → Testing & saved presets → Import a configuration file** and choose [A](balance/presets/A-classic-21.875.json), [B](balance/presets/B-classic-30.json), [C](balance/presets/C-classic-40.json), [D](balance/presets/D-classic-50.json) or [E](balance/presets/E-spacious-30.json). Apply it before opening the table. Choose eleven opponents in solo or fill all twelve seats in a lobby. Smaller tables scale automatically. “Classic” in these file names describes the density. All five use Expanded rules and omit the private seed.
+
+## Paired twelve-company comparison
+
+Each column of results is a mean over seeds 0–99. The opening property choices do not count as additional purchases. All tables used $80,000 per seat, $2,076,000 total, $1,116,000 initially in the bank, a scaled deck, Original geology, regular pipeline and drilling charges, unlimited turns, no events or optional modules, and Classic scoring. A–D used 54 properties and 507 sites. E used 68 properties and 636 sites, rounding 67.5 properties up.
+
+| Case | Land cards | First extra purchase, turn | Extra purchases | Land held at finish | Regular turns | Auction lots | Unaffordable opportunities | Bankruptcies | Bank endings |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A · Original rate | 21/96 · 21.88% | 17.28 | 20.24 | 57.43% | 265.92 | 21.48 | 3.19 | 8.78 | 93% |
+| B · Moderate | 29/96 · 30.21% | 13.88 | 24.01 | 64.09% | 261.55 | 25.12 | 3.92 | 8.80 | 92% |
+| C · Rapid | 38/96 · 39.58% | 10.04 | 25.33 | 66.67% | 257.68 | 28.10 | 4.93 | 8.66 | 96% |
+| D · Land rush | 48/96 · 50% | 7.46 | 29.64 | 74.02% | 261.46 | 31.40 | 6.53 | 8.68 | 93% |
+| E · Moderate, Spacious | 29/96 · 30.21% | 13.01 | 24.44 | 51.71% | 267.87 | 23.95 | 3.60 | 8.39 | 96% |
+
+B relative to A had an estimated 95% paired interval of 1.94–4.86 turns earlier for the first purchase, 2.15–5.39 additional purchases and 1.75–5.53 additional lots. Its change in game length ranged from 13.44 turns shorter to 4.70 longer. These exploratory intervals use the mean seed-wise difference ± 1.984 standard errors, without adjustment for multiple comparisons. Diverging actions change later draws and finances.
+
+More than half the land was held together after a purchase in 67, 86, 87, 93 and 50 games respectively. E left more of the board unused and averaged 0.41 fewer bankruptcies than B. Try E with people who want room to expand. B is the better first test of a crowded market. Measure pacing, wait between decisions, meaningful choices and perceived fairness with actual groups. A and D averaged 2,764 and 3,033 actions respectively, including result acknowledgements. The 12-seat turn counts and frequent bank endings warrant testing a round limit alongside unlimited play. The samples do not establish strategic depth or a stable first-player advantage.
+
+## Staged screening
+
+- The [matrix](balance/matrix.csv) spans 2, 4, 6, 8, 10 and 12 seats, all four densities, Tight, Classic and Generous funding, original and scaled deck sizes, and the four target land rates. Three seeds across 576 combinations yielded 1,728 games. Each cell is a screening check. With all other factors equally represented, the three funding levels averaged 138, 147 and 155 turns. Sample a specific matchup more deeply before drawing a conclusion from one cell.
+- The [paired comparisons](balance/comparison.csv) add 500 runs. Every group uses the same 100 seed indices, including the Spacious follow-up. The first four tests change only the purchase flags.
+- The [event checks](balance/events.csv) use six companies, ten single-event configurations with required dependencies, one paid-survey configuration and then all events together. Each had 100 seeds for 1,200 games. Isolated events averaged 129–141 turns. The combined configuration averaged 157 turns. The combined deck also has more cards, so the effects are confounded with draw composition. Leave these experiments opt-in.
+- Across 3,428 runs the checks cover completion, invalid boards, rejected actions, cash reconciliation and deck integrity. The map tests separately verify connectivity and geometry for every supported size.
+
+## Reproduction
+
+With Node 24 and the repository dependencies installed, run from the root. Each command writes numbered JSON and CSV files and both summary formats in the given directory. Use a fresh directory per run. One output row represents one game. Each JSON file also records its scenario.
+
+```sh
+pnpm simulate sample 1 .local/smoke
+pnpm simulate matrix 3 .local/screen
+pnpm simulate comparison 100 .local/paired
+pnpm simulate spacious 100 .local/extra 30
+pnpm simulate events 100 .local/experiments
+KING_OIL_FIRST_SEED=1000 pnpm simulate my-setup.json 1000 .local/detail
+```
+
+The first argument may be a JSON export from Game options. This uses the configured capacity as the player count. For a batch of custom scenarios supply an array of objects with `name`, `players`, and the exported `config` object. Optional fields are `styles` (a repeating array), `seconds` (per decision, default 5) and `limit` (maximum actions, default 18,000). Use letters, digits, dots, underscores and hyphens in names. The laboratory uses a dedicated numeric seed sequence starting at zero or `KING_OIL_FIRST_SEED`. It deliberately ignores a private live-room seed in an exported setup. Run the same scenario and seed to reproduce the gameplay. Machine time varies.
+
+The [runner](../tools/simulate.ts) calls the same engine transitions as the server. It omits intermediate presentation frames, network waits and database writes. Each decision uses a seat-limited projection and no hidden outcomes. It skips the expensive public odds recalculation. Six profiles rotate by seed. `random` uses Easy with random affordable purchases and bids, `conservative` protects cash, `land` buys with a $6,000 cushion, `drilling` chooses the legal maximum, `pipeline` uses the strategic computer and can buy surveys, and `balanced` uses the standard Hard policy. They model distinct habits and do not model human negotiation.
+
+## Reading the data
+
+- `cpuMs` is measured elapsed execution time. `estimatedMinutes` uses the scenario clock, including acknowledgements. `waitSeconds` extrapolates mean turn cost over the other starting seats, overstating waits after elimination. None is a measured human duration.
+- `firstPurchase` excludes opening choices and auctions. `majority` records the first direct purchase leaving over half the land owned. Averages omit missing crossings. `cashMisses` counts declined opportunities when no available plot was affordable. `purchasedPct` counts currently held land. Retired lots appear as `closedPlots`, separate from available `unowned` land.
+- `trend` samples balances and unsold land at round boundaries. `seats` includes turns, opportunities, purchases, strikes, cash, net worth, production, pipeline receipts, outflows (`obligations`) and elimination turns. `failures` counts company bankruptcies. `insolvency` counts bank endings. `retired` counts lines removed from the board. Common ownership can leave an inactive line in place.
+- `byCard` tracks frequency and immediate cash postings on the draw. Later charges and modifiers can settle on other actions. `net` estimates each parcel's direct cash contribution from purchases, drilling, line construction and royalties. Production income is spread over producing wells. Parcel estimates exclude transfers, auction prices, resale, depletion and separately settled event values. Positive and negative totals count toward `productivePlots` and `lossPlots`.
+- `pipeHHI` and `wealthHHI` sum squared shares of pipeline receipts and final net worth. First position starts the first regular turn. Strategy rates count wins per appearance. Ties count all winners. A `comeback` means that a winner was once in the lower half by solvent cash at a round start from round five onward.

@@ -1,5 +1,25 @@
 # Development status
 
+## Configurable expansion · v0.6.0 local review
+
+Branch `expansion` follows PR #7 at `6541166`. This work is local. No release tag, public deployment, or infrastructure changes. Historical release notes below describe their respective builds.
+
+1. **Multiplayer audit.** Verified 18 properties, 169 holes and a 32-card deck with seven land opportunities against the existing implementation, owner schedule and visible references. [Inventory and ambiguities](docs/EXPANSION.md). Added 12 numbered seats, colours, authentication, connection recovery and projection tests.
+2. **Board.** [Connected fields](docs/EXPANDED_BOARD.md) cover 7–81 properties, 4 density presets and regional disc rotations. Both layouts support focus, filters and a reset. Replays carry the original field size.
+3. **Economy.** The server validates the capacity, funds the participating seats, retires unused opening float and reconciles the locked supply in play. Original prices and finite-bank settlement remain in force.
+4. **Cards.** Versioned configuration, deterministic allocation, purchase overrides and ten optional events use [shared rules](docs/EXPANDED_ENGINE.md). Paid surveys are private. Production modifiers require the market.
+5. **Setup.** Host, solo and shared-device setup accept presets, local saves, validated JSON, seed, capacity, live projections, warnings and a public summary. Changes to field, deck and economy apply before room creation.
+6. **Pacing and scoring.** Sequential turns, optional fixed deadlines, private maximum bids, revalidated plans, round/time boundaries and score targets are implemented. Negotiated lines, acquisitions, refineries, teams and simultaneous rounds remain disabled and planned.
+7. **Assistance.** Skippable introduction, reference, searchable rules, contextual tips, confirmations and per-device preferences share the projected game data. Help never changes a deadline.
+8. **Playtesting.** The headless runner uses engine transitions and public computer inputs. [Balance report](docs/BALANCE.md) covers the matrix, paired 12-player runs and isolated events. No Classic defaults were changed by simulations.
+9. **Regression.** Passed lint, type checking, 212 automated tests, 19 Chromium scenarios, clean installation and build, disc and map checks, Compose validation and a fresh offline extraction. The new twelve-person handoff test passed on both local and packaged servers. See the [test report](docs/TESTING.md).
+
+### Resume here
+
+All nine expansion milestones are implemented for local review. The [balance report](docs/BALANCE.md) and five importable presets cover 3,428 deterministic runs with no recorded stalls, rejected moves, invalid boards, cash reconciliation failures or deck errors. The main comparison used 100 seeds per configuration. The broader matrix used three seeds per cell for screening. The clean source install reproduced seed zero's complete results with [preset B](docs/balance/presets/B-classic-30.json).
+
+Start human testing with preset B at twelve seats. Measure real waiting time, auction pace and ease of finding a plot on the largest field. Confirm mobile performance, installation, wake and reconnect on physical devices, and test the launcher on Windows. Confirm the second fire card and disc measurements against a physical set if available. Common ownership suspends royalty payments and keeps lines on the board as in the established engine. Leave Classic unchanged. Keep future modules disabled pending design review and independent tests. Release, hosted trials and native container checks remain separate from this local work.
+
 ## Milestone 7 · v0.5.0 review
 
 Branch `milestone-7` follows merged [PR #6](https://github.com/B-Pack/King-Oil/pull/6) at `a678b33`. Production remains v0.4.1.

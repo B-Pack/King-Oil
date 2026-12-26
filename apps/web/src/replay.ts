@@ -5,7 +5,7 @@ type Well = NonNullable<BoardChange['strikes']>[number]
 
 // Always seek from the empty table, including when scrubbing backwards after
 // a fire, trade or retirement. No animation clock or live session is involved.
-export function replayAt({ seats, history }: Replay, step: number) {
+export function replayAt({ seats, history, plotCount }: Replay, step: number) {
   const owners = new Map<number, string | null>()
   const wells = new Map<string, Well>()
   let pipes: Pipe[] = []
@@ -21,7 +21,8 @@ export function replayAt({ seats, history }: Replay, step: number) {
   }
   const plots = (owner: string | null) => [...owners].flatMap(([plot, id]) => (owner === id ? [plot] : []))
   return {
-    seats: seats.map(({ id, colour }) => ({ id, colour, plots: plots(id) })),
+    plotCount,
+    seats: seats.map(({ id, name, colour }) => ({ id, name, colour, plots: plots(id) })),
     closed: plots(null),
     strikes: [...wells.values()],
     pipes,

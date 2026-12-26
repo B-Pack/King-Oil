@@ -68,7 +68,7 @@ function profile(db: DatabaseSync, account: number) {
 
 const openLobby = `r.touched>=? AND json_extract(r.snapshot,'$.phase')='lobby'
   AND NOT coalesce(json_extract(r.snapshot,'$.solo'),0)
-  AND json_array_length(r.snapshot,'$.seats')<4`
+  AND json_array_length(r.snapshot,'$.seats')<coalesce(json_extract(r.snapshot,'$.config.maxPlayers'),4)`
 
 // A room may have started between the invitation being displayed and opened.
 // The actual Join step still checks the room again and never reserves a seat.

@@ -1,6 +1,10 @@
-import { colours, normalize, owner, pipeSegment, plots, rim, sites, type Point } from '@king/config'
+import { colours, normalize, owner, pipeSegment, boardFor, type Point } from '@king/config'
 import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
 import { useId, type KeyboardEvent } from 'react'
+import { marks, inkOn } from '../PlayerKey'
+import { Finder, matches, useSearch } from '../board/Finder'
+import { usePlan } from '../board/usePlan'
+import { pipeTargets } from '../board/routes'
 import { isProducing } from './shared'
 
 const fields = [
@@ -52,10 +56,11 @@ function button(label: string, selected: boolean, onClick: () => void) {
 }
 
 interface MapProps {
-  room: Pick<Snapshot, 'pipes' | 'closed'> & {
-    seats: Pick<Seat, 'id' | 'colour' | 'plots'>[]
+  room: Pick<Snapshot, 'pipes' | 'closed' | 'plotCount'> & {
+    seats: (Pick<Seat, 'id' | 'colour' | 'plots'> & Partial<Pick<Seat, 'name'>>)[]
     strikes: NonNullable<BoardChange['strikes']>
   }
+  navigate?: boolean
   focus?: number
   target: Preview
   route?: { from: number; to: number }
@@ -64,8 +69,24 @@ interface MapProps {
   choose?: (p: NonNullable<Preview>) => void
 }
 
-export function FieldMap({ room, focus, target, choose, inspect, route, highlight }: MapProps) {
+function live(room: MapProps['room']): room is Snapshot {
+  return 'phase' in room
+}
+
+export function FieldMap({ room, focus, target, choose, inspect, route, highlight, navigate }: MapProps) {
   const uid = useId()
+  const [search, change] = useSearch(room)
+  const map = boardFor(room)
+  const { plots, sites, expanded, rim } = map
+  const plan = usePlan(map, search)
+  const finder = expanded && !focus && !!(choose || inspect || navigate)
+  const zoom = finder && plots.find((p) => p.id === search.plot && matches(room, p.id, search.filter))
+  const destinations = pipeTargets(live(room) ? room : null, route?.from ?? (zoom ? zoom.id : undefined))
+  const routeArea =
+    route && expanded
+      ? plots.filter((p) => p.id === route.from || p.id === route.to).flatMap((p) => p.polygon)
+      : []
+  const event = !finder && expanded && target && plots[target.plot - 1]
   const close = plots.find((p) => p.id === focus)
   const holes = sites.filter((s) => !close || s.plot === close.id)
   const view = close
@@ -73,245 +94,305 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
         holes.map((s) => [s.x, s.y]),
         37,
       )
-    : bounds(rim, 28)
+    : routeArea.length
+      ? bounds(routeArea, 75)
+      : event
+        ? bounds(event.polygon, 105)
+        : bounds(rim, 28)
   const strikes = new Map(room.strikes.map((s) => [s.siteId, s]))
   return (
-    <svg className="ph-map" viewBox={view} role="group" aria-label={close ? 'Drill sites' : 'Property map'}>
-      <defs>
-        <pattern
-          id={uid + '-field'}
-          width="9"
-          height="9"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(18)"
-        >
-          <path d="M1 0V9" stroke="#fff6cb" strokeWidth="3" opacity=".36" />
-        </pattern>
-        <pattern
-          id={uid + '-rows'}
-          width="8"
-          height="8"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(-56)"
-        >
-          <path d="M1 0V8" stroke="#756438" strokeWidth="2" opacity=".16" />
-        </pattern>
-        <clipPath id={uid + '-clip'}>
-          <polygon points={outline(rim)} />
-        </clipPath>
-      </defs>
-      <g strokeLinejoin="round">
-        <polygon points={outline(rim)} fill="#e4d799" stroke="#143d2d" strokeWidth="40" />
-        <g clipPath={`url(#${uid}-clip)`}>
-          {plots.map((p) => (
-            <polygon key={p.id} points={outline(p.polygon)} fill={fields[p.id - 1]} />
-          ))}
-          {plots.map((p) => (
-            <polygon
-              key={p.id}
-              points={outline(p.polygon)}
-              fill={p.id % 2 ? `url(#${uid}-field)` : `url(#${uid}-rows)`}
-            />
-          ))}
-          <Landscape />
-          {plots.map((p) => {
-            const holder = owner(room, p.id)
-            const closed = room.closed.includes(p.id)
-            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
-            const selectable = !close && !holder && !closed && choose
-            return (
+    <>
+      {finder && <Finder room={room} search={search} change={change} plan={plan} />}
+      <svg
+        className="ph-map"
+        {...(finder ? plan.gestures : { viewBox: view })}
+        role="group"
+        aria-label={close ? 'Drill sites' : 'Property map'}
+      >
+        <defs>
+          <pattern
+            id={uid + '-field'}
+            width="9"
+            height="9"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(18)"
+          >
+            <path d="M1 0V9" stroke="#fff6cb" strokeWidth="3" opacity=".36" />
+          </pattern>
+          <pattern
+            id={uid + '-rows'}
+            width="8"
+            height="8"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(-56)"
+          >
+            <path d="M1 0V8" stroke="#756438" strokeWidth="2" opacity=".16" />
+          </pattern>
+          <clipPath id={uid + '-clip'}>
+            <polygon points={outline(rim)} />
+          </clipPath>
+        </defs>
+        <g strokeLinejoin="round">
+          <polygon points={outline(rim)} fill="#e4d799" stroke="#143d2d" strokeWidth="40" />
+          <g clipPath={`url(#${uid}-clip)`}>
+            {plots.map((p) => (
+              <polygon key={p.id} points={outline(p.polygon)} fill={fields[(p.id - 1) % fields.length]} />
+            ))}
+            {plots.map((p) => (
               <polygon
                 key={p.id}
                 points={outline(p.polygon)}
-                stroke="#403822"
-                strokeWidth="5"
-                fill={
-                  close && close.id !== p.id
-                    ? '#fff9e8'
-                    : closed
-                      ? '#423a2d'
-                      : active
-                        ? '#ffcf47'
-                        : holder
-                          ? colours[holder.colour]
-                          : 'transparent'
-                }
-                fillOpacity={close && close.id !== p.id ? 0.68 : active ? 0.74 : holder ? 0.24 : 0.86}
-                onClick={
-                  inspect && !close
-                    ? () => inspect(p.id)
-                    : selectable
-                      ? () => choose({ plot: p.id })
-                      : undefined
-                }
+                fill={p.id % 2 ? `url(#${uid}-field)` : `url(#${uid}-rows)`}
               />
-            )
-          })}
-          {plots.map((p) => {
-            const holder = owner(room, p.id)
-            const closed = room.closed.includes(p.id)
-            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
-            if (!active && !holder && !closed) return null
-            return (
-              <polygon
-                key={p.id}
-                points={outline(p.polygon)}
-                fill="none"
-                pointerEvents="none"
-                stroke={active ? '#af351c' : holder ? colours[holder.colour] : '#534e47'}
-                strokeWidth={close ? 3 : 9}
-              />
-            )
-          })}
-        </g>
-        {!close && (
-          <g pointerEvents="none">
-            <rect
-              x="390"
-              y="390"
-              width="220"
-              height="220"
-              rx="63"
-              fill="#184a38"
-              stroke="#103525"
-              strokeWidth="7"
-            />
-            <rect
-              x="403"
-              y="403"
-              width="194"
-              height="194"
-              rx="51"
-              fill="none"
-              stroke="#d4cf90"
-              strokeWidth="3"
-            />
-            <text x="500" y="487" textAnchor="middle" fill="#fff3cd" fontSize="50" fontFamily="Alfa Slab One">
-              KING
-              <tspan x="500" dy="59">
-                OIL
-              </tspan>
-            </text>
+            ))}
+            {!expanded && <Landscape />}
+            {plots.map((p) => {
+              const holder = owner(room, p.id)
+              const closed = room.closed.includes(p.id)
+              const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+              const selectable = !close && !holder && !closed && choose
+              const muted = finder && !matches(room, p.id, search.filter)
+              return (
+                <polygon
+                  key={p.id}
+                  points={outline(p.polygon)}
+                  stroke={selectable && expanded ? '#336142' : '#403822'}
+                  strokeWidth={selectable && expanded ? 7 : 5}
+                  fill={
+                    close && close.id !== p.id
+                      ? '#fff9e8'
+                      : closed
+                        ? '#423a2d'
+                        : active
+                          ? '#ffcf47'
+                          : holder
+                            ? colours[holder.colour]
+                            : 'transparent'
+                  }
+                  fillOpacity={close && close.id !== p.id ? 0.68 : active ? 0.74 : holder ? 0.24 : 0.86}
+                  onClick={
+                    muted
+                      ? undefined
+                      : inspect && !close
+                        ? () => inspect(p.id)
+                        : selectable
+                          ? () => choose({ plot: p.id })
+                          : undefined
+                  }
+                />
+              )
+            })}
+            {plots.map((p) => {
+              const holder = owner(room, p.id)
+              const closed = room.closed.includes(p.id)
+              const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+              if (!active && !holder && !closed) return null
+              return (
+                <polygon
+                  key={p.id}
+                  points={outline(p.polygon)}
+                  fill="none"
+                  pointerEvents="none"
+                  stroke={active ? '#af351c' : holder ? colours[holder.colour] : '#534e47'}
+                  strokeWidth={close ? 3 : 9}
+                />
+              )
+            })}
           </g>
-        )}
-        {holes.map((s, i) => {
-          const strike = strikes.get(s.id)
-          const active = target?.siteId === s.id || !!highlight?.includes(s.id)
-          const holder = strike && owner(room, s.plot)
-          const color = holder ? colours[holder.colour] : '#204132'
-          if (!close)
-            return (
-              <g key={s.id} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
-                <circle
-                  r={active ? 16 : strike ? 10 : 6}
-                  fill={active ? '#ffec77' : color}
-                  stroke={strike || active ? '#272a1f' : '#fff5cb'}
-                  strokeWidth={active ? 6 : 2}
-                />
-                {strike && !isProducing(strike) && (
-                  <path
-                    d="M-6-6L6 6M6-6L-6 6"
-                    stroke={holder?.colour === 'white' || holder?.colour === 'yellow' ? '#18382d' : 'white'}
-                    strokeWidth="4"
-                  />
-                )}
-              </g>
-            )
-          return (
-            <g
-              key={s.id}
-              transform={`translate(${s.x},${s.y})`}
-              {...(choose && !strike
-                ? button('Site ' + (i + 1), active, () => choose({ plot: s.plot, siteId: s.id }))
-                : {})}
-            >
-              <circle
-                r="18"
-                fill="transparent"
-                data-testid={strike || !choose ? undefined : 'site-' + s.id}
+          {!close && !expanded && (
+            <g pointerEvents="none">
+              <rect
+                x="390"
+                y="390"
+                width="220"
+                height="220"
+                rx="63"
+                fill="#184a38"
+                stroke="#103525"
+                strokeWidth="7"
               />
-              <g pointerEvents="none">
-                {active && <circle r="17" fill="#ffda64" stroke="#913620" strokeWidth="2" />}
-                <circle
-                  r="13"
-                  fill={strike ? color : active ? '#b33a1f' : '#18382d'}
-                  stroke={strike ? '#372b1b' : '#fff3ce'}
-                  strokeWidth="1.7"
-                />
-                {strike ? (
-                  <path
-                    d={!isProducing(strike) ? 'M-5-5L5 5M-5 5L5-5' : 'M0-7Q5 0 5 2A5 5 0 0 1-5 2Q-5 0 0-7Z'}
-                    stroke={holder?.colour === 'white' || holder?.colour === 'yellow' ? '#1f372a' : 'white'}
-                    strokeLinecap="round"
-                    strokeWidth="2.5"
-                    fill="none"
-                  />
-                ) : (
-                  <text y="5" fill="#fff9db" textAnchor="middle" fontSize="14" fontWeight="700">
-                    {i + 1}
-                  </text>
-                )}
-              </g>
+              <rect
+                x="403"
+                y="403"
+                width="194"
+                height="194"
+                rx="51"
+                fill="none"
+                stroke="#d4cf90"
+                strokeWidth="3"
+              />
+              <text
+                x="500"
+                y="487"
+                textAnchor="middle"
+                fill="#fff3cd"
+                fontSize="50"
+                fontFamily="Alfa Slab One"
+              >
+                KING
+                <tspan x="500" dy="59">
+                  OIL
+                </tspan>
+              </text>
             </g>
-          )
-        })}
-        {!close && <Pipes room={room} route={route} />}
-        {!close &&
-          plots.map((p) => {
-            const holder = owner(room, p.id)
-            const closed = room.closed.includes(p.id)
-            const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+          )}
+          {holes.map((s, i) => {
+            const strike = strikes.get(s.id)
+            const active = target?.siteId === s.id || !!highlight?.includes(s.id)
+            const holder = strike && owner(room, s.plot)
+            const color = holder ? colours[holder.colour] : '#204132'
+            if (!close)
+              return (
+                <g key={s.id} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
+                  <circle
+                    r={active ? 16 : strike ? 10 : 6}
+                    fill={active ? '#ffec77' : color}
+                    stroke={strike || active ? '#272a1f' : '#fff5cb'}
+                    strokeWidth={active ? 6 : 2}
+                  />
+                  {strike && !isProducing(strike) && (
+                    <path
+                      d="M-6-6L6 6M6-6L-6 6"
+                      stroke={holder ? inkOn(holder.colour) : 'white'}
+                      strokeWidth="4"
+                    />
+                  )}
+                </g>
+              )
             return (
               <g
-                key={p.id}
-                transform={`translate(${p.label.join(' ')})`}
-                {...(inspect
-                  ? button('Inspect plot ' + p.id, active, () => inspect(p.id))
-                  : choose && !holder && !closed
-                    ? button('Plot ' + p.id + ', $' + p.price.toLocaleString('en-US'), active, () =>
-                        choose({ plot: p.id }),
-                      )
-                    : {})}
+                key={s.id}
+                transform={`translate(${s.x},${s.y})`}
+                {...(choose && !strike
+                  ? button('Site ' + (i + 1), active, () => choose({ plot: s.plot, siteId: s.id }))
+                  : {})}
               >
                 <circle
-                  r="33"
-                  data-testid={
-                    inspect
-                      ? 'inspect-plot-' + p.id
-                      : holder || closed || !choose
-                        ? undefined
-                        : 'plot-' + p.id
-                  }
-                  fill={closed ? '#635948' : holder ? colours[holder.colour] : active ? '#ad341b' : '#fff6d9'}
-                  stroke="#302e20"
-                  strokeWidth="3.4"
+                  r="18"
+                  fill="transparent"
+                  data-testid={strike || !choose ? undefined : 'site-' + s.id}
                 />
-                <text
-                  y="18"
-                  pointerEvents="none"
-                  fill={
-                    closed
-                      ? '#fff8db'
-                      : holder
-                        ? ['red', 'blue'].includes(holder.colour)
-                          ? 'white'
-                          : '#223b2e'
-                        : active
-                          ? '#fff5da'
-                          : '#21372a'
-                  }
-                  fontSize="50"
-                  fontFamily="Barlow Condensed"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  {closed ? '×' : p.id}
-                </text>
+                <g pointerEvents="none">
+                  {active && <circle r="17" fill="#ffda64" stroke="#913620" strokeWidth="2" />}
+                  <circle
+                    r="13"
+                    fill={strike ? color : active ? '#b33a1f' : '#18382d'}
+                    stroke={strike ? '#372b1b' : '#fff3ce'}
+                    strokeWidth="1.7"
+                  />
+                  {strike ? (
+                    <path
+                      d={!isProducing(strike) ? 'M-5-5L5 5M-5 5L5-5' : 'M0-7Q5 0 5 2A5 5 0 0 1-5 2Q-5 0 0-7Z'}
+                      stroke={holder ? inkOn(holder.colour) : 'white'}
+                      strokeLinecap="round"
+                      strokeWidth="2.5"
+                      fill="none"
+                    />
+                  ) : (
+                    <text y="5" fill="#fff9db" textAnchor="middle" fontSize="14" fontWeight="700">
+                      {i + 1}
+                    </text>
+                  )}
+                </g>
               </g>
             )
           })}
-      </g>
-    </svg>
+          {!close && <Pipes room={room} route={route} />}
+          {!close &&
+            plots.map((p) => {
+              const holder = owner(room, p.id)
+              const closed = room.closed.includes(p.id)
+              const active = p.id === target?.plot || p.id === route?.from || p.id === route?.to
+              const muted = finder && !matches(room, p.id, search.filter)
+              return (
+                <g
+                  key={p.id}
+                  transform={`translate(${p.label.join(' ')}) scale(${expanded ? 0.76 : 1})`}
+                  {...(muted
+                    ? {}
+                    : inspect
+                      ? button('Inspect plot ' + p.id, active, () => inspect(p.id))
+                      : choose && !holder && !closed
+                        ? button('Plot ' + p.id + ', $' + p.price.toLocaleString('en-US'), active, () =>
+                            choose({ plot: p.id }),
+                          )
+                        : {})}
+                >
+                  <circle
+                    r="33"
+                    data-testid={
+                      muted
+                        ? undefined
+                        : inspect
+                          ? 'inspect-plot-' + p.id
+                          : holder || closed || !choose
+                            ? undefined
+                            : 'plot-' + p.id
+                    }
+                    fill={
+                      closed ? '#635948' : holder ? colours[holder.colour] : active ? '#ad341b' : '#fff6d9'
+                    }
+                    stroke="#302e20"
+                    strokeWidth="3.4"
+                  />
+                  <text
+                    y="18"
+                    pointerEvents="none"
+                    fill={closed ? '#fff8db' : holder ? inkOn(holder.colour) : active ? '#fff5da' : '#21372a'}
+                    fontSize={expanded && plan.full ? '61' : '50'}
+                    fontFamily="Barlow Condensed"
+                    fontWeight="700"
+                    textAnchor="middle"
+                  >
+                    {closed ? '×' : p.id}
+                  </text>
+                  {expanded && holder && !closed && (
+                    <g transform="translate(65 0)" pointerEvents="none">
+                      <circle r={23} fill="#fff4d6" stroke="#302e20" strokeWidth="3" />
+                      <text textAnchor="middle" y="12" fontSize="32" fill="#21372a">
+                        {marks[holder.colour]}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )
+            })}
+          {finder &&
+            search.filter !== 'all' &&
+            plots
+              .filter((p) => !matches(room, p.id, search.filter))
+              .map((p) => (
+                <polygon
+                  key={p.id}
+                  points={outline(p.polygon)}
+                  fill="#faf1d4"
+                  opacity=".78"
+                  pointerEvents="none"
+                />
+              ))}
+          {[...destinations].map((id) => (
+            <polygon
+              key={id}
+              points={outline(plots[id - 1].polygon)}
+              fill="none"
+              stroke="#146c6c"
+              strokeWidth={6}
+              strokeDasharray="14 7"
+              pointerEvents="none"
+            />
+          ))}
+          {zoom && (
+            <polygon
+              points={outline(zoom.polygon)}
+              fill="none"
+              stroke="#932915"
+              strokeWidth="5"
+              pointerEvents="none"
+            />
+          )}
+        </g>
+      </svg>
+    </>
   )
 }
 
@@ -323,7 +404,7 @@ function Pipes({ room, route }: Pick<MapProps, 'room' | 'route'>) {
         const key = pipe.from + '-' + pipe.to
         const index = seen.get(key) ?? 0
         seen.set(key, index + 1)
-        const segment = pipeSegment(pipe.from, pipe.to, index)
+        const segment = pipeSegment(pipe.from, pipe.to, index, room)
         const source = owner(room, pipe.from)
         if (!segment || !source) return null
         const [[x1, y1], [x2, y2]] = segment
@@ -337,7 +418,7 @@ function Pipes({ room, route }: Pick<MapProps, 'room' | 'route'>) {
       })}
       {route &&
         (() => {
-          const segment = pipeSegment(route.from, route.to, 0)
+          const segment = pipeSegment(route.from, route.to, 0, room)
           if (!segment) return null
           const [[x1, y1], [x2, y2]] = segment
           const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI

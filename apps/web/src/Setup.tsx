@@ -1,4 +1,13 @@
-import { companyMarks, personalities, type Personality, type CompanyMark } from '@king/protocol'
+import { GameOptions, useTableSetup } from './GameOptions'
+import { useExpansion } from './useExpansion'
+import { marks } from './PlayerKey'
+import {
+  companyMarks,
+  playerColours,
+  personalities,
+  type Personality,
+  type CompanyMark,
+} from '@king/protocol'
 import { CompanyLogo } from './CompanyLogo'
 import { getProfile } from './account/Social'
 import { accountToken } from './account'
@@ -10,7 +19,7 @@ import { open, resume, saved, useSession } from './session'
 import { useV5 } from './useV5'
 import './setup.css'
 
-export const marks = { red: '●', blue: '◆', yellow: '▲', white: '■' }
+export { marks } from './PlayerKey'
 
 export const playStyle: Record<Personality, string> = {
   classic: 'Follows the selected difficulty.',
@@ -158,15 +167,21 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
     }
   }, [props.extended])
   const [invite, setCode] = useState(solo ? '' : props.code)
-  const [count, setCount] = useState(1)
+  const setup = useTableSetup()
+  const extendedSeats =
+    useExpansion() && (!solo || (setup?.config.preset !== undefined && setup.config.preset !== 'classic'))
+  const capacity = setup?.config.maxPlayers ?? 4
+  const [opponents, setCount] = useState(1)
+  const count = Math.min(capacity - 1, opponents)
   const supportsStyles = useV5()
-  const [styles, setStyles] = useState<Personality[]>(['classic', 'classic', 'classic'])
-  const [levels, setLevels] = useState<Difficulty[]>(['medium', 'medium', 'medium'])
+  const [styles, setStyles] = useState<Personality[]>(() => playerColours.slice(1).map(() => 'classic'))
+  const [levels, setLevels] = useState<Difficulty[]>(() => playerColours.slice(1).map(() => 'medium'))
   const [speed, setSpeed] = useState<BotSpeed>('normal')
   const [drilling, setDrilling] = useState<Difficulty>('hard')
   const bots = levels.slice(0, count)
   const busy = useSession((s) => s.busy)
   const last = saved()
+  const visible = extendedSeats ? playerColours : playerColours.slice(0, 4)
   return (
     <form
       className={'paper join' + (solo ? ' solo-form' : '')}
@@ -174,7 +189,7 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
         e.preventDefault()
         const player = {
           name: name.trim() || 'Player',
-          colour,
+          colour: visible.includes(colour) ? colour : 'red',
           mark: props.extended ? mark : undefined,
           company: company.trim() || undefined,
         }
@@ -183,6 +198,7 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
           const customized = supportsStyles && selected.some((v) => v !== 'classic')
           open({
             type: 'solo',
+            setup,
             ...player,
             publicCash: props.publicCash,
             bots,
@@ -204,6 +220,7 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
         <div className="smallbrand">KING OIL</div>
       )}
       <h1>{solo ? 'Play solo' : 'Join a game'}</h1>
+      {solo && <GameOptions players={count + 1} />}
       {!solo && (
         <label>
           Room code
@@ -281,13 +298,13 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
       <fieldset>
         <legend>Player colour</legend>
         <div className="swatches">
-          {Object.keys(marks).map((key) => {
-            const value = key as Colour
+          {visible.map((value) => {
+            const key = value
             return (
               <button
                 type="button"
                 key={key}
-                aria-pressed={value === colour}
+                aria-pressed={value === (visible.includes(colour) ? colour : 'red')}
                 aria-label={key}
                 onClick={() => set(value)}
               >
@@ -302,7 +319,7 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
         <>
           <div className="opponent-count" role="group" aria-label="Number of computer players">
             <span>Computer players</span>
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: capacity - 1 }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 type="button"

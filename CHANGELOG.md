@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 · Expansion review
+
+- Added shared setup, 2–12 seats, generated fields, scaled funding, configurable Wildcat draws and ten opt-in events.
+- Added fixed clocks, maximum bids, private plans, victory targets, per-player guidance and deterministic balance reports.
+- Retained Classic and older saves. This revision has no public release tag.
+
 ## 0.4.0 · Milestones 5 and 6
 
 - Added a separate spectator code and QR, live viewer count, synchronized displays and account-based transfers of active human seats.

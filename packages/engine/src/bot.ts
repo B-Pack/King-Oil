@@ -3,7 +3,7 @@ import {
   canPipe,
   capacity,
   drillPrice,
-  edges,
+  boardFor,
   fireLoss,
   inventory,
   noSiteFee,
@@ -13,7 +13,6 @@ import {
   pipeRates,
   pipeSegment,
   plotOfSite,
-  plots,
   routes,
   wells,
   wellValue,
@@ -34,11 +33,20 @@ const maxBill = Math.max(...Object.values(drillPrice))
 // Expected royalty per well per draw, rounded to a legal price increment.
 const royalties = inventory.reduce((sum, card) => sum + (card.kind === 'royalty' ? card.rate : 0), 0)
 const typicalRoyalty = Math.round(royalties / inventory.length / bidStep) * bidStep
-const neighbors = plots.map(({ id }) =>
-  [...new Set(edges.filter((e) => e.a === id || e.b === id).map((e) => (e.a === id ? e.b : e.a)))].sort(
-    (a, b) => a - b,
-  ),
-)
+// Public geometry is identical across all tables using this board size.
+const adjacency = new WeakMap<ReturnType<typeof boardFor>, number[][]>()
+function bordersOf(board: ReturnType<typeof boardFor>) {
+  const cached = adjacency.get(board)
+  if (cached) return cached
+  const { plots, edges } = board
+  const neighbors = plots.map(({ id }) =>
+    [...new Set(edges.filter((e) => e.a === id || e.b === id).map((e) => (e.a === id ? e.b : e.a)))].sort(
+      (a, b) => a - b,
+    ),
+  )
+  adjacency.set(board, neighbors)
+  return neighbors
+}
 
 // This policy only receives the same view a phone in this seat would receive.
 // Timing, auction expiry, drill results and command validation live elsewhere.
@@ -57,6 +65,9 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (hold) return active === seatId ? { type: 'continue' } : null
   if (!offer && !auction && active !== seatId) return null
 
+  const board = boardFor(room)
+  const { plots } = board
+  const neighbors = bordersOf(board)
   const { cash, plots: owned } = me
   const easy = me.bot === 'easy'
   const hard = me.bot === 'hard'
@@ -77,7 +88,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
       if (owned.includes(n) || !owner(room, n) || pipes.some((p) => p.from === n && p.to === plot))
         return best
       const count = pipes.filter((p) => p.from === plot && p.to === n).length
-      return pipeSegment(plot, n, count) ? Math.max(best, wells(room, n)) : best
+      return pipeSegment(plot, n, count, room) ? Math.max(best, wells(room, n)) : best
     }, 0)
 
   function valuation(plot: number, buyer: string) {
@@ -121,7 +132,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     const premium = buying ? riskBudget * (plots[plot - 1].price + production * wellValue) : 0
     const price = assets + premium + future + (buying ? Math.min(scarce, noSiteFee) : scarce)
     const rounded = Math.round(price / bidStep) * bidStep
-    if (buying) return Math.min(cash - reserve(after), rounded)
+    if (buying) return Math.min(Math.floor((cash - reserve(after)) / bidStep) * bidStep, rounded)
     return Math.max(bidStep, rounded)
   }
 

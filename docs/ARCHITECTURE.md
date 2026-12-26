@@ -1,8 +1,14 @@
 # Local architecture
 
+## Expanded tables
+
+The shared [setup contract](EXPANSION.md) is a strict, versioned input to the existing engine. The client previews the same pure allocation used by the server. Only the server commits the starting roster, effective field, reserve, deck order, regional rotations and random streams. A public property count selects a cached [board](EXPANDED_BOARD.md) across live and replay views. Legacy saves without a setup follow Classic.
+
+[Turn boundaries](EXPANDED_ENGINE.md) persist the companies still due a turn and applicable deadlines. Only the server resolves timeouts. Seat projections filter bids, survey signals, cash and offers. A local plan can yield a standard command only after a fresh eligibility check and explicit confirmation. Help consumes projections through `apps/web/src/assistance.ts` and sends no game commands. The headless [laboratory](BALANCE.md) injects deterministic inputs into the same transitions.
+
 One Node process owns Socket.IO and a static Vite build on the same origin. SQLite stores rooms and command receipts. Use synchronous serialized mutations and one transaction per accepted durable command. A full, allowlisted snapshot follows commit. Indicators of connectivity and short-lived previews are ephemeral. Secret disc settings stay on the server and are sampled once at room creation.
 
-The pure engine receives outcomes from the adapter after target validation. The web app imports only the protocol and configuration. Site IDs reference the same normalized map on both screens. R3F uses the XZ plane with north towards negative Z. Phone SVG uses north up. Board extent is 0 to 1000 on each axis with centre (500, 500). Stable edges identify future pipeline routes.
+The pure engine receives outcomes from the adapter after target validation. The web app imports only the protocol and configuration. Site IDs reference the same normalized map on both screens. R3F uses the XZ plane with north towards negative Z. Phone SVG uses north up. Classic board extent is 0 to 1000 on each axis with centre (500, 500). Stable edges identify future pipeline routes.
 
 A six-character code invites a phone. A different random capability authenticates each human seat and the shared host. Browsers store their own recovery credential locally, outside the URL. Joining or reconnecting returns the current authorized view. Each reveal has a server timestamp. A durable hold separates committing the result from accepting the next decision. A human result requires Continue from the authenticated active seat. Computers can acknowledge only their own holds.
 
@@ -82,7 +88,7 @@ The existing SQLite database keeps social data separate from gameplay. Authentic
 
 ## Milestone 7
 
-**Shared device.** A single transaction creates a private guest table, joins two to four seats, marks them ready and starts the draw. The browser receives one opaque device credential. The engine chooses the seat from the current hold, offer, bidder or active player. No command accepts an arbitrary seat switch. A locked handoff persists through reload. Its projection has no personal ledger or private offer. The socket maps to the designated seat after acknowledgement. Receipt keys stay scoped to the device so a retry after a seat change cannot spend twice. No account is linked, even if the browser was signed in.
+**Shared device.** A single transaction creates a private guest table, joins two to twelve seats within the table limit, marks them ready and starts the draw. The browser receives one opaque device credential. The engine chooses the seat from the current hold, offer, bidder or active player. No command accepts an arbitrary seat switch. A locked handoff persists through reload. Its projection has no personal ledger or private offer. The socket maps to the designated seat after acknowledgement. Receipt keys stay scoped to the device so a retry after a seat change cannot spend twice. No account is linked, even if the browser was signed in.
 
 **Completed games.** Each new history starts with a board frame. Subsequent frames retain only changes to property ownership, drills and capping, and the pipe list when it changes. The report becomes visible at game end. One archive row stores the replay for all linked participants. The authenticated replay endpoint joins through the caller’s history row. Deleting the last history link removes the archive. Original history entries without board data remain readable. Old history cannot recover a seat.
 

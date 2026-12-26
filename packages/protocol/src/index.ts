@@ -1,4 +1,6 @@
-export type Colour = 'red' | 'blue' | 'yellow' | 'white'
+export * from './expansion'
+import type { playerColours, GameSetup, GameConfig, EventId, Modifier, Survey } from './expansion'
+export type Colour = (typeof playerColours)[number]
 export type Outcome = 'shallow' | 'medium' | 'deep' | 'dry'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export const personalities = ['classic', 'aggressive', 'conservative', 'strategic'] as const
@@ -44,7 +46,9 @@ export type Phase =
   | 'auction'
   | 'finished'
 export interface Card {
-  kind: 'royalty' | 'depletion' | 'fire'
+  kind: 'royalty' | 'depletion' | 'fire' | 'event'
+  event?: EventId
+  value?: number
   rate: number
   max: number
   purchase: boolean
@@ -82,6 +86,8 @@ export interface Offer {
   by: string
 }
 export type Category =
+  | 'event'
+  | 'survey'
   | 'opening'
   | 'allocation'
   | 'return'
@@ -140,6 +146,7 @@ export interface BoardChange {
   pipes?: Pipe[]
 }
 export interface Replay {
+  plotCount?: number
   seats: Pick<Seat, 'id' | 'name' | 'colour'>[]
   history: (Pick<Frame, 'turn' | 'bank' | 'event' | 'board'> & {
     players: Pick<Standing, 'seatId' | 'cash' | 'eliminated'>[]
@@ -157,7 +164,7 @@ export interface Frame {
 }
 export interface Report {
   places?: Record<string, number>
-  reason: 'bank' | 'solvent'
+  reason: 'bank' | 'solvent' | 'rounds' | 'minutes' | 'worth' | 'production'
   winners: string[]
   history: Frame[]
 }
@@ -173,6 +180,13 @@ export interface Activity {
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
 export interface Snapshot {
+  config?: GameConfig
+  plotCount?: number
+  round?: number
+  endsAt?: number
+  modifiers?: Modifier[]
+  surveys?: Survey[]
+  maxBid?: number
   passPlay?: { seat: string; locked: boolean }
   viewer?: boolean
   viewers?: number
@@ -209,6 +223,8 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | { type: 'maxBid'; amount: number }
+  | { type: 'survey'; plot: number }
   | { type: 'takeSeat' }
   | { type: 'payFine' }
   | { type: 'skipBots' }
@@ -237,12 +253,14 @@ export type Command = { id: string; revision: number; action: Action }
 export type Access =
   | {
       type: 'passPlay'
+      setup?: GameSetup
       players: Pick<Seat, 'name' | 'colour' | 'mark' | 'company'>[]
       drilling: Difficulty
       publicCash: boolean
     }
   | {
       type: 'solo'
+      setup?: GameSetup
       mark?: CompanyMark
       name: string
       colour: Colour
@@ -255,7 +273,7 @@ export type Access =
     }
   | { type: 'watch'; code: string }
   | { type: 'recover'; code: string }
-  | { type: 'create'; publicCash: boolean }
+  | { type: 'create'; setup?: GameSetup; publicCash: boolean }
   | { type: 'join'; mark?: CompanyMark; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }
 export type Preview = { plot: number; siteId?: string } | null

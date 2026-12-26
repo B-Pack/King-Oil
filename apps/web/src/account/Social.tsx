@@ -428,7 +428,10 @@ export default function Social({ token, close }: { token: string; close: () => v
   const [error, fail] = useState('')
   const room = useSession((s) => s.room)
   const seat = useSession((s) => s.seatId)
-  const lobby = room?.phase === 'lobby' && !room.viewer && room.seats.length < 4 ? saved() : null
+  const lobby =
+    room?.phase === 'lobby' && !room.viewer && room.seats.length < (room.config?.maxPlayers ?? 4)
+      ? saved()
+      : null
   const canInvite = !!lobby && lobby.seatId === seat && lobby.code === room?.code
   const pending = useRef<AbortController | null>(null)
   const friends = data?.contacts.filter((p) => p.relation === 'friend') ?? []

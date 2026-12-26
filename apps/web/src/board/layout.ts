@@ -1,5 +1,8 @@
 import {
   colours,
+  boardFor,
+  type BoardMap,
+  type Site,
   contains,
   owner,
   pipeSegment,
@@ -35,17 +38,28 @@ function shedSpot(plot: Plot): Point {
   return spot
 }
 const spots = plots.map(shedSpot)
-const sockets = new Map(sites.map((site) => [site.id, site]))
+const byMap = new WeakMap<BoardMap, Map<string, Site>>()
+function socketsFor(map: BoardMap) {
+  let lookup = byMap.get(map)
+  if (!lookup) {
+    lookup = new Map(map.sites.map((site) => [site.id, site]))
+    byMap.set(map, lookup)
+  }
+  return lookup
+}
 
 // A strike permanently identifies its driller. Piece colour always follows
 // the present owner, including after a trade, retirement or auction.
-export function layout(room: Pick<Snapshot, 'seats' | 'strikes' | 'pipes'>, hidden?: string) {
+export function layout(room: Pick<Snapshot, 'seats' | 'strikes' | 'pipes' | 'plotCount'>, hidden?: string) {
+  const map = boardFor(room)
+  const sockets = socketsFor(map)
   const drilled = new Set(room.strikes.map((s) => plotOfSite(s.siteId)))
   const sheds = room.seats.flatMap((seat) =>
     seat.plots
       .filter((plot) => !drilled.has(plot))
       .map((plot) => {
-        const [x, y] = spots[plot - 1]
+        const [u, v] = map.plots[plot - 1].label
+        const [x, y] = map.expanded ? [u + 96, v + 3] : spots[plot - 1]
         return { plot, x, y, colour: colours[seat.colour] }
       }),
   )
@@ -59,7 +73,7 @@ export function layout(room: Pick<Snapshot, 'seats' | 'strikes' | 'pipes'>, hidd
   const bars = routes(room).flatMap(({ from, to, count, idle }) => {
     const seat = owner(room, from)!
     return Array.from({ length: count }, (_, i) => i).flatMap((i) => {
-      const segment = pipeSegment(from, to, i)
+      const segment = pipeSegment(from, to, i, room)
       if (!segment) return []
       const [a, b] = segment
       return [{ key: [from, to, i].join('-'), from, to, idle, a, b, colour: colours[seat.colour] }]

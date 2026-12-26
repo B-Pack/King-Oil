@@ -1,7 +1,7 @@
 import { normalize, plots, edges, type Point } from '@king/config'
 
 // Draw in survey coordinates. This is a printed insert, with no photos or lighting baked in.
-export function makeArt() {
+export function makeArt(landscapeOnly = false) {
   const canvas = document.createElement('canvas')
   const size = (canvas.width = canvas.height = 2560)
   const c = canvas.getContext('2d')!
@@ -705,6 +705,7 @@ export function makeArt() {
   barn(197, 566, 0.78)
   barn(597, 821, 1.1)
   barn(405, 341, 0.99)
+  if (landscapeOnly) return canvas
   // Shared borders are printed once. The insert perimeter tucks under the rim.
   c.lineCap = 'round'
   c.lineJoin = 'round'

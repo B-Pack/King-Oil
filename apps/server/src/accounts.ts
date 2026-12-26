@@ -180,6 +180,7 @@ export class Accounts {
     // identifiers, socket credentials, private negotiations or future cards.
     if (tracked && linked.length) {
       const replay: Replay = {
+        plotCount: game.plotCount,
         seats: game.seats.map(({ id, name, colour }) => ({ id, name, colour })),
         history: report.history.map(({ event, turn, bank, board, players }) => ({
           event,

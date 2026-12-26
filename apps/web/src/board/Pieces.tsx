@@ -12,7 +12,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { plots, sites, type Plot } from '@king/config'
+import { type BoardMap, type Plot } from '@king/config'
 import { layout } from './layout'
 import { BoardEvents } from './BoardEvents'
 import type { Preview, Snapshot, Strike } from '@king/protocol'
@@ -35,6 +35,21 @@ function cap() {
     )
   return mergeGeometries(pieces)
 }
+// Dense boards can have hundreds of capped sockets. A fluted low-poly
+// profile keeps the ribs with a single ring of vertices per cap.
+function fieldCap() {
+  const g = new CylinderGeometry(9, 10, 8, 32).translate(0, 4, 0)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getX(i), p.getZ(i))
+    const factor = Math.round((a * 16) / Math.PI) % 2 === 0 ? 0.91 : 1
+    p.setX(i, p.getX(i) * factor)
+    p.setZ(i, p.getZ(i) * factor)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 function shed() {
   return mergeGeometries([
     rounded(32, 13, 19).translate(0, 6.5, 0),
@@ -166,7 +181,9 @@ export function Pieces({
   return (
     <>
       {sheds.length > 0 && <Cluster reduced={reduced} items={sheds} make={shed} />}
-      {dry.length > 0 && <Cluster reduced={reduced} items={dry} make={cap} />}
+      {dry.length > 0 && (
+        <Cluster reduced={reduced} items={dry} make={(room.plotCount ?? 18) > 18 ? fieldCap : cap} />
+      )}
       {towers.length > 0 && <Cluster reduced={reduced} items={towers} make={derrick} />}
       {sheds.length + pieces.length > 0 && <Contacts items={[...sheds, ...pieces]} />}
       <BoardEvents room={room} bars={bars} reduced={reduced} now={now} />
@@ -209,7 +226,7 @@ function Border({ plot }: { plot: Plot }) {
     </>
   )
 }
-export function Highlight({ target }: { target: Preview }) {
+export function Highlight({ target, map: { plots, sites } }: { target: Preview; map: BoardMap }) {
   const plot = plots.find((p) => p.id === target?.plot)
   const site = sites.find((s) => s.id === target?.siteId)
   if (!plot) return null

@@ -12,7 +12,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { colours, owner, plots, sites, type Plot } from '@king/config'
+import { colours, owner, boardFor, type Plot } from '@king/config'
 import { emblems } from '../CompanyLogo'
 import type { Snapshot, CompanyMark } from '@king/protocol'
 import { table, plotShape } from './mould'
@@ -187,14 +187,21 @@ function Mark({ name, mark }: { name: string; mark?: CompanyMark }) {
 // The centre housing stands for the bank. For sales, the two companies'
 // representative holdings anchor the transfer on either side of the deal.
 function Transfer({ room, now }: { room: Snapshot; now: () => number }) {
+  const { plots, height, width, expanded } = boardFor(room)
   const entry = room.activity?.at(-1)
   const movement = entry?.payments.at(-1)
   const tokens = useRef<Group>(null)
   const anchor = (id: string, isBuyer: boolean) => {
     const player = room.seats.find((s) => s.id === id)
-    if (!player) return table(500, 500, 68)
+    if (!player) return table(500, expanded ? 478 - height / 2 : 500, 68)
     const plot = (isBuyer ? entry?.plot : undefined) ?? player.plots[0] ?? entry?.plot
     if (plot) return table(...plots[plot - 1].label, 30)
+    if (expanded || room.seats.length > 4)
+      return table(
+        500 + width * ((room.seats.indexOf(player) + 0.5) / room.seats.length - 0.5),
+        500 + height / 2,
+        30,
+      )
     return table(175 + room.seats.indexOf(player) * 200, 950, 30)
   }
   const start = movement && anchor(movement.from, movement.to !== 'bank')
@@ -258,7 +265,7 @@ function Deed({ at, now, plot, colour }: { plot: Plot; colour: string } & Effect
   )
 }
 
-function closure(plot: Plot) {
+function closure(plot: Plot, compact: boolean) {
   // The closed stamp is printed on the parcel, clipped to its true outline.
   const geometry = plotShape(plot.polygon)
   const uv = plot.polygon.flatMap(([x, y]) => [
@@ -267,8 +274,9 @@ function closure(plot: Plot) {
   ])
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
   const paper = document.createElement('canvas')
-  paper.width = paper.height = 960
+  paper.width = paper.height = compact ? 480 : 960
   const ctx = paper.getContext('2d')!
+  if (compact) ctx.scale(0.5, 0.5)
   ctx.fillStyle = '#34231488'
   ctx.fillRect(0, 0, 960, 960)
   ctx.strokeStyle = '#291808aa'
@@ -297,17 +305,19 @@ function closure(plot: Plot) {
 }
 function Closed({
   plot,
+  compact,
   reduced,
   at,
   now,
 }: {
   plot: Plot
+  compact: boolean
   reduced: boolean
   at?: number
   now: () => number
 }) {
   const material = useRef<MeshBasicMaterial>(null)
-  const { geometry, map } = useMemo(() => closure(plot), [plot])
+  const { geometry, map } = useMemo(() => closure(plot, compact), [plot, compact])
   useEffect(
     () => () => {
       geometry.dispose()
@@ -338,6 +348,7 @@ export function BoardEvents({
   reduced: boolean
   now: () => number
 }) {
+  const { plots, sites } = boardFor(room)
   const shape = useMemo(pipe, [])
   useEffect(() => () => shape.dispose(), [shape])
   const { hold } = room
@@ -353,6 +364,7 @@ export function BoardEvents({
         <Closed
           key={id}
           plot={plots[id - 1]}
+          compact={(room.plotCount ?? 18) > 18}
           reduced={reduced}
           at={hold?.kind === 'retire' && hold.plot === id ? hold.at : undefined}
           now={now}

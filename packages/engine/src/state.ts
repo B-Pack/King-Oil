@@ -1,6 +1,29 @@
 import { places } from './activity'
-import { plots, supply, wells, wellValue, pipePrice, inventory, owner, plotOfSite } from '@king/config'
-import type { Action, Card, Colour, Debt, Frame, Outcome, Seat, Snapshot, Standing } from '@king/protocol'
+import {
+  boardFor,
+  gamePlan,
+  setupSchema,
+  supply,
+  wellValue,
+  pipePrice,
+  inventory,
+  owner,
+  plotOfSite,
+} from '@king/config'
+import type {
+  Action,
+  Card,
+  Colour,
+  Debt,
+  Frame,
+  GameConfig,
+  Outcome,
+  Report,
+  Seat,
+  Snapshot,
+  Standing,
+  Survey,
+} from '@king/protocol'
 import type { Site } from '@king/config'
 export const host = 'host'
 export const bank = 'bank'
@@ -9,13 +32,17 @@ export function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new RuleError(message)
 }
 export type Player = Omit<Seat, 'connected' | 'cash'> & { cash: number }
-export type Game = Omit<Snapshot, 'seats' | 'ledger'> & {
+export type Game = Omit<Snapshot, 'seats' | 'ledger' | 'surveys' | 'maxBid'> & {
   seats: Player[]
   deck: Card[]
   cursor: number
   queue: Debt[]
   nextTurn: string | null
   openingSkipped?: string[]
+  roundRemaining?: string[]
+  matchPausedAt?: number
+  maxBids?: Record<string, number>
+  privateSurveys?: Record<string, Survey[]>
   history: Frame[]
   netPipes: Record<string, number>
 }
@@ -25,6 +52,8 @@ export type Move =
   | { type: 'expire' }
   | { type: 'timeout' }
 export interface Context {
+  /** Omit intermediate presentation frames for in-process balance runs. */
+  headless?: boolean
   connected: ReadonlySet<string>
   at: number
   newSeatId?: () => string
@@ -39,11 +68,19 @@ export type Posting = Omit<Debt, 'to'> & {
   turn?: number
 }
 
-export function openRoom(code: string, publicCash: boolean) {
+export function openRoom(code: string, publicCash: boolean, config?: GameConfig) {
+  // The transport also validates setup, but simulations and imports may
+  // open rooms directly. Keep the same bounds on every entry path.
+  if (config) {
+    const setup = setupSchema.safeParse({ config })
+    if (!setup.success) throw new RuleError(setup.error.issues.map((i) => i.message).join(' '))
+  }
+  const plan = config && gamePlan(config, config.maxPlayers)
   const game: Game = {
     code,
     publicCash,
-    bank: supply,
+    ...(config && { config: structuredClone(config), plotCount: plan?.plotCount }),
+    bank: plan?.supply ?? supply,
     seats: [],
     active: null,
     revision: 0,
@@ -73,8 +110,8 @@ export function openRoom(code: string, publicCash: boolean) {
     participant: bank,
     counterparty: null,
     plot: null,
-    amount: supply,
-    balance: supply,
+    amount: game.bank,
+    balance: game.bank,
   }
   return { game, entries: [opening] }
 }
@@ -100,8 +137,32 @@ export function upgrade(raw: Game): Game {
   return game
 }
 
-export function shuffle(random: Context['random']) {
-  const cards = inventory.slice()
+// Before the first turn only, retire any unused seat allotments in the
+// provisional lobby float. The opening adjustment has no player counterparty.
+// In play, bank and company postings are always paired.
+export function prepareTable(game: Game, entries: Posting[], random: Context['random']) {
+  const config = game.config
+  if (!config) return shuffle(random)
+  const plan = gamePlan(config, game.seats.length)
+  check(!plan.errors.length, plan.errors.join(' '))
+  check(plan.reserve >= 0 && plan.reserve <= game.bank, 'Invalid opening reserve.')
+  game.plotCount = plan.plotCount
+  if (game.bank !== plan.reserve) {
+    entries.push({
+      category: 'opening',
+      participant: bank,
+      counterparty: null,
+      plot: null,
+      amount: plan.reserve - game.bank,
+      balance: plan.reserve,
+    })
+    game.bank = plan.reserve
+  }
+  return shuffle(random, plan.cards)
+}
+
+export function shuffle(random: Context['random'], source = inventory) {
+  const cards = source.slice()
   for (let i = cards.length - 1; i > 0; i--) {
     const j = random(i + 1)
     const a = cards[i]
@@ -111,9 +172,13 @@ export function shuffle(random: Context['random']) {
   return cards
 }
 export function frame(game: Game, event: string, drills: Game['strikes'] = []): Frame {
+  const { plots } = boardFor(game)
+  const producing = new Uint16Array(plots.length + 1)
+  for (const strike of game.strikes)
+    if (!strike.capped && strike.outcome !== 'dry') producing[plotOfSite(strike.siteId)]++
   const players: Standing[] = game.seats.map((s) => {
     const land = s.plots.reduce((v, id) => v + plots[id - 1].price, 0)
-    const n = s.plots.reduce((v, id) => v + wells(game, id), 0)
+    const n = s.plots.reduce((v, id) => v + producing[id], 0)
     const pipes = game.pipes.filter((p) => s.plots.includes(p.from)).length
     return {
       seatId: s.id,
@@ -132,16 +197,24 @@ export function frame(game: Game, event: string, drills: Game['strikes'] = []): 
   if (drills.length) result.drills = drills.map(({ seatId, outcome }) => ({ seatId, outcome }))
   return result
 }
-export function finish(game: Game, reason: 'bank' | 'solvent') {
+export function finish(game: Game, reason: Report['reason']) {
   const final = frame(game, 'Final standings').players.filter((s) => !s.eliminated)
-  const score = (s: Standing) => s.cash + s.unpaid + s.assets
+  const score = (s: Standing) => (reason === 'production' ? s.wells : s.cash + s.unpaid + s.assets)
   const best = Math.max(...final.map(score))
   const winners = final.filter((s) => score(s) === best).map((s) => s.seatId)
   game.phase = 'finished'
   game.active = null
-  game.events.push(
-    reason === 'bank' ? 'The bank is empty. Final scores are in.' : 'Only one company remains.',
-  )
+  game.remaining = 0
+  game.nextTurn = null
+  const message: Record<Report['reason'], string> = {
+    bank: 'The bank is empty. Final scores are in.',
+    solvent: 'Only one company remains.',
+    rounds: 'The final round has settled. Compare net worth.',
+    minutes: 'Time is up and the round has settled. Compare net worth.',
+    worth: 'The net worth target was reached.',
+    production: 'The production target was reached. Compare producing wells.',
+  }
+  game.events.push(message[reason])
   game.report = { reason, winners, history: game.history }
 }
 

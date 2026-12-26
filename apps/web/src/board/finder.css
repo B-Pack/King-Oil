@@ -1,0 +1,83 @@
+.plot-float {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  z-index: 3;
+  text-align: left;
+  max-width: min(94%, 370px);
+}
+.plot-float summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  width: max-content;
+  gap: 6px;
+  min-height: 42px;
+  min-width: 42px;
+  padding: 0 11px;
+  border-radius: 24px;
+  color: #fff5d7;
+  font:
+    700 14px 'DM Sans',
+    sans-serif;
+  border: 1px solid #edd3a96b;
+  box-shadow: 0 2px 6px #26180330;
+  background: #103625ed;
+}
+.plot-float summary::-webkit-details-marker {
+  display: none;
+}
+.mobile-board .plot-float summary span {
+  display: none;
+}
+.plot-finder {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  width: 100%;
+  margin-inline: auto;
+  max-width: 430px;
+}
+.plot-float .plot-finder {
+  padding: 7px;
+  border-radius: 12px;
+  margin-top: 6px;
+  background: #103625;
+  box-shadow: 0 8px 20px #24150559;
+}
+.plot-finder :is(select, button) {
+  width: 100%;
+  min-width: 0;
+  padding: 0 5px;
+  height: 44px;
+  color: #123d30;
+  background: #fff8df;
+  border: 1px solid #76654370;
+  border-radius: 7px;
+  font:
+    700 14px 'DM Sans',
+    sans-serif;
+  text-overflow: ellipsis;
+}
+.plot-finder button {
+  display: grid;
+  place-items: center;
+}
+.ph-shell[data-3d='true'] .ph-section:not(.ph-details) > .plot-finder {
+  display: none;
+}
+
+.plot-finder.plot-zoom {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) repeat(3, 44px);
+  gap: 4px;
+}
+.plot-zoom button:disabled {
+  opacity: 0.55;
+}
+.replay-board .plot-zoom {
+  margin-bottom: 4px;
+}
+.replay-board,
+.replay-board .plot-zoom select {
+  min-width: 0;
+}
