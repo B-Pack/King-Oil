@@ -1,6 +1,7 @@
 import type { Card, Seat, Snapshot } from '@king/protocol'
 import type { Point } from './index'
-import { contains, edges, sites, plots } from './map'
+import { contains } from './map'
+import { boardFor, type BoardMap, type BoardShape } from './board'
 
 export const pipePrice = 25000
 export const wellValue = 4000
@@ -36,17 +37,25 @@ export const inventory: Card[] = [
 ]
 
 type Holdings = Pick<Seat, 'id' | 'plots'>
-type Board = Pick<Snapshot, 'strikes' | 'pipes'> & { seats: Holdings[] }
+type Board = Pick<Snapshot, 'strikes' | 'pipes' | 'plotCount' | 'modifiers'> & { seats: Holdings[] }
 export function owner<T extends Holdings>(room: { seats: T[] }, plot: number) {
   return room.seats.find((s) => s.plots.includes(plot))
 }
 export const plotOfSite = (id: string) => Number(id.split('-')[0])
 export const wells = (room: Pick<Board, 'strikes'>, plot: number) =>
   room.strikes.filter((s) => !s.capped && s.outcome !== 'dry' && plotOfSite(s.siteId) === plot).length
-export function openSites(room: Pick<Board, 'seats' | 'strikes'>, seatId: string) {
+export function openSites(
+  room: Pick<Board, 'seats' | 'strikes' | 'plotCount' | 'modifiers'>,
+  seatId: string,
+) {
   const owned = room.seats.find((s) => s.id === seatId)?.plots ?? []
   const used = new Set(room.strikes.map((s) => s.siteId))
-  return sites.filter((s) => owned.includes(s.plot) && !used.has(s.id))
+  return boardFor(room).sites.filter(
+    (s) =>
+      owned.includes(s.plot) &&
+      !used.has(s.id) &&
+      !room.modifiers?.some((m) => m.id === 'moratorium' && m.region === (s.region ?? 0)),
+  )
 }
 
 export function routes(room: Board, transfer?: { plot: number; buyer: string }) {
@@ -73,9 +82,21 @@ type Segment = [Point, Point]
 // Find one parallel group of three bars per border wherever possible. The old
 // 20-unit centre clearance excluded short mountain-side borders. Check the
 // entire bar against each socket and both ends against the actual polygons.
-function crossing(a: number, b: number): Segment[] {
+function crossing(a: number, b: number, { edges, sites, plots, expanded }: BoardMap): Segment[] {
   const border = edges.filter((e) => e.a === a && e.b === b)
   if (!border.length) return []
+  if (expanded) {
+    const { from, to, anchors } = border[0]
+    const dx = to[0] - from[0],
+      dy = to[1] - from[1]
+    const len = Math.hypot(dx, dy)
+    const x = (-10 * dy) / len,
+      y = (10 * dx) / len
+    return anchors.map(([cx, cy]) => [
+      [cx + x, cy + y],
+      [cx - x, cy - y],
+    ])
+  }
   const candidates: { segment: Segment; clearance: number; edge: number; mid: Point }[] = []
   border.forEach(({ from: [x, y], to: [tx, ty] }, edge) => {
     const len = Math.hypot(tx - x, ty - y),
@@ -119,11 +140,12 @@ function crossing(a: number, b: number): Segment[] {
   return best
 }
 const segments = new Map<string, Segment[]>()
-export function pipeSegment(from: number, to: number, index: number): Segment | undefined {
+export function pipeSegment(from: number, to: number, index: number, room?: BoardShape): Segment | undefined {
+  const map = boardFor(room)
   const a = Math.min(from, to),
     b = Math.max(from, to),
-    k = a + '-' + b
-  if (!segments.has(k)) segments.set(k, crossing(a, b))
+    k = map.plots.length + ':' + a + '-' + b
+  if (!segments.has(k)) segments.set(k, crossing(a, b, map))
   const segment = segments.get(k)![index]
   return segment && (from === a ? segment : [segment[1], segment[0]])
 }
@@ -140,6 +162,6 @@ export function canPipe(room: Board, from: number, to: number) {
   const outgoing = room.pipes.filter((p) => p.from === from)
   return (
     outgoing.length < capacity(wells(room, from)) &&
-    !!pipeSegment(from, to, outgoing.filter((p) => p.to === to).length)
+    !!pipeSegment(from, to, outgoing.filter((p) => p.to === to).length, room)
   )
 }
