@@ -1394,3 +1394,24 @@ it('keeps regional test seeds private and reproducible inside one installation',
   expect(typeof a.room.odds).toBe('number')
   expect(a.room.odds).toBe(b.room.odds)
 }, 15000)
+
+it('honors a solo pause in flight across a fast computer action only', async () => {
+  const human = await enter({ ...solo, bots: ['easy'] })
+  const { code, seats } = human.room
+  await move(human, { type: 'pause', paused: true })
+  fixture(code, (g) => {
+    g.active = seats[1].id
+    g.hold = { kind: 'drawOrder', at: Date.now(), message: 'Computer draws first.' }
+  })
+  vi.spyOn(computers, 'computerDelay').mockReturnValueOnce(50).mockReturnValue(3000)
+  const { revision } = await move(human, { type: 'pause', paused: false })
+  await expect.poll(() => human.room.revision).toBe(revision + 1)
+  expect((await human.command('late-speed', revision, { type: 'botSpeed', speed: 'fast' })).ok).toBe(false)
+  const pause = { type: 'pause', paused: true } as const
+  expect(await human.command('late-pause', revision, pause)).toEqual({ ok: true, revision: revision + 2 })
+  expect(human.room.paused).toBe(true)
+  expect((await human.command('late-resume', revision, { type: 'pause', paused: false })).ok).toBe(false)
+  await move(human, { type: 'pause', paused: false })
+  expect((await human.command('older-pause', revision, pause)).ok).toBe(false)
+  expect(human.room.paused).toBe(false)
+})

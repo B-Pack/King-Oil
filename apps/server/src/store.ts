@@ -408,9 +408,31 @@ export class Store {
         if (prior.action !== payload) throw new RuleError('Command ID already used.')
         return { game, revision: Number(prior.revision), replay: true }
       }
-      if (game.revision !== command.revision) throw new RuleError('The board changed. Try again.')
-
       const at = Date.now()
+      if (game.revision !== command.revision) {
+        // A slow frame can leave a solo pause chasing every fast computer move.
+        // Accept only that explicit pause, across recent computer commits only.
+        // A human action, a timeout or even a pause/resume cycle invalidates it.
+        const gap = game.revision - command.revision
+        const mayPause =
+          game.solo &&
+          command.action.type === 'pause' &&
+          command.action.paused &&
+          gap > 0 &&
+          gap <= 6 &&
+          game.seats.some((s) => s.id === actor && !s.bot)
+        const recent = mayPause
+          ? this.db
+              .prepare('SELECT actor FROM events WHERE room=? AND revision>? AND at>=?')
+              .all(code, command.revision, at - 5000)
+          : []
+        if (
+          !mayPause ||
+          recent.length !== gap ||
+          !recent.every((row) => game.seats.some((s) => s.id === row.actor && s.bot))
+        )
+          throw new RuleError('The board changed. Try again.')
+      }
       const deadline = nextDeadline(game)
       if (deadline !== undefined && at >= deadline)
         throw new RuleError('Time has expired. Waiting for the next player.')
