@@ -237,3 +237,74 @@ test('host imports rules and two controllers revalidate private plans before a s
     await game.close()
   }
 })
+
+test('the Moderate preset lets twelve companies take private opening turns on a shared phone', async ({
+  browser,
+}) => {
+  const game = process.env.TEST_OFFLINE_KIT
+    ? { url: 'http://127.0.0.1:3074', close: async () => {} }
+    : await localGame()
+  const p = await browser.newPage({
+    viewport: mobile,
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  })
+  const id = (name: string) => p.getByTestId(name)
+  const errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await p.route('**/*', (r) =>
+      r
+        .request()
+        .url()
+        .startsWith(game.url + '/')
+        ? r.continue()
+        : r.abort(),
+    )
+    await p.goto(game.url)
+    await id('play-shared').tap()
+    await id('game-options').tap()
+    await fold(p, 'Testing & saved presets')
+    await p.getByLabel('Import a configuration file').setInputFiles('docs/balance/presets/B-classic-30.json')
+    await expect(id('game-preset')).toHaveValue('expanded')
+    await id('apply-options').tap()
+    await p.getByRole('button', { name: '12', exact: true }).tap()
+    await expect(p.getByLabel('Player 12 name')).toBeVisible()
+    await id('game-options').tap()
+    await expect(id('table-summary')).toContainText('96 cards · 29 land')
+    await expect(id('table-summary')).toContainText('54 properties · 507 sites')
+    await id('table-summary').scrollIntoViewIfNeeded()
+    await capture(p, 'moderate-summary')
+    await id('apply-options').tap()
+    await id('start-shared').tap()
+    const buyers = new Set<string>()
+    for (let plot = 1; plot <= 12; plot++) {
+      await expect(id('take-seat')).toBeEnabled()
+      await expect(id('cash')).toHaveCount(0)
+      const name = await id('handoff').locator('h2').innerText()
+      expect(buyers.has(name)).toBe(false)
+      buyers.add(name)
+      if (plot === 7) {
+        await p.reload()
+        await expect(id('handoff').locator('h2')).toHaveText(name)
+        await expect(id('cash')).toHaveCount(0)
+      }
+      await id('take-seat').tap()
+      if (plot === 1) await id('continue').tap()
+      await expect(id('cash')).toHaveText('$80,000')
+      await id('plot-' + plot).tap()
+      await id('buy').tap()
+      await expect(id('cash')).not.toHaveText('$80,000')
+      await id('continue').tap()
+    }
+    expect(buyers.size).toBe(12)
+    await expect(id('take-seat').or(id('draw'))).toBeVisible()
+    if (await id('take-seat').isVisible()) await id('take-seat').tap()
+    await expect(id('draw')).toBeEnabled()
+    expect(errors).toEqual([])
+  } finally {
+    await p.close()
+    await game.close()
+  }
+})

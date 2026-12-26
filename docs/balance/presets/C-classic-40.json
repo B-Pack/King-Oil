@@ -1,0 +1,106 @@
+{
+  "config": {
+    "version": 1,
+    "preset": "expanded",
+    "maxPlayers": 12,
+    "density": "classic",
+    "properties": null,
+    "economy": "classic",
+    "startingCash": 80000,
+    "supply": null,
+    "deck": "scaled",
+    "quantities": {
+      "royalty-500-2-none": 3,
+      "royalty-500-3-none": 1,
+      "royalty-500-4-none": 1,
+      "royalty-500-2-land": 1,
+      "royalty-500-3-land": 1,
+      "royalty-500-4-land": 1,
+      "royalty-1000-1-land": 1,
+      "royalty-1000-2-land": 1,
+      "royalty-1000-3-land": 1,
+      "royalty-2000-2-none": 1,
+      "royalty-2000-3-none": 2,
+      "royalty-2000-4-none": 2,
+      "royalty-2000-1-land": 1,
+      "royalty-3000-1-none": 1,
+      "royalty-3000-2-none": 1,
+      "royalty-3000-3-none": 1,
+      "royalty-3000-4-none": 1,
+      "royalty-4000-1-none": 1,
+      "royalty-4000-2-none": 1,
+      "royalty-4000-3-none": 1,
+      "royalty-4000-4-none": 1,
+      "depletion-500-1-none": 5,
+      "fire-0-0-none": 2
+    },
+    "purchasePercent": 40,
+    "reshuffle": "empty",
+    "expansion": false,
+    "events": {
+      "boom": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 20
+      },
+      "grant": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 2000
+      },
+      "technology": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 1000
+      },
+      "discovery": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 0
+      },
+      "rebate": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 1500
+      },
+      "shortage": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 25
+      },
+      "crash": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 20
+      },
+      "failure": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 2000
+      },
+      "inspection": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 500
+      },
+      "moratorium": {
+        "enabled": false,
+        "quantity": 1,
+        "value": 0
+      }
+    },
+    "market": false,
+    "surveys": false,
+    "surveyPrice": 2500,
+    "turnSeconds": 0,
+    "auctionSeconds": 15,
+    "autoBid": false,
+    "planning": false,
+    "victory": "classic",
+    "target": 12,
+    "assistance": "standard",
+    "intro": true,
+    "hints": true,
+    "walkthroughs": true
+  }
+}
