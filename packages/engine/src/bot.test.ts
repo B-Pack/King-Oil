@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { drillPrice, sites, supply } from '@king/config'
+import { drillPrice, presetConfig, sites, supply } from '@king/config'
 import type { Difficulty, Phase, Snapshot } from '@king/protocol'
 import { apply, chooseBotAction, host, openRoom, type Context, type Game, type Move } from './index'
 
@@ -7,6 +7,9 @@ import { apply, chooseBotAction, host, openRoom, type Context, type Game, type M
 function view(game: Game, id: string): Snapshot {
   return {
     code: game.code,
+    config: game.config,
+    plotCount: game.plotCount,
+    modifiers: game.modifiers,
     revision: game.revision,
     publicCash: false,
     paused: game.paused,
@@ -271,7 +274,7 @@ function rng(seed: number) {
   }
 }
 
-it.each([1, 2, 3])(
+it.each([1, 2, 3, 11])(
   'finishes seeded games with a scripted human and %i computers through ordinary commands',
   (count) => {
     const levels: Difficulty[] = ['easy', 'medium', 'hard']
@@ -289,7 +292,9 @@ it.each([1, 2, 3])(
           return { outcome, cost: drillPrice[outcome] }
         },
       }
-      let game = openRoom('SAMPLE', false).game
+      const config =
+        count === 11 ? { ...presetConfig('expanded'), victory: 'rounds' as const, target: 3 } : undefined
+      let game = openRoom('SAMPLE', false, config).game
       function step(id: string, move: Move) {
         ctx.at += 100
         game = apply(game, id, move, ctx).game
@@ -316,7 +321,9 @@ it.each([1, 2, 3])(
         step(id, action)
       }
       expect(game.report?.winners.length).toBeGreaterThan(0)
-      expect(game.bank + game.seats.reduce((sum, s) => sum + s.cash, 0)).toBe(supply)
+      expect(game.bank + game.seats.reduce((sum, s) => sum + s.cash, 0)).toBe(
+        count === 11 ? supply * 3 : supply,
+      )
     }
   },
   15000,

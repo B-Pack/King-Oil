@@ -1,0 +1,58 @@
+# Expansion rules in play
+
+[Setup and inventory](EXPANSION.md) describes how the table is sized. The [Classic rules](GAME_DESIGN.md) still govern drilling, fire, trades, pipeline rates and scoring values. The following decisions apply to expansion tables.
+
+## Money and turn order
+
+The engine validates setup at room creation, then computes the actual board, money supply and deck when 2–12 companies start. Players and computers share the seat limit. At least one seat must be human. Legacy games without a setup retain their four-seat limit and original deck.
+
+The bank initially holds enough for the configured capacity. Joining, leaving and rejoining move the starting balance between the company and bank. On Start, the bank retires any excess capacity funding in a single opening entry. From then on, the bank and all company cash balances sum to the locked supply. Every transfer has two postings. An award larger than the bank pays only the remaining cash. The score includes the shortfall separately.
+
+Opening land selection precedes the first round. If the optional inactivity penalty bankrupts an opening buyer, settle the auction before resuming opening choices. Winning a lot counts as a holding for a company still waiting to choose. If everyone skips, the first seat in the draw order begins. A zero-reserve bank can receive opening land payments. If it remains empty after opening choices, score immediately.
+
+## When scoring happens
+
+The last solvent company wins immediately. Bank exhaustion ends play in every mode, including a race to a target. Net worth is cash plus unpaid bank awards, printed land value, $4,000 per producing well and $25,000 per retained outgoing pipeline. Idle lines count. Tied leaders share first place. Eliminated companies follow in reverse exit order.
+
+| Host choice | Decision |
+| --- | --- |
+| Classic or last solvent company | Continue until one company remains or the bank empties. On bank exhaustion, compare net worth. |
+| Round limit | Compare net worth once everyone has had their turn in the final round. |
+| Time limit | Start the match clock on the first regular turn. At or after the limit, finish the current round and compare net worth. |
+| Net worth target | Compare solvent companies at the first settled result that reaches the target. |
+| Production target | Count currently producing wells on owned properties. At the first settled result reaching the target, rank by that count. |
+
+The engine saves the companies still due a turn this round. A forfeited turn counts. Bankruptcy cannot give another company an extra turn. The final round includes outstanding debts, fire losses and every bankruptcy lot. Scoring precedes the next turn’s pipeline charges.
+
+A target can end play mid-turn. For example, a discovery counts after its bill is settled and the reveal is acknowledged. If the driller must sell the property to pay, the buyer now owns its wells. Finish pending invoices and auctions before comparing totals. A timeout can settle a committed result in place of an acknowledgement.
+
+## Deadlines and auctions
+
+The optional human turn clock covers each opening choice after the draw-order reveal and each regular turn. A fresh turn on a shared device starts counting when its recipient accepts the handoff. Reading help, interacting, reconnecting and negotiating a trade cannot renew the budget. Host pause freezes the remaining time on applicable clocks. Match time includes auctions and handoffs. A match limit alone lets players finish the round at their own pace.
+
+At the fixed deadline, the server rejects late actions. It cancels an open offer and skips unplayed drills and optional purchases. Committed sales and discoveries stand. Outstanding bills, fire losses and the no-sites rule still apply. The fixed clock has no timeout fee. The separate five-minute inactivity option, available without a fixed clock, retains its $10,000 penalty. A timeout on an auction result releases the reveal without charging for inactivity.
+
+Each property starts at $500 with no leader. Eligible humans take exclusive bidding turns clockwise from the failed company, followed by computers in the same order. Each bidder has the configured 5–120 seconds. On a shared device the interval begins on handoff. Expiry counts as a pass for this property. A pass is final for the lot.
+
+With maximum bidding enabled, the current bidder can authorize a private limit for this lot in $500 steps within available cash. The first bid is still the next increment. On subsequent turns the engine raises once by $500 or passes if the next bid exceeds the limit. Equal limits follow ordinary turn order. Only the winner pays the final bid. For example, a $5,000 limit with no challenger wins for $500. The next property clears all limits, passes, bids and deadlines. An unsold lot retires with its wells, caps and connecting pipelines.
+
+## Experimental events
+
+Events replace the normal card sequence and grant no land purchase. Hosts choose the enabled cards and their values in Oil Tycoon or Sandbox. A circuit lasts the next number of turns equal to the solvent seat count when the card is drawn. Drawing a duplicate effect on the same target refreshes it.
+
+| Event | Settlement |
+| --- | --- |
+| Government drilling grant, tax rebate | One payment from the bank, subject to its available cash. |
+| Equipment failure, pipeline inspection | Pay a fixed repair bill or the configured amount per owned outgoing line, including idle lines. Normal debt and sale rules apply. |
+| Improved drilling technology | Reduce the next drill bill, down to zero. The discount expires on that drill. |
+| Oil boom, oil market crash, regional oil shortage | With the market enabled, add the applicable percentage changes per property for one circuit. Apply them only to production royalties and round the total once to whole dollars. |
+| Drilling moratorium | Block affected sockets for one circuit. Waive the no-sites fee when the suspension alone prevents drilling. |
+| Geological discovery | With surveys enabled, give a free private signal for the first eligible holding. |
+
+Regional effects target the region of the drawer’s first remaining property, falling back to region one for a landless company. Each region contains up to 18 properties.
+
+A paid survey requires an owned property with at least four open sites and enough cash for the configured price. Each company may receive one survey per property, including free discoveries. For **H** hidden strikes among **N** eligible sites, the probability of a stronger signal is **(H + 1) / (N + 2)**. Even extreme fields can return either signal. Only the property and qualitative reading are saved privately. Surveys create no strike, reveal no individual result and never enter public history as a reading.
+
+## Verification
+
+Run `pnpm exec vitest run packages/engine` from the repository root. Tests cover each supported roster size, a scripted human with eleven computers, save and reload, cash reconciliation, multi-lot bidding, late actions, tied scores, insolvency, overlapping modifiers and private surveys. Headless balance runs use the same transitions and omit intermediate presentation frames.

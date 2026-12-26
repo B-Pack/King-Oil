@@ -1,27 +1,26 @@
 import { handoff, takeSeat } from './handoff'
 import {
-  auctionMs,
+  boardFor,
   bidStep,
   canPipe,
   capacity,
   extensionMs,
   fireLoss,
   inactivityFee,
-  inactivityMs,
   noSiteFee,
   openSites,
   owner,
   pipePrice,
   plotOfSite,
-  plots,
   routes,
-  sites,
   startingCash,
   wells,
 } from '@king/config'
-import { personalities, type Debt, type Hold, type Offer, type Preview } from '@king/protocol'
+import { personalities, playerColours, type Debt, type Hold, type Offer, type Preview } from '@king/protocol'
 import { recordActivity } from './activity'
 import { boardChange } from './replay'
+import { bidDuration, checkTarget, openTurn, updateClocks } from './circuit'
+import { drillingCost, productionAward, resolveEvent, survey } from './events'
 import {
   bank,
   changeOwner,
@@ -31,6 +30,7 @@ import {
   host,
   money,
   post,
+  prepareTable,
   shuffle,
   type Game,
   type Player,
@@ -56,16 +56,20 @@ function activePlayer(game: Game, actor: string) {
 }
 function vacant(game: Game, plot: number) {
   check(game.phase === 'land' || game.phase === 'purchase', 'Land sales are closed.')
-  const property = plots.find((p) => p.id === plot)
+  const property = boardFor(game).plots.find((p) => p.id === plot)
   check(property, 'Unknown plot.')
   check(!game.closed.includes(plot) && !owner(game, plot), 'That plot is already owned or retired.')
   return property
 }
 function available(game: Game, p: Player, id: string) {
   check(game.phase === 'drill' && game.remaining > 0, 'Declare how many sites to drill first.')
-  const site = sites.find((s) => s.id === id)
+  const site = boardFor(game).sites.find((s) => s.id === id)
   check(site && p.plots.includes(site.plot), 'Choose a socket on your own plot.')
   check(!game.strikes.some((s) => s.siteId === id), 'That socket is already drilled.')
+  check(
+    !game.modifiers?.some((m) => m.id === 'moratorium' && m.region === (site.region ?? 0)),
+    'Drilling is suspended in this region.',
+  )
   return site
 }
 export function validatePreview(game: Game, actor: string, t: NonNullable<Preview>) {
@@ -150,35 +154,22 @@ function resolveFireLosses(game: Game, p: Player) {
   }
 }
 
-function updateClocks(game: Game, input: Game, actor: string, move: Move, at: number) {
-  const active = game.seats.find((s) => s.id === game.active)
-  if (!active?.bot || game.auction || game.offer) delete game.skipping
-  if (!game.inactivity || !active || active.bot || active.eliminated) {
-    delete game.idleDeadline
-    delete game.idlePausedAt
-  } else if (move.type === 'pause') {
-    if (move.paused) game.idlePausedAt = at
-    else {
-      if (game.idleDeadline !== undefined) game.idleDeadline += at - (game.idlePausedAt ?? at)
-      delete game.idlePausedAt
-    }
-  } else if (
-    game.idleDeadline === undefined ||
-    input.active !== game.active ||
-    move.type === 'timeout' ||
-    actor === game.active
-  ) {
-    game.idleDeadline = at + inactivityMs
-  }
-}
-
 // A hold records the result of an already committed action. Only the active
 // player can release it, except for an explicitly enabled inactivity timeout.
 export function apply(input: Game, actor: string, move: Move, ctx: Context) {
-  // Past report frames are immutable. Clone only mutable turn state and the
-  // array being appended to, even in a long four-player game.
-  const game: Game = structuredClone({ ...input, history: [] })
-  game.history = input.history.slice()
+  // Histories, activity rows, setup, cards and pipes are immutable. Copy
+  // strike records only for actions that may permanently cap a well.
+  const { history, activity, config, deck, strikes, pipes, ...mutable } = input
+  const game: Game = {
+    ...structuredClone(mutable),
+    history: history.slice(),
+    activity,
+    config,
+    deck,
+    pipes: pipes.slice(),
+    strikes:
+      move.type === 'fire' || move.type === 'timeout' ? strikes.map((s) => ({ ...s })) : strikes.slice(),
+  }
   const { seats, phase, auction, hold } = game
   const entries: Posting[] = []
   const pay = (from: string, charge: Debt) => {
@@ -208,6 +199,19 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     pay(p.id, bill)
     return true
   }
+  function award(p: Player, due: number, category: 'royalty' | 'depletion' | 'event', description = '.') {
+    const amount = Math.min(game.bank, due)
+    if (amount) pay(bank, { to: p.id, amount, category, plot: null })
+    p.unpaid += due - amount
+    return (
+      p.name +
+      ' collected ' +
+      money(amount) +
+      description +
+      (due > amount ? ' Unpaid award ' + money(due - amount) + '.' : '') +
+      (!game.bank ? ' The bank is empty.' : '')
+    )
+  }
   function settle(p: Player) {
     game.phase = 'draw'
     const bill = game.queue.shift()
@@ -227,7 +231,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     }
   }
   function begin(p: Player) {
-    game.turn++
+    // A final lot or a timeout can complete a target without another
+    // player action. Decide it before opening the next set of invoices.
+    if (!game.bank) return finish(game, 'bank')
+    checkTarget(game)
+    if (game.report) return
+    if (!openTurn(game, p.id, ctx.at)) return
     game.active = p.id
     game.card = null
     game.remaining = 0
@@ -250,6 +259,16 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     settle(p)
   }
   function noSites(p: Player) {
+    // If undrilled sockets still exist and a temporary regional ban is
+    // the only reason they cannot be used, waive the no-sites fine.
+    if (
+      game.modifiers?.some((m) => m.id === 'moratorium') &&
+      openSites({ ...game, modifiers: [] }, p.id).length
+    ) {
+      say('Drilling is suspended on the remaining sites. No fine is due.')
+      afterDrills()
+      return
+    }
     game.phase = 'fine'
     say(p.name + ' has no open sites and owes a ' + money(noSiteFee) + ' fine.')
   }
@@ -259,7 +278,9 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
   function afterCard(p: Player) {
     if (!game.bank) return finish(game, 'bank')
-    if (game.card?.kind === 'fire') {
+    if (game.card?.kind === 'event') {
+      game.phase = game.debt ? 'debt' : 'end'
+    } else if (game.card?.kind === 'fire') {
       if (production(game, p)) game.phase = 'fire'
       else {
         game.phase = 'end'
@@ -269,8 +290,19 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     else game.phase = 'declare'
   }
   function startLot(lots: number[], index: number) {
+    delete game.maxBids
     if (index === lots.length) {
       game.auction = null
+      // With a small custom starting balance, the opt-in inactivity
+      // penalty can bankrupt an opening buyer before regular play.
+      if (!game.turn) {
+        const previous = seats.find((s) => s.id === (auction?.bankrupt ?? game.active))
+        check(previous, 'Missing opening buyer.')
+        game.phase = 'land'
+        game.nextTurn = null
+        afterPurchase(previous)
+        return
+      }
       begin(seats.find((p) => p.id === game.nextTurn)!)
       return
     }
@@ -285,7 +317,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       bid: 0,
       leader: null,
       passed: [],
-      deadline: ctx.at + auctionMs,
+      deadline: ctx.at + bidDuration(game),
       pausedAt: null,
     }
     say('Plot ' + lots[index] + ' opens at ' + money(bidStep) + '.')
@@ -296,6 +328,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     const winner = seats.find((p) => p.id === auction.leader)
     if (winner) pay(winner.id, { to: bank, amount: auction.bid, category: 'auction', plot })
     changeOwner(game, plot, winner)
+    delete game.maxBids
     delete auction.bidder
     game.active = winner?.id ?? game.nextTurn
     if (winner) wait('lot', winner.name + ' won plot ' + plot + ' for ' + money(auction.bid) + '.', { plot })
@@ -303,25 +336,46 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
   function rotateBidder() {
     check(auction?.bidder && auction.bankrupt, 'Missing bidding order.')
-    const bidder = nextBidder(seats, auction.bankrupt, auction)
-    if (!bidder) return closeLot()
-    auction.bidder = bidder.id
-    auction.deadline = ctx.at + auctionMs
+    // A private limit authorizes only this lot, in normal order, one
+    // increment at a time. An uncommitted seat always gets its full timer.
+    let raises = 0
+    for (;;) {
+      const bidder = nextBidder(seats, auction.bankrupt, auction)
+      const limit = bidder && game.maxBids?.[bidder.id]
+      if (!bidder || limit === undefined) {
+        if (raises) say('Automatic bidding reached ' + money(auction.bid) + '.')
+        if (!bidder) return closeLot()
+        auction.bidder = bidder.id
+        auction.deadline = ctx.at + bidDuration(game)
+        return
+      }
+      auction.bidder = bidder.id
+      if (auction.bid + bidStep > Math.min(limit, bidder.cash)) {
+        auction.passed.push(bidder.id)
+      } else {
+        auction.leader = bidder.id
+        auction.bid += bidStep
+        raises++
+      }
+    }
   }
   function afterPurchase(p: Player) {
     if (phase === 'purchase') {
       game.phase = 'end'
       return
     }
-    if (seats.some((s) => !s.plots.length && !game.openingSkipped?.includes(s.id))) {
-      game.active = next(p).id
+    const waiting = clockwise(seats, p.id).find(
+      (s) => !s.eliminated && !s.plots.length && !game.openingSkipped?.includes(s.id),
+    )
+    if (waiting) {
+      game.active = waiting.id
       return
     }
     delete game.openingSkipped
     const byPrice = new Map<number, Player[]>()
     for (const s of seats) {
-      if (!s.plots.length) continue
-      const value = plots[s.plots[0] - 1].price
+      if (s.eliminated || !s.plots.length) continue
+      const value = boardFor(game).plots[s.plots[0] - 1].price
       byPrice.set(value, [...(byPrice.get(value) ?? []), s])
     }
     const ranked = [...byPrice.entries()].sort(([a], [b]) => b - a).map(([, group]) => group)
@@ -384,11 +438,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     // A lot result is between turns. Release it without charging the winner
     // or the next player. A depleted bank already decided the game.
     if (auction && hold) return advance(p, hold)
-    if (!game.bank) {
+    if (!game.bank && phase !== 'land') {
       game.hold = null
       return finish(game, 'bank')
     }
-    say(p.name + ' forfeited the turn after five minutes of inactivity.')
+    const penalty = !game.config?.turnSeconds
+    say(
+      p.name + (penalty ? ' forfeited the turn after five minutes of inactivity.' : ' ran out of turn time.'),
+    )
     game.offer = null
     if (hold && phase !== 'land') advance(p, hold)
     game.hold = null
@@ -398,18 +455,24 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     // confirmation. No drilling, trading or optional buying for an absent seat.
     const bills = game.debt ? [game.debt, ...game.queue] : [...game.queue]
     if (game.phase === 'fine') bills.push(fee)
-    bills.push({ amount: inactivityFee, category: 'inactivity', plot: null, to: bank })
+    if (penalty) bills.push({ amount: inactivityFee, category: 'inactivity', plot: null, to: bank })
     game.debt = null
     game.queue = []
     for (const bill of bills) {
       if (p.cash < bill.amount) return bankrupt(p)
       pay(p.id, bill)
     }
-    say(p.name + ' paid the ' + money(inactivityFee) + ' inactivity penalty.')
+    if (penalty) say(p.name + ' paid the ' + money(inactivityFee) + ' inactivity penalty.')
     if (phase === 'land') {
       if (!p.plots.length) (game.openingSkipped ??= []).push(p.id)
       afterPurchase(p)
-    } else begin(next(p))
+    } else {
+      // Only the unplayed part of the declaration lapses. The final
+      // settlement includes every committed strike, fee and fire loss.
+      game.remaining = 0
+      game.phase = 'end'
+      begin(next(p))
+    }
   }
 
   check(phase !== 'finished', 'The game is over.')
@@ -419,7 +482,10 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   const controlsTable = actor === host || ((game.solo || game.passPlay) && seatedHuman)
   if (game.passPlay) {
     check(actor === game.passPlay.seat || actor === 'system', 'Pass the device to the indicated player.')
-    check(!game.passPlay.locked || move.type === 'takeSeat', 'Confirm the handoff first.')
+    check(
+      !game.passPlay.locked || move.type === 'takeSeat' || (actor === 'system' && move.type === 'timeout'),
+      'Confirm the handoff first.',
+    )
   }
   if (move.type === 'takeSeat') {
     takeSeat(game, actor, ctx.at)
@@ -458,7 +524,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       const p = seats.find((s) => s.id === game.active)
       check(
         actor === 'system' &&
-          game.inactivity &&
+          (game.inactivity || game.config?.turnSeconds) &&
           game.idleDeadline !== undefined &&
           ctx.at >= game.idleDeadline &&
           p &&
@@ -514,16 +580,28 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         check(ctx.at < auction.deadline, 'Bidding has closed.')
         check(me && actor !== auction.leader && !auction.passed.includes(actor), 'You cannot bid or pass.')
         check(!auction.bidder || auction.bidder === actor, 'Wait for your bidding turn.')
-        if (move.type === 'bid') {
-          check(
-            move.amount === auction.bid + bidStep && move.amount <= me.cash,
-            'Bid exactly the next amount with available cash.',
-          )
+        if (move.type === 'bid' || move.type === 'maxBid') {
+          const amount = auction.bid + bidStep
+          if (move.type === 'maxBid') {
+            check(game.config?.autoBid && auction.bidder === actor, 'Automatic bidding is disabled.')
+            check(
+              Number.isSafeInteger(move.amount) &&
+                move.amount % bidStep === 0 &&
+                move.amount >= amount &&
+                move.amount <= me.cash,
+              'Choose a maximum in bid increments within your cash balance.',
+            )
+            ;(game.maxBids ??= {})[actor] = move.amount
+          } else
+            check(
+              move.amount === amount && amount <= me.cash,
+              'Bid exactly the next amount with available cash.',
+            )
           auction.leader = actor
-          auction.bid = move.amount
+          auction.bid = amount
           // Previously saved lots with a shared deadline keep that clock.
           if (!auction.bidder && auction.deadline - ctx.at <= extensionMs) auction.deadline += extensionMs
-          say(me.name + ' bid ' + money(move.amount) + lot)
+          say(me.name + ' bid ' + money(amount) + lot)
         } else {
           check(move.type === 'pass', 'The auction is in progress.')
           auction.passed.push(actor)
@@ -552,30 +630,49 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         }
         case 'addBot':
         case 'join': {
-          check(seats.length < 4, 'This room is full.')
+          const capacity = game.config?.maxPlayers ?? 4
+          check(seats.length < capacity, 'This room is full.')
           let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'mark' | 'bot' | 'personality'>
           if (move.type === 'join') {
             check(!game.solo || seats.length === 0, 'Solo games cannot be joined.')
             const { name, colour, company } = move
+            check(playerColours.includes(colour), 'Choose a player colour.')
             seat = { id: actor, name, colour, company, mark: move.mark }
           } else {
             check(actor === host && ctx.newSeatId, 'Only the host may add computers.')
-            check(seats.filter((s) => s.bot).length < 3, 'Leave a seat for a human player.')
+            check(seats.filter((s) => s.bot).length < capacity - 1, 'Leave a seat for a human player.')
             const options = computerOptions(move)
             // Keep the default red free for a joining player as long as possible.
-            const colour = (['white', 'yellow', 'blue', 'red'] as const).find(
+            const palette = capacity <= 4 ? [] : playerColours.slice(4)
+            const colour = (['white', 'yellow', 'blue', ...palette, 'red'] as const).find(
               (c) => !seats.some((s) => s.colour === c),
             )!
-            const name = ['Tex', 'Pearl', 'Roy', 'Belle'].find(
-              (n) => !seats.some((s) => s.name.toLowerCase() === n.toLowerCase()),
-            )!
+            const name = [
+              'Tex',
+              'Pearl',
+              'Roy',
+              'Belle',
+              'Ada',
+              'Beau',
+              'Cora',
+              'Dale',
+              'Eli',
+              'Fran',
+              'Gus',
+              'Hazel',
+            ].find((n) => !seats.some((s) => s.name.toLowerCase() === n.toLowerCase()))!
             seat = { id: ctx.newSeatId(), name, colour, ...options }
           }
           check(!seats.some((s) => s.id === seat.id), 'Already seated.')
           check(!seats.some((s) => s.colour === seat.colour), 'That colour is taken. Pick another.')
           check(!seats.some((s) => s.name.toLowerCase() === seat.name.toLowerCase()), 'That name is taken.')
           seats.push({ ...seat, ready: !!seat.bot, cash: 0, plots: [], eliminated: false, unpaid: 0 })
-          pay(bank, { to: seat.id, amount: startingCash, category: 'allocation', plot: null })
+          pay(bank, {
+            to: seat.id,
+            amount: game.config?.startingCash ?? startingCash,
+            category: 'allocation',
+            plot: null,
+          })
           break
         }
         case 'remove': {
@@ -598,10 +695,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
             'All players must be connected and ready.',
           )
           const first = seats[ctx.random(seats.length)]
-          game.inactivity = !!game.inactivity && !game.solo && seats.filter((s) => !s.bot).length >= 2
+          game.inactivity =
+            !game.config?.turnSeconds &&
+            !!game.inactivity &&
+            !game.solo &&
+            seats.filter((s) => !s.bot).length >= 2
           game.active = first.id
           game.phase = 'land'
-          game.deck = shuffle(ctx.random)
+          game.deck = prepareTable(game, entries, ctx.random)
           wait('drawOrder', first.name + ' buys the first property. Continue clockwise.')
           break
         }
@@ -624,10 +725,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         case 'draw': {
           check(phase === 'draw', 'You cannot draw now.')
           if (game.cursor >= game.deck.length) {
-            game.deck = shuffle(ctx.random)
+            game.deck = shuffle(
+              ctx.random,
+              game.config && game.config.preset !== 'classic' && game.deck.length ? game.deck : undefined,
+            )
             game.cursor = 0
           }
-          const card = (game.card = game.deck[game.cursor++])
+          const card = (game.card =
+            game.deck[game.config?.reshuffle === 'each' ? ctx.random(game.deck.length) : game.cursor++])
           const n = production(game, p)
           if (card.kind === 'fire') {
             const loss = fireLoss(n)
@@ -637,23 +742,31 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
                 ? 'Fire! Choose ' + loss + ' of your ' + n + ' producing wells to cap.'
                 : 'Fire! No producing wells to lose.',
             )
-          } else {
-            const due = card.kind === 'depletion' ? card.rate : n * card.rate
-            const amount = Math.min(game.bank, due)
-            if (amount) pay(bank, { to: actor, amount, category: card.kind, plot: null })
-            p.unpaid += due - amount
+          } else if (card.kind === 'event') {
             wait(
               'card',
-              p.name +
-                ' collected ' +
-                money(amount) +
-                (card.kind === 'depletion'
-                  ? ' for depletion.'
-                  : ' on ' + n + ' producing ' + (n === 1 ? 'well.' : 'wells.')) +
-                (due > amount ? ' Unpaid award ' + money(due - amount) + '.' : '') +
-                (!game.bank ? ' The bank is empty.' : ''),
+              resolveEvent(game, p, card, ctx, charge, (due, category) => award(p, due, category)),
             )
+          } else {
+            const due = card.kind === 'depletion' ? card.rate : productionAward(game, p, card.rate, n)
+            const detail =
+              card.kind === 'depletion'
+                ? ' for depletion.'
+                : ' on ' + n + ' producing ' + (n === 1 ? 'well.' : 'wells.')
+            wait('card', award(p, due, card.kind, detail))
           }
+          break
+        }
+        case 'survey': {
+          check(game.config?.surveys && business.includes(phase), 'Surveys are unavailable right now.')
+          const amount = game.config.surveyPrice
+          check(amount <= p.cash, 'Insufficient cash.')
+          check(
+            survey(game, p, ctx, move.plot),
+            'Choose an unsurveyed property with at least four open sites.',
+          )
+          if (amount) pay(actor, { to: bank, amount, category: 'survey', plot: move.plot })
+          say(p.name + ' commissioned a private survey.')
           break
         }
         case 'declare': {
@@ -675,7 +788,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           break
         case 'drill': {
           const site = available(game, p, move.siteId)
-          const { cost, outcome } = ctx.drill(site)
+          const { cost: baseCost, outcome } = ctx.drill(site)
+          const cost = drillingCost(game, p, baseCost)
           game.strikes.push({ siteId: site.id, seatId: actor, at: ctx.at, outcome, cost })
           game.remaining--
           const paid = charge(p, { to: bank, category: 'drill', plot: site.plot, amount: cost })
@@ -791,9 +905,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     }
   }
+  checkTarget(game)
   handoff(game, move.type === 'start')
   updateClocks(game, input, actor, move, ctx.at)
   game.revision++
+  if (ctx.headless && !game.report) {
+    game.events = game.events.slice(-12)
+    return { game, entries }
+  }
   if (
     game.phase !== 'lobby' &&
     (move.type === 'start' ||

@@ -13,6 +13,7 @@ export function places(report: Report): Record<string, number> {
   function higher(q: Standing, p: Standing) {
     if (p.eliminated !== q.eliminated) return p.eliminated
     if (p.eliminated) return exits.get(q.seatId)! > exits.get(p.seatId)!
+    if (report.reason === 'production') return q.wells > p.wells
     return q.cash + q.unpaid + q.assets > p.cash + p.unpaid + p.assets
   }
   return Object.fromEntries(final.map((p) => [p.seatId, 1 + final.filter((q) => higher(q, p)).length]))
@@ -42,7 +43,7 @@ export function recordActivity(
   const activity = (input.activity ?? []).filter((row) => row.turn >= game.turn - 5)
   function append(turn: number, seatId: string, kind: string, lines: string[], plot?: number) {
     const payments = entries
-      .filter((p) => p.amount < 0 && (p.turn ?? game.turn) === turn)
+      .filter((p) => p.counterparty !== null && p.amount < 0 && (p.turn ?? game.turn) === turn)
       .map((p) => ({
         from: p.participant,
         to: p.counterparty!,

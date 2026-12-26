@@ -1,4 +1,4 @@
-import { auctionMs } from '@king/config'
+import { bidDuration } from './circuit'
 import type { Game } from './state'
 import { check } from './state'
 
@@ -22,5 +22,5 @@ export function takeSeat(game: Game, actor: string, at: number) {
   check(shared?.locked && actor === shared.seat, 'No handoff for this player.')
   shared.locked = false
   // The exclusive bid window begins when the bidder gets the device.
-  if (game.auction?.bidder === actor) game.auction.deadline = at + auctionMs
+  if (game.auction?.bidder === actor) game.auction.deadline = at + bidDuration(game)
 }
