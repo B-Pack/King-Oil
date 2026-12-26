@@ -1,3 +1,4 @@
+import { handoff, takeSeat } from './handoff'
 import {
   auctionMs,
   bidStep,
@@ -18,8 +19,9 @@ import {
   startingCash,
   wells,
 } from '@king/config'
-import type { Debt, Hold, Offer, Preview } from '@king/protocol'
+import { personalities, type Debt, type Hold, type Offer, type Preview } from '@king/protocol'
 import { recordActivity } from './activity'
+import { boardChange } from './replay'
 import {
   bank,
   changeOwner,
@@ -38,6 +40,14 @@ import {
 } from './state'
 export { chooseBotAction } from './bot'
 export { openRoom, upgrade, host, RuleError, type Context, type Game, type Move, type Posting } from './state'
+
+function computerOptions(move: Extract<Move, { type: 'addBot' | 'setBot' }>, current?: Player) {
+  check(['easy', 'medium', 'hard'].includes(move.difficulty), 'Invalid computer difficulty.')
+  // Changing difficulty alone preserves the existing style, including for older clients.
+  const personality = move.personality ?? current?.personality ?? 'classic'
+  check(personalities.includes(personality), 'Invalid computer personality.')
+  return { bot: move.difficulty, personality: personality === 'classic' ? undefined : personality }
+}
 
 function activePlayer(game: Game, actor: string) {
   const p = game.seats.find((s) => s.id === actor && !s.eliminated)
@@ -406,8 +416,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   if (!game.paused && move.type !== 'timeout' && game.idleDeadline !== undefined)
     check(ctx.at < game.idleDeadline, 'The turn has expired.')
   const seatedHuman = seats.some((s) => s.id === actor && !s.bot)
-  const controlsTable = actor === host || (game.solo && seatedHuman)
-  if (move.type === 'skipBots') {
+  const controlsTable = actor === host || ((game.solo || game.passPlay) && seatedHuman)
+  if (game.passPlay) {
+    check(actor === game.passPlay.seat || actor === 'system', 'Pass the device to the indicated player.')
+    check(!game.passPlay.locked || move.type === 'takeSeat', 'Confirm the handoff first.')
+  }
+  if (move.type === 'takeSeat') {
+    takeSeat(game, actor, ctx.at)
+  } else if (move.type === 'skipBots') {
     check(
       (actor === host || seatedHuman) &&
         !game.paused &&
@@ -531,14 +547,13 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         case 'setBot': {
           const computer = seats.find((s) => s.id === move.seatId && s.bot)
           check(actor === host && computer, 'Only the host may adjust computer opponents.')
-          check(['easy', 'medium', 'hard'].includes(move.difficulty), 'Invalid computer difficulty.')
-          computer.bot = move.difficulty
+          Object.assign(computer, computerOptions(move, computer))
           break
         }
         case 'addBot':
         case 'join': {
           check(seats.length < 4, 'This room is full.')
-          let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'mark' | 'bot'>
+          let seat: Pick<Player, 'id' | 'name' | 'colour' | 'company' | 'mark' | 'bot' | 'personality'>
           if (move.type === 'join') {
             check(!game.solo || seats.length === 0, 'Solo games cannot be joined.')
             const { name, colour, company } = move
@@ -546,7 +561,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           } else {
             check(actor === host && ctx.newSeatId, 'Only the host may add computers.')
             check(seats.filter((s) => s.bot).length < 3, 'Leave a seat for a human player.')
-            check(['easy', 'medium', 'hard'].includes(move.difficulty), 'Invalid computer difficulty.')
+            const options = computerOptions(move)
             // Keep the default red free for a joining player as long as possible.
             const colour = (['white', 'yellow', 'blue', 'red'] as const).find(
               (c) => !seats.some((s) => s.colour === c),
@@ -554,7 +569,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
             const name = ['Tex', 'Pearl', 'Roy', 'Belle'].find(
               (n) => !seats.some((s) => s.name.toLowerCase() === n.toLowerCase()),
             )!
-            seat = { id: ctx.newSeatId(), name, colour, bot: move.difficulty }
+            seat = { id: ctx.newSeatId(), name, colour, ...options }
           }
           check(!seats.some((s) => s.id === seat.id), 'Already seated.')
           check(!seats.some((s) => s.colour === seat.colour), 'That colour is taken. Pick another.')
@@ -776,6 +791,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     }
   }
+  handoff(game, move.type === 'start')
   updateClocks(game, input, actor, move, ctx.at)
   game.revision++
   if (
@@ -786,7 +802,10 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       game.events.length !== input.events.length)
   ) {
     const event = game.events.slice(input.events.length).join(' ') || move.type
-    game.history.push(frame(game, event, game.strikes.slice(input.strikes.length)))
+    const point = frame(game, event, game.strikes.slice(input.strikes.length))
+    const change = boardChange(input, game)
+    if (change) point.board = change
+    game.history.push(point)
   }
   if (game.report) game.report.history = game.history
   recordActivity(input, game, actor, move, entries, ctx.at)

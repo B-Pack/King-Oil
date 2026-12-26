@@ -110,9 +110,11 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
   const playing = !lobby && room.phase !== 'finished'
   const bidding = !room.hold && room.auction
   const active =
-    !awaitingDraw && playing ? player(room, bidding ? (bidding.bidder ?? null) : room.active) : undefined
+    !awaitingDraw && playing
+      ? player(room, room.passPlay ? seatId : bidding ? (bidding.bidder ?? null) : room.active)
+      : undefined
   const mine = room.offer ? room.offer.by !== seatId : !!active && active.id === seatId
-  const canPause = playing && !!(room.solo || room.inactivity)
+  const canPause = playing && !!(room.solo || room.passPlay || room.inactivity)
   const busy = !connected || pending
   const buzz = useRef('')
   const turn = bidding
@@ -493,7 +495,10 @@ function Company({ room, me, exit }: Table) {
   const seats = places ? [...room.seats].sort((a, b) => places[a.id] - places[b.id]) : room.seats
   return (
     <section className="ph-section ph-details">
-      <Intro label={room.solo ? 'Solo game' : 'Room ' + room.code} title={me.company || 'Companies'}>
+      <Intro
+        label={room.passPlay ? 'Pass & play' : room.solo ? 'Solo game' : 'Room ' + room.code}
+        title={me.company || 'Companies'}
+      >
         <p>Bank reserves · {money(room.bank)}</p>
       </Intro>
       {final && (

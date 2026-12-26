@@ -70,3 +70,11 @@ When the bank runs out, credit only actual available cash. Add the remaining ent
 ## Physical uncertainties
 
 The rim, insert, farm artwork and pieces are procedural interpretations of the supplied photos. Physical calliper measurements are unavailable. The model follows the upright plunger's band order. It uses the unchanged supplied proposal-1 disc simulation, never a guarantee of a strike. See the [measured survey and distribution](CALIBRATION.md). To calibrate from a physical copy, hold two discs fixed, move one index at a time, record actual exposures at known sites and mark masked readings unknown. Validate each replacement against separate settings and preserve the previous version for old saves.
+
+## Shared tables and game review
+
+Pass & play assumes people who trust each other with the same device. The handoff prevents accidental disclosure. A player can accept the next seat without a PIN. Names and colours are unique. The first draw, purchases, drilling and the end of each result use the ordinary rules. Offers and counteroffers go to the other party. An auction pauses between bidders and gives the recipient the full 15 seconds once they accept the device. The optional multiplayer inactivity penalty is disabled for this mode.
+
+A computer’s difficulty controls planning. Its optional personality adjusts how it spends money and chooses plots. Classic is the default for old saves. Conservative limits drilling to one attempt and discounts bids. Aggressive increases the bid budget and drilling pace. Strategic values nearby pipeline targets and profitable connections. All use the same public geology and their own projected seat information.
+
+Replay follows recorded events on a read-only map. Statistics credit the original driller for every discovery, including wells later sold or capped. Lifetime income includes card proceeds, pipeline payments and sale receipts. Starting funds and asset values do not count. The stats screen displays how many completed games have detailed tracking.

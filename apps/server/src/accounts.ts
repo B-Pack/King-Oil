@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import express, { type Response } from 'express'
 import { z } from 'zod'
 import { host, type Game } from '@king/engine'
+import type { Replay } from '@king/protocol'
 
 const minute = 60_000
 const pageSize = 12
@@ -16,6 +17,7 @@ const credentials = z.strictObject({ email, password })
 const registration = credentials.extend({ code: code.optional() })
 const recovery = z.strictObject({ email })
 const reset = credentials.extend({ code })
+const replayRequest = z.strictObject({ id: z.number().int().positive() })
 const page = z.strictObject({ before: z.number().int().positive().optional() })
 
 const invalid = (res: Response) => res.status(400).json({ error: 'Check the details and try again.' })
@@ -86,6 +88,19 @@ export class Accounts {
         actor TEXT NOT NULL, result TEXT NOT NULL, UNIQUE (account, actor)
       ) STRICT;
       CREATE INDEX IF NOT EXISTS player_history ON account_history(account, id DESC);
+      CREATE TABLE IF NOT EXISTS replay_archive (
+        id INTEGER PRIMARY KEY, body TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS history_replays (
+        history INTEGER PRIMARY KEY REFERENCES account_history ON DELETE CASCADE,
+        replay INTEGER NOT NULL REFERENCES replay_archive ON DELETE CASCADE
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS archive_links ON history_replays(replay);
+      CREATE TRIGGER IF NOT EXISTS delete_unlinked_replay AFTER DELETE ON history_replays
+      WHEN NOT EXISTS (SELECT 1 FROM history_replays WHERE replay=OLD.replay)
+      BEGIN
+        DELETE FROM replay_archive WHERE id=OLD.replay;
+      END;
     `)
   }
 
@@ -122,17 +137,31 @@ export class Accounts {
   // outlive reusable invitation codes, and summaries survive deletion of the room.
   record(game: Game, at: number) {
     const { report } = game
-    if (game.phase !== 'finished' || !report || game.hold) return
+    if (game.phase !== 'finished' || !report || game.hold || game.passPlay) return
+    if (!this.db.prepare('SELECT 1 FROM account_players WHERE room=? LIMIT 1').get(game.code)) return
     const save = this.db.prepare(`
       INSERT INTO account_history (account, actor, result)
       SELECT account, actor, ? FROM account_players WHERE room = ? AND actor = ?
-      ON CONFLICT (account, actor) DO NOTHING
+      ON CONFLICT (account, actor) DO NOTHING RETURNING id
     `)
+    const income = this.db.prepare(`
+      SELECT coalesce(sum(amount),0) AS total FROM ledger
+      WHERE room=? AND participant=? AND amount>0 AND category IN ('royalty','depletion','payment','trade')
+    `)
+    const linked: number[] = []
+    const tracked = !!report.history[0]?.board
+    const drills = report.history.flatMap((f) => f.drills ?? [])
     for (const seat of game.seats) {
       if (seat.bot) continue
       const standing = report.history.at(-1)?.players.find((p) => p.seatId === seat.id)
       const place = report.places?.[seat.id]
+      const attempts = drills.filter((s) => s.seatId === seat.id)
       const summary = {
+        ...(tracked && {
+          attempts: attempts.length,
+          discoveries: attempts.filter((s) => s.outcome !== 'dry').length,
+          income: income.get(game.code, seat.id)!.total,
+        }),
         at,
         name: seat.name,
         company: seat.company,
@@ -145,7 +174,26 @@ export class Accounts {
         reason: report.reason,
         score: standing && !standing.eliminated ? standing.cash + standing.assets + standing.unpaid : null,
       }
-      save.run(JSON.stringify(summary), game.code, seat.id)
+      for (const row of save.all(JSON.stringify(summary), game.code, seat.id)) linked.push(Number(row.id))
+    }
+    // One immutable, read-only archive per completed game. No room code, login
+    // identifiers, socket credentials, private negotiations or future cards.
+    if (tracked && linked.length) {
+      const replay: Replay = {
+        seats: game.seats.map(({ id, name, colour }) => ({ id, name, colour })),
+        history: report.history.map(({ event, turn, bank, board, players }) => ({
+          event,
+          turn,
+          bank,
+          board,
+          players: players.map(({ seatId, cash, eliminated }) => ({ seatId, cash, eliminated })),
+        })),
+      }
+      const archive = this.db
+        .prepare('INSERT INTO replay_archive(body) VALUES (?)')
+        .run(JSON.stringify(replay)).lastInsertRowid
+      const link = this.db.prepare('INSERT INTO history_replays(history,replay) VALUES (?,?)')
+      for (const id of linked) link.run(id, archive)
     }
   }
 
@@ -294,7 +342,9 @@ export class Accounts {
       if (req.method !== 'POST' || !req.is('application/json') || req.url.includes('?')) return invalid(res)
       // All browsers can share a tunnel peer. Charge authenticated game and social
       // traffic to the account while keeping the login budget independent.
-      const member = ['/profile', '/friends', '/scores', '/pulse', '/history', '/games'].includes(req.path)
+      const member = ['/profile', '/friends', '/scores', '/pulse', '/history', '/games', '/replay'].includes(
+        req.path,
+      )
         ? authenticated(this.db, req)
         : undefined
       const bucket = member ? 'account:' + member : 'ip:' + req.socket.remoteAddress
@@ -350,6 +400,22 @@ export class Accounts {
       if (token) this.db.prepare('DELETE FROM account_sessions WHERE digest = ?').run(digest(token))
       res.json({ ok: true })
     })
+    router.post('/replay', (req, res) => {
+      const account = authenticated(this.db, req)
+      if (!account) return res.status(401).json({ error: 'Sign in again to see your replays.' })
+      const request = replayRequest.safeParse(req.body)
+      if (!request.success) return invalid(res)
+      const saved = this.db
+        .prepare(
+          `
+        SELECT a.body FROM account_history h JOIN history_replays l ON l.history=h.id
+        JOIN replay_archive a ON a.id=l.replay WHERE h.account=? AND h.id=?
+      `,
+        )
+        .get(account, request.data.id)
+      if (!saved) return res.status(404).json({ error: 'Replay unavailable.' })
+      res.type('application/json').send(saved.body)
+    })
     router.post('/history', (req, res) => {
       const input = page.safeParse(req.body)
       if (!input.success) return invalid(res)
@@ -368,14 +434,19 @@ export class Accounts {
       const rows = this.db
         .prepare(
           `
-        SELECT id, result FROM account_history WHERE account = ? AND id < ? ORDER BY id DESC LIMIT ?
+        SELECT h.id, h.result, l.history AS replay FROM account_history h
+        LEFT JOIN history_replays l ON l.history=h.id
+        WHERE h.account = ? AND h.id < ? ORDER BY h.id DESC LIMIT ?
       `,
         )
         .all(player.id, input.data.before ?? Number.MAX_SAFE_INTEGER, pageSize + 1)
       const next = rows.length > pageSize ? rows[pageSize - 1].id : undefined
       res.json({
         email: player.email,
-        games: rows.slice(0, pageSize).map((r) => JSON.parse(String(r.result))),
+        games: rows.slice(0, pageSize).map((r) => ({
+          ...JSON.parse(String(r.result)),
+          replay: r.replay ?? undefined,
+        })),
         next,
       })
     })

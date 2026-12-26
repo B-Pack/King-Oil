@@ -315,6 +315,10 @@ it('uses all finished games for lifetime stats, exposing only opted-in friendsâ€
     average: 2,
     best: 94000,
     bankruptcies: 1,
+    tracked: 0,
+    attempts: null,
+    discoveries: null,
+    income: null,
   })
   expect((await scores(a)).leaders).toHaveLength(1)
   await call(b, { ...profile('Bea'), leaderboard: true })
@@ -327,4 +331,23 @@ it('uses all finished games for lifetime stats, exposing only opted-in friendsâ€
   await call(b, { ...profile('Bea'), leaderboard: true })
   await call(a, { type: 'block', id: bea })
   expect((await scores(a)).leaders).toHaveLength(1)
+})
+
+it('tracks only measured games, combining attempts rather than averaging percentages', async () => {
+  const insert = db.prepare('INSERT INTO account_history(account,actor,result) VALUES(2,?,?)')
+  for (const row of [
+    { place: 1, score: 5000 },
+    { place: 1, score: 90000, attempts: 2, discoveries: 1, income: 4000 },
+    { place: 2, score: null, attempts: 10, discoveries: 8, income: 32000 },
+  ])
+    insert.run(randomUUID(), JSON.stringify(row))
+  expect((await scores(b)).stats).toMatchObject({
+    games: 3,
+    wins: 2,
+    tracked: 2,
+    attempts: 12,
+    discoveries: 9,
+    income: 36000,
+  })
+  expect((await scores(a)).stats).toMatchObject({ games: 0, tracked: 0, attempts: null })
 })

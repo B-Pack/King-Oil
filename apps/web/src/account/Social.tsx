@@ -29,6 +29,10 @@ type Scores = {
     wins: number
     solo: number
     bankruptcies: number
+    tracked?: number
+    attempts?: number | null
+    discoveries?: number | null
+    income?: number | null
     average: number | null
     best: number | null
   }
@@ -203,6 +207,17 @@ function Rankings({ scores }: { scores: Scores }) {
     ['Table games', stats.games - stats.solo],
     ['Average place', stats.average ?? '—'],
     ['Bankruptcies', stats.bankruptcies],
+    ...(stats.tracked === undefined
+      ? []
+      : [
+          ['Drill attempts', stats.attempts ?? '—'],
+          ['Discoveries', stats.discoveries ?? '—'],
+          [
+            'Drilling success',
+            stats.attempts ? Math.round((100 * (stats.discoveries ?? 0)) / stats.attempts) + '%' : '—',
+          ],
+          ['Total income', stats.income == null ? '—' : '$' + stats.income.toLocaleString('en-US')],
+        ]),
   ]
   return (
     <div className="so-group">
@@ -215,6 +230,12 @@ function Rankings({ scores }: { scores: Scores }) {
           </div>
         ))}
       </dl>
+      {stats.tracked !== undefined && (
+        <small data-testid="stats-coverage">
+          Drilling and income cover {stats.tracked} of {stats.games} games. Income includes card payouts,
+          pipeline receipts and property sales. Starting cash is excluded.
+        </small>
+      )}
       <h3>Friends leaderboard</h3>
       <small>Your results and friends who share theirs. Tied first places count as wins.</small>
       <table className="so-table">

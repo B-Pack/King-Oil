@@ -1,4 +1,13 @@
-# Milestones 5 and 6 · v0.4.0 test report
+# Test report
+
+## Milestone 7 · v0.5.0
+
+- Lint, strict type checking and 140 tests passed in 17 files. The disc simulation and map audit passed with no calibration changes.
+- 15 Playwright tests passed in Chromium with a software WebGL renderer. Coverage includes handoff and reload, styles in both lobbies, replay controls, archive access, private stats, installation guidance, cache replacement and request exclusions.
+- Ran a fresh copy of the offline ZIP on loopback with Node 24. The shared-device test blocked external requests and passed with local server state. A separate production-mode test used a disposable API and the Pages build to verify capability detection, solo play, viewer QR, polling and audio. A simulated offline reload displayed the rulebook.
+- Phone-sized browser tests cannot certify real iOS or Android installation, wake behavior or GPU performance. Windows launcher and native device installation still need hands-on review.
+
+## Milestones 5 and 6 · v0.4.0
 
 Local review used Node.js 24.22.3, pnpm 11.25.0 and Chromium 156 on Linux. The main browser test used a software WebGL renderer, a 1360 × 850 display and two independent 390 × 844 touch contexts. The report ran at 1440 × 1100. Each test used a local Node server and a disposable SQLite database. See [local play and repeatable checks](../README.md).
 

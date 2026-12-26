@@ -2,7 +2,9 @@ import Social from './Social'
 import Providers from './Providers'
 import { Games } from './Games'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, LogOut, Trophy } from 'lucide-react'
+import { ChevronDown, LogOut, Trophy, Play } from 'lucide-react'
+import type { Replay } from '@king/protocol'
+import { GameReplay } from '../GameReplay'
 import { ordinal } from '@king/config'
 import './account.css'
 
@@ -13,6 +15,10 @@ const secure =
 const key = 'king-oil:account'
 type Login = { token: string; expires: number }
 type Result = {
+  replay?: number
+  income?: number
+  attempts?: number
+  discoveries?: number
   at: number
   name: string
   company?: string
@@ -65,7 +71,7 @@ export async function post<T>(route: string, data: object, token?: string, signa
   return body
 }
 
-function GameResult({ game }: { game: Result }) {
+function GameResult({ game, replay }: { game: Result; replay: (id: number) => void }) {
   const date = new Date(game.at)
   return (
     <li data-testid="account-game">
@@ -98,6 +104,17 @@ function GameResult({ game }: { game: Result }) {
             Drilling ·{' '}
             {game.drilling === 'hard' ? 'Hard (original)' : game.drilling === 'medium' ? 'Medium' : 'Easy'}
           </p>
+          {game.attempts !== undefined && (
+            <p>
+              {game.discoveries} discoveries in {game.attempts} attempts · $
+              {game.income?.toLocaleString('en-US')} income
+            </p>
+          )}
+          {game.replay && (
+            <button data-testid="account-replay" className="cta outline" onClick={() => replay(game.replay!)}>
+              <Play /> Replay game
+            </button>
+          )}
         </div>
       </details>
     </li>
@@ -128,6 +145,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
   }
   const [token, setToken] = useState(accountToken)
   const [history, setHistory] = useState<History>()
+  const [replay, setReplay] = useState<Replay>()
   const [mode, setMode] = useState<Mode>('login')
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
@@ -147,6 +165,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
     setToken(undefined)
     setAddress('')
     setHistory(undefined)
+    setReplay(undefined)
     change('login')
     onChange()
   }
@@ -167,6 +186,13 @@ export default function Account({ close, onChange, friends, extended }: Props) {
     } finally {
       if (!controller.signal.aborted) setBusy(false)
     }
+  }
+
+  function loadReplay(id: number) {
+    void run(async (signal) => {
+      const saved = await post<Replay>('replay', { id }, token, signal)
+      if (!signal.aborted) setReplay(saved)
+    })
   }
 
   function load(before?: number) {
@@ -233,6 +259,9 @@ export default function Account({ close, onChange, friends, extended }: Props) {
       </div>
     )
 
+  if (token && replay)
+    return <GameReplay replay={replay} exit={() => setReplay(undefined)} back="Game history" />
+
   if (token)
     return (
       <div className="acct" data-testid="account-history">
@@ -270,7 +299,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
               (history.games.length ? (
                 <ol>
                   {history.games.map((game, i) => (
-                    <GameResult key={i} game={game} />
+                    <GameResult key={i} game={game} replay={loadReplay} />
                   ))}
                 </ol>
               ) : (

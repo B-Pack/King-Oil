@@ -1,4 +1,4 @@
-import { companyMarks, type CompanyMark } from '@king/protocol'
+import { companyMarks, personalities, type Personality, type CompanyMark } from '@king/protocol'
 import { CompanyLogo } from './CompanyLogo'
 import { getProfile } from './account/Social'
 import { accountToken } from './account'
@@ -7,29 +7,40 @@ import { ArrowRight, Bot, Gauge, House, Play } from 'lucide-react'
 import { colours, drillingOdds } from '@king/config'
 import type { BotSpeed, Colour, Difficulty } from '@king/protocol'
 import { open, resume, saved, useSession } from './session'
+import { useV5 } from './useV5'
 import './setup.css'
 
 export const marks = { red: '●', blue: '◆', yellow: '▲', white: '■' }
 
-export function DifficultySelect({
-  value,
-  label,
-  testId,
+export const playStyle: Record<Personality, string> = {
+  classic: 'Follows the selected difficulty.',
+  aggressive: 'Drills more and bids higher.',
+  conservative: 'Drills once and saves cash.',
+  strategic: 'Targets profitable pipelines.',
+}
+
+export function BotOptions({
+  name,
+  number,
+  level,
+  style = 'classic',
   disabled,
   change,
 }: {
-  value: Difficulty
-  label: string
-  testId: string
+  name: string
+  number?: number
+  level: Difficulty
+  style?: Personality
   disabled: boolean
-  change: (difficulty: Difficulty) => void
+  change: (level: Difficulty, style?: Personality) => void
 }) {
-  return (
+  const supportsStyles = useV5()
+  const difficulty = (
     <select
       className="game-choice"
-      aria-label={label}
-      data-testid={testId}
-      value={value}
+      aria-label={'Difficulty for ' + name}
+      data-testid={number ? 'solo-difficulty-' + number : 'bot-difficulty'}
+      value={level}
       disabled={disabled}
       onChange={(e) => change(e.target.value as Difficulty)}
     >
@@ -37,6 +48,27 @@ export function DifficultySelect({
       <option value="medium">Medium</option>
       <option value="hard">Hard</option>
     </select>
+  )
+  if (!supportsStyles) return difficulty
+  return (
+    <div className="bot-options">
+      {difficulty}
+      <select
+        className="game-choice"
+        aria-label={'Personality for ' + name}
+        data-testid={number ? 'solo-personality-' + number : 'bot-personality'}
+        value={style}
+        disabled={disabled}
+        title={playStyle[style]}
+        onChange={(e) => change(level, e.target.value as Personality)}
+      >
+        {personalities.map((key) => (
+          <option key={key} value={key}>
+            {key[0].toUpperCase() + key.slice(1)}
+          </option>
+        ))}
+      </select>
+    </div>
   )
 }
 
@@ -127,6 +159,8 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
   }, [props.extended])
   const [invite, setCode] = useState(solo ? '' : props.code)
   const [count, setCount] = useState(1)
+  const supportsStyles = useV5()
+  const [styles, setStyles] = useState<Personality[]>(['classic', 'classic', 'classic'])
   const [levels, setLevels] = useState<Difficulty[]>(['medium', 'medium', 'medium'])
   const [speed, setSpeed] = useState<BotSpeed>('normal')
   const [drilling, setDrilling] = useState<Difficulty>('hard')
@@ -144,8 +178,19 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
           mark: props.extended ? mark : undefined,
           company: company.trim() || undefined,
         }
-        if (solo) open({ type: 'solo', ...player, publicCash: props.publicCash, bots, speed, drilling })
-        else open({ type: 'join', ...player, code: invite })
+        if (solo) {
+          const selected = styles.slice(0, count)
+          const customized = supportsStyles && selected.some((v) => v !== 'classic')
+          open({
+            type: 'solo',
+            ...player,
+            publicCash: props.publicCash,
+            bots,
+            personalities: customized ? selected : undefined,
+            speed,
+            drilling,
+          })
+        } else open({ type: 'join', ...player, code: invite })
       }}
     >
       {solo ? (
@@ -180,35 +225,37 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
           />
         </label>
       )}
-      <label>
-        Player name
-        <input
-          autoComplete="nickname"
-          name="name"
-          maxLength={24}
-          value={name}
-          placeholder={solo ? 'Player' : 'Your name'}
-          onChange={(e) => {
-            edited.current = true
-            setName(e.target.value)
-          }}
-          required={!solo}
-        />
-      </label>
-      <label>
-        Company name (optional)
-        <input
-          autoComplete="organization"
-          name="company"
-          maxLength={40}
-          value={company}
-          placeholder="Your company"
-          onChange={(e) => {
-            edited.current = true
-            setCompany(e.target.value)
-          }}
-        />
-      </label>
+      <div className="player-identity">
+        <label>
+          Player name
+          <input
+            autoComplete="nickname"
+            name="name"
+            maxLength={24}
+            value={name}
+            placeholder={solo ? 'Player' : 'Your name'}
+            onChange={(e) => {
+              edited.current = true
+              setName(e.target.value)
+            }}
+            required={!solo}
+          />
+        </label>
+        <label>
+          Company name (optional)
+          <input
+            autoComplete="organization"
+            name="company"
+            maxLength={40}
+            value={company}
+            placeholder="Your company"
+            onChange={(e) => {
+              edited.current = true
+              setCompany(e.target.value)
+            }}
+          />
+        </label>
+      </div>
       {props.extended && (
         <fieldset className="company-picker">
           <legend>Company logo</legend>
@@ -268,18 +315,23 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
             ))}
           </div>
           {bots.map((value, i) => (
-            <label key={i} className="computer-option">
+            <div key={i} className="computer-option solo-bot">
               <span>
                 <Bot size={18} aria-hidden /> Computer {i + 1}
               </span>
-              <DifficultySelect
-                label={'Difficulty for computer ' + (i + 1)}
-                testId={'solo-difficulty-' + (i + 1)}
-                value={value}
+              <BotOptions
+                number={i + 1}
+                name={'computer ' + (i + 1)}
+                level={value}
+                style={styles[i]}
                 disabled={busy}
-                change={(level) => setLevels(levels.map((v, index) => (index === i ? level : v)))}
+                change={(level, style) => {
+                  setLevels(levels.map((v, index) => (index === i ? level : v)))
+                  if (style) setStyles(styles.map((v, index) => (index === i ? style : v)))
+                }}
               />
-            </label>
+              {supportsStyles && styles[i] !== 'classic' && <small>{playStyle[styles[i]]}</small>}
+            </div>
           ))}
           <DrillingLevel disabled={busy} value={drilling} change={setDrilling} />
           <ComputerSpeed value={speed} testId="solo-speed" disabled={busy} change={setSpeed} />

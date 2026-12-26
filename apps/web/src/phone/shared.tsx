@@ -48,7 +48,8 @@ export function watchingEvent(room: Snapshot, active: Seat) {
   }
   return room.hold?.message ?? room.events.at(-1)
 }
-export const isProducing = (strike: Strike) => !strike.capped && strike.outcome !== 'dry'
+export const isProducing = (strike: Pick<Strike, 'outcome' | 'capped'>) =>
+  !strike.capped && strike.outcome !== 'dry'
 export function counts(room: Snapshot, plot: number) {
   const drilled = room.strikes.filter((s) => plotOfSite(s.siteId) === plot).length
   const producing = wells(room, plot)

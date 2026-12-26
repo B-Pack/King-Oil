@@ -17,13 +17,15 @@ export interface Session {
 }
 
 export const viewer = 'viewer'
+// One private credential for the device, never a bundle of player tokens.
+export const sharedDevice = 'pass-play'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const invitation = (length: number) =>
   Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('')
 const ttl = 7 * 24 * 60 * 60 * 1000
 
 export function nextDeadline(game: Game) {
-  if (game.paused || game.phase === 'finished' || game.phase === 'lobby') return
+  if (game.passPlay?.locked || game.paused || game.phase === 'finished' || game.phase === 'lobby') return
   if (game.phase === 'auction' && !game.hold) return game.auction?.deadline
   if (game.inactivity) return game.idleDeadline
 }
@@ -309,13 +311,14 @@ export class Store {
       }
 
       const at = Date.now()
-      const actor = request.type === 'create' ? host : randomUUID()
+      const actor =
+        request.type === 'create' ? host : request.type === 'passPlay' ? sharedDevice : randomUUID()
       // A solo table has no host credential. Record the same seats, payments,
       // readiness and first draw as a hosted table, all in this one transaction.
       let game: Game
       const commit = (
         who: string,
-        action: Move | Extract<Access, { type: 'create' | 'join' | 'solo' }>,
+        action: Move | Extract<Access, { type: 'create' | 'join' | 'solo' | 'passPlay' }>,
         result: { game: Game; entries: Posting[] },
       ) => {
         this.record(result.game, result.entries, who, randomUUID(), JSON.stringify(action), at)
@@ -345,6 +348,21 @@ export class Store {
           .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
           .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
         commit(host, request, opening)
+        if (request.type === 'passPlay') {
+          const seats = request.players.map(() => randomUUID())
+          const ctx = context(at, new Set(seats), settings)
+          game.drilling = request.drilling
+          for (const [index, player] of request.players.entries()) {
+            const id = seats[index]
+            const join = { ...player, type: 'join' } as const
+            const ready = { type: 'ready', ready: true } as const
+            game = commit(id, join, apply(game, id, join, ctx))
+            game = commit(id, ready, apply(game, id, ready, ctx))
+          }
+          game.passPlay = { seat: seats[0], locked: false }
+          const start = { type: 'start' } as const
+          game = commit(seats[0], start, apply(game, seats[0], start, ctx))
+        }
         if (request.type === 'solo') {
           const ctx = context(at, new Set([actor]), settings)
           const step = (who: string, action: Move) => {
@@ -353,7 +371,8 @@ export class Store {
           const { name, colour, company, bots, mark } = request
           step(actor, { type: 'join', name, colour, company, mark })
           step(actor, { type: 'ready', ready: true })
-          for (const difficulty of bots) step(host, { type: 'addBot', difficulty })
+          for (const [index, difficulty] of bots.entries())
+            step(host, { type: 'addBot', difficulty, personality: request.personalities?.[index] })
           step(actor, { type: 'start' })
         }
       }
@@ -380,7 +399,10 @@ export class Store {
       const deadline = nextDeadline(game)
       if (deadline !== undefined && at >= deadline)
         throw new RuleError('Time has expired. Waiting for the next player.')
-      const result = apply(game, actor, command.action, context(at, connected, settings, game.drilling))
+      // Receipt IDs remain scoped to the device after a handoff, so retrying a
+      // successful action can never submit it again as the next player.
+      const acting = actor === sharedDevice && game.passPlay ? game.passPlay.seat : actor
+      const result = apply(game, acting, command.action, context(at, connected, settings, game.drilling))
       if (command.action.type === 'remove')
         this.db
           .prepare('DELETE FROM credentials WHERE room = ? AND actor = ?')

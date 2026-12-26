@@ -45,26 +45,26 @@ function Body() {
   useEffect(() => () => truss.dispose(), [truss])
   return (
     <>
-      <mesh position={[0, 52, 0]} rotation={[0, Math.PI / 4, 0]}>
+      <mesh castShadow position={[0, 52, 0]} rotation={[0, Math.PI / 4, 0]}>
         <cylinderGeometry args={[17.3, 24.5, 100, 4]} />
         <meshPhongMaterial color="#35212a" shininess={28} />
       </mesh>
-      <mesh geometry={truss}>
+      <mesh castShadow geometry={truss}>
         <meshPhongMaterial color="#51343a" shininess={37} specular="#51434a" />
       </mesh>
-      <mesh position={[0, 2, 0]}>
+      <mesh castShadow position={[0, 2, 0]}>
         <boxGeometry args={[39, 4, 39]} />
         <meshPhongMaterial color="#4d3035" />
       </mesh>
-      <mesh position={[0, 102, 0]}>
+      <mesh castShadow position={[0, 102, 0]}>
         <boxGeometry args={[28, 4, 28]} />
         <meshPhongMaterial color="#4d3035" />
       </mesh>
-      <mesh position={[0, 104, 0]}>
+      <mesh castShadow position={[0, 104, 0]}>
         <cylinderGeometry args={[9.6, 9.8, 0.6, 32]} />
         <meshPhongMaterial color="#190f13" />
       </mesh>
-      <mesh position={[0, -12, 0]}>
+      <mesh castShadow position={[0, -12, 0]}>
         <cylinderGeometry args={[3.35, 3.35, 26, 18]} />
         <meshPhongMaterial color="#fff0cb" />
       </mesh>
@@ -76,12 +76,12 @@ function Plunger() {
   return (
     <>
       {['#ffca1e', '#eb342a', '#215ce8'].map((colour, i) => (
-        <mesh key={colour} position={[0, (i + 0.5) * bandHeight, 0]}>
+        <mesh castShadow key={colour} position={[0, (i + 0.5) * bandHeight, 0]}>
           <cylinderGeometry args={[7.4, 7.4, bandHeight, 32]} />
           <meshPhongMaterial color={colour} specular="#504748" shininess={52} />
         </mesh>
       ))}
-      <mesh position={[0, bandHeight * 3 + capHeight / 2, 0]}>
+      <mesh castShadow position={[0, bandHeight * 3 + capHeight / 2, 0]}>
         <cylinderGeometry args={[10, 10, capHeight, 32]} />
         <meshPhongMaterial color="#215ce8" specular="#504748" shininess={52} />
       </mesh>

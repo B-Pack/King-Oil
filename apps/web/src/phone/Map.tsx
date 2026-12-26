@@ -1,5 +1,5 @@
 import { colours, normalize, owner, pipeSegment, plots, rim, sites, type Point } from '@king/config'
-import type { Preview, Snapshot } from '@king/protocol'
+import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
 import { useId, type KeyboardEvent } from 'react'
 import { isProducing } from './shared'
 
@@ -52,7 +52,10 @@ function button(label: string, selected: boolean, onClick: () => void) {
 }
 
 interface MapProps {
-  room: Snapshot
+  room: Pick<Snapshot, 'pipes' | 'closed'> & {
+    seats: Pick<Seat, 'id' | 'colour' | 'plots'>[]
+    strikes: NonNullable<BoardChange['strikes']>
+  }
   focus?: number
   target: Preview
   route?: { from: number; to: number }

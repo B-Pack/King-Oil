@@ -1,12 +1,15 @@
 export type Colour = 'red' | 'blue' | 'yellow' | 'white'
 export type Outcome = 'shallow' | 'medium' | 'deep' | 'dry'
 export type Difficulty = 'easy' | 'medium' | 'hard'
+export const personalities = ['classic', 'aggressive', 'conservative', 'strategic'] as const
+export type Personality = (typeof personalities)[number]
 export type BotSpeed = 'normal' | 'fast'
 export const companyMarks = ['derrick', 'drop', 'star', 'sun', 'bolt', 'crown'] as const
 export type CompanyMark = (typeof companyMarks)[number]
 export interface Seat {
   mark?: CompanyMark
   bot?: Difficulty
+  personality?: Personality
   id: string
   name: string
   colour: Colour
@@ -129,7 +132,21 @@ export interface Standing {
   unpaid: number
   eliminated: boolean
 }
+// A finished game can be reconstructed from changes to the visible table.
+// A null owner retires a lot. A pipes array replaces the previous routes.
+export interface BoardChange {
+  owners?: [plot: number, owner: string | null][]
+  strikes?: Pick<Strike, 'siteId' | 'outcome' | 'capped'>[]
+  pipes?: Pipe[]
+}
+export interface Replay {
+  seats: Pick<Seat, 'id' | 'name' | 'colour'>[]
+  history: (Pick<Frame, 'turn' | 'bank' | 'event' | 'board'> & {
+    players: Pick<Standing, 'seatId' | 'cash' | 'eliminated'>[]
+  })[]
+}
 export interface Frame {
+  board?: BoardChange
   turn: number
   revision: number
   event: string
@@ -156,6 +173,7 @@ export interface Activity {
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
 export interface Snapshot {
+  passPlay?: { seat: string; locked: boolean }
   viewer?: boolean
   viewers?: number
   watchCode?: string
@@ -191,11 +209,12 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | { type: 'takeSeat' }
   | { type: 'payFine' }
   | { type: 'skipBots' }
   | { type: 'options'; drilling: Difficulty; inactivity: boolean }
-  | { type: 'addBot'; difficulty: Difficulty }
-  | { type: 'setBot'; seatId: string; difficulty: Difficulty }
+  | { type: 'addBot'; difficulty: Difficulty; personality?: Personality }
+  | { type: 'setBot'; seatId: string; difficulty: Difficulty; personality?: Personality }
   | { type: 'botSpeed'; speed: BotSpeed }
   | { type: 'continue' }
   | { type: 'draw' }
@@ -217,6 +236,12 @@ export type Action =
 export type Command = { id: string; revision: number; action: Action }
 export type Access =
   | {
+      type: 'passPlay'
+      players: Pick<Seat, 'name' | 'colour' | 'mark' | 'company'>[]
+      drilling: Difficulty
+      publicCash: boolean
+    }
+  | {
       type: 'solo'
       mark?: CompanyMark
       name: string
@@ -224,6 +249,7 @@ export type Access =
       company?: string
       publicCash: boolean
       bots: Difficulty[]
+      personalities?: Personality[]
       speed?: BotSpeed
       drilling?: Difficulty
     }

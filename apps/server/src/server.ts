@@ -9,7 +9,7 @@ import express from 'express'
 import { Server, type Socket } from 'socket.io'
 import { chooseBotAction, host, RuleError, validatePreview, type Game } from '@king/engine'
 import type { Ack, ClientEvents, Preview, ServerEvents, Snapshot } from '@king/protocol'
-import { nextDeadline, Store, viewer, type Session } from './store'
+import { nextDeadline, sharedDevice, Store, viewer, type Session } from './store'
 import * as wire from './wire'
 import { socketConfig } from './config'
 import { computerDelay, nextComputer } from './computers'
@@ -129,7 +129,11 @@ export function createGameServer(path: string, options = socketConfig({})) {
   }
 
   function view(game: Game, session: Session, { present, viewers } = presence(game.code)) {
-    return wire.snapshot(game, session, present, store.ledger(game.code, session.actor), viewers)
+    // Between turns the device gets only public fields. Use the seat-specific
+    // projection and ledger only after the handoff has been acknowledged.
+    const shared = session.actor === sharedDevice && game.passPlay
+    const actor = shared && !shared.locked ? shared.seat : session.actor
+    return wire.snapshot(game, { ...session, actor }, present, store.ledger(game.code, actor), viewers)
   }
 
   function publish(game: Game, audience = presence(game.code)) {
@@ -292,7 +296,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
         const login: unknown = client.handshake.auth?.account
         const { game, actor, token, watchCode } = store.access(parsed.data, login)
         const player = actor !== host && actor !== viewer
-        if (player && typeof login === 'string' && login.length <= 256 && !game.report) {
+        if (player && !game.passPlay && typeof login === 'string' && login.length <= 256 && !game.report) {
           try {
             store.accounts.link(login, game.code, actor)
           } catch {
@@ -317,7 +321,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
           ok: true,
           token,
           revision: game.revision,
-          seatId: player ? actor : undefined,
+          seatId: game.passPlay?.seat ?? (player ? actor : undefined),
           snapshot: view(game, session, audience),
         })
         publish(game, audience)

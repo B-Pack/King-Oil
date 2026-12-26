@@ -117,6 +117,7 @@ export default function Board(props: BoardProps) {
     <Canvas
       flat
       frameloop="demand"
+      shadows={props.quality === 'high'}
       camera={{ fov, position: [0, 2600, 1400], near: 2, far: 30000 }}
       dpr={props.quality === 'high' ? [1, 2] : 1}
       gl={{ alpha: true, antialias: true }}

@@ -1,5 +1,7 @@
+import { useV5 } from './useV5'
 import { useEffect, useState } from 'react'
 import {
+  UsersRound,
   ArrowRight,
   BookOpen,
   Check,
@@ -26,7 +28,7 @@ import { open, resumable, resume, saved, send, useSession, now } from './session
 import { Engraving } from './Engraving'
 import { DrawOrder, useDrawing, Wildcat } from './DrawOrder'
 import { useReport } from './Report'
-import { DrillingLevel, DifficultySelect, ComputerSpeed, marks } from './Setup'
+import { DrillingLevel, BotOptions, ComputerSpeed, marks, playStyle } from './Setup'
 import './table.css'
 import { TableLinks } from './Watch'
 import { CompanyLogo } from './CompanyLogo'
@@ -45,6 +47,7 @@ export function Title({
   publicCash: boolean
   account: () => void
 }) {
+  const shared = useV5()
   const busy = useSession((s) => s.busy)
   const [last, show] = useState<ReturnType<typeof saved>>(null)
   useEffect(() => {
@@ -79,6 +82,11 @@ export function Title({
           <Smartphone /> Join game
         </a>
       </div>
+      {shared && (
+        <a href="#/pass" className="share-table" data-testid="play-shared">
+          <UsersRound size={19} /> Pass &amp; play <small>One device</small>
+        </a>
+      )}
       {last && (
         <button className="plain resume" onClick={() => resume(last)} disabled={busy}>
           <Play size={16} />
@@ -188,13 +196,15 @@ function Roster({ room }: { room: Snapshot }) {
                 {!lobby && seat.bot && (
                   <span className="bot-level">
                     <Bot size={15} aria-label="Computer" /> {seat.bot}
+                    {seat.personality && ' · ' + seat.personality}
                   </span>
                 )}
               </strong>
               {lobby &&
                 (seat.bot ? (
                   <small>
-                    <Bot size={15} aria-hidden /> Computer
+                    <Bot size={15} aria-hidden />{' '}
+                    {seat.personality ? playStyle[seat.personality] : 'Computer'}
                   </small>
                 ) : (
                   seat.company && <small title={seat.company}>{seat.company}</small>
@@ -214,12 +224,14 @@ function Roster({ room }: { room: Snapshot }) {
             {lobby ? (
               <>
                 {seat.bot ? (
-                  <DifficultySelect
-                    label={'Difficulty for ' + seat.name}
-                    testId="bot-difficulty"
-                    value={seat.bot}
+                  <BotOptions
+                    name={seat.name}
+                    level={seat.bot}
+                    style={seat.personality}
                     disabled={!connected || busy}
-                    change={(difficulty) => send({ type: 'setBot', seatId: seat.id, difficulty })}
+                    change={(difficulty, personality) =>
+                      send({ type: 'setBot', seatId: seat.id, difficulty, personality })
+                    }
                   />
                 ) : (
                   seat.connected && (

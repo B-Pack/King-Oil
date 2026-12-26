@@ -128,7 +128,7 @@ function Pipeline({
   return (
     <group position={table((x + u) / 2, (y + v) / 2)} rotation={[0, -Math.atan2(v - y, u - x), 0]}>
       <group ref={body}>
-        <mesh geometry={shape}>
+        <mesh castShadow geometry={shape}>
           <meshPhongMaterial ref={material} color={colour} shininess={75} transparent depthWrite={!idle} />
         </mesh>
         {!idle && company && <Mark name={company} mark={mark} />}

@@ -79,3 +79,13 @@ The web app decodes one small MP3 containing 14 original, isolated effects on th
 ## Account services
 
 The existing SQLite database keeps social data separate from gameplay. Authenticated profile, history, game list and social requests share a per-account budget so polling through one proxy does not exhaust other players’ sign-in allowance. Private statistics derive from committed history. See [identity](PROVIDERS.md) and [friends](SOCIAL.md) for consent and visibility.
+
+## Milestone 7
+
+**Shared device.** A single transaction creates a private guest table, joins two to four seats, marks them ready and starts the draw. The browser receives one opaque device credential. The engine chooses the seat from the current hold, offer, bidder or active player. No command accepts an arbitrary seat switch. A locked handoff persists through reload. Its projection has no personal ledger or private offer. The socket maps to the designated seat after acknowledgement. Receipt keys stay scoped to the device so a retry after a seat change cannot spend twice. No account is linked, even if the browser was signed in.
+
+**Completed games.** Each new history starts with a board frame. Subsequent frames retain only changes to property ownership, drills and capping, and the pipe list when it changes. The report becomes visible at game end. One archive row stores the replay for all linked participants. The authenticated replay endpoint joins through the caller’s history row. Deleting the last history link removes the archive. Original history entries without board data remain readable. Old history cannot recover a seat.
+
+**Installation and offline use.** Vite generates a versioned service worker with an exact list of static assets and a cache namespace per app scope. HTML uses the network first. The fallback marks the document so the public site can display the rulebook on a disconnected network. Requests with credentials in authorization headers, API data, query strings, and sockets are outside the asset list. The separate offline package runs the same game server on loopback port 3074. Only the web build is served. The Node bundle and database stay outside its static root.
+
+**Staged upgrades.** The existing provider capability response advertises shared play. A client pointed at a separate API waits for that flag before exposing the new game type or sending personality fields. A bundled same-origin client expects its accompanying server.
