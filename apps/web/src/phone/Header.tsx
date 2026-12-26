@@ -159,10 +159,11 @@ export function Header({
               <X size={18} />
             </button>
           </div>
-          {room.seats.map((s) => (
+          {room.seats.map((s, i) => (
             <div key={s.id} className="ph-row">
               <b>
                 <Piece seat={s} />
+                {room.seats.length > 4 && i + 1 + ' · '}
                 {s.name}
                 {s.id === me.id && ' (you)'}
                 {s.company && ' · ' + s.company}
@@ -185,14 +186,21 @@ export function IdleTimer({ room, now }: Pick<ScreenProps, 'room' | 'now'>) {
   }, [now, room.paused])
   const seconds = Math.max(0, Math.ceil((room.idleDeadline! - (room.idlePausedAt ?? time)) / 1000))
   return (
-    <div className="ph-clock" data-testid="idle-timer" data-urgent={seconds <= 60}>
+    <div
+      className="ph-clock"
+      data-testid="idle-timer"
+      data-urgent={seconds <= (room.config?.turnSeconds ? 10 : 60)}
+    >
       <b role="timer">
+        {room.paused && 'Paused · '}
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </b>
       <span>
         {room.auction
           ? 'Until the auction continues'
-          : 'Inactivity costs ' + money(inactivityFee) + ' and forfeits the turn'}
+          : room.config?.turnSeconds
+            ? 'Turn limit · Forfeit on expiry'
+            : 'Inactivity costs ' + money(inactivityFee) + ' and forfeits the turn'}
       </span>
     </div>
   )

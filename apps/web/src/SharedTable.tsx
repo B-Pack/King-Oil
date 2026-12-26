@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import { ArrowRight, BookOpen, House, Play, WifiOff } from 'lucide-react'
 import { colours } from '@king/config'
-import { companyMarks, type Colour, type Difficulty, type Snapshot } from '@king/protocol'
+import { GameOptions, useTableSetup } from './GameOptions'
+import { inkOn } from './PlayerKey'
+import { companyMarks, playerColours as pieces, type Difficulty, type Snapshot } from '@king/protocol'
 import { DrawOrder } from './DrawOrder'
 import { CompanyLogo } from './CompanyLogo'
 import { DrillingLevel } from './Setup'
 import { open, leave, send, useSession } from './session'
 import './shared-table.css'
 
-const pieces: Colour[] = ['red', 'blue', 'yellow', 'white']
-
 export function SharedTable() {
-  const [count, setCount] = useState(2)
+  const setup = useTableSetup()
+  const capacity = setup?.config.maxPlayers ?? 4
+  const [wanted, setCount] = useState(2)
+  const count = Math.min(wanted, capacity)
   const [names, setNames] = useState(pieces.map(() => ''))
   const [drilling, setLevel] = useState<Difficulty>('hard')
   const busy = useSession((s) => s.busy)
   const players = pieces.slice(0, count).map((colour, i) => ({
     name: names[i].trim() || 'Player ' + (i + 1),
     colour,
-    mark: companyMarks[i],
+    mark: companyMarks[i % companyMarks.length],
   }))
   const duplicate = new Set(players.map((p) => p.name.toLowerCase())).size !== count
   return (
@@ -26,7 +29,7 @@ export function SharedTable() {
       className="paper join solo-form shared-setup"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!duplicate) open({ type: 'passPlay', players, drilling, publicCash: false })
+        if (!duplicate) open({ type: 'passPlay', setup, players, drilling, publicCash: false })
       }}
     >
       <header>
@@ -40,9 +43,10 @@ export function SharedTable() {
         Share one device. Pass it when a new player needs to act. Cash and trade offers stay covered between
         turns.
       </p>
+      <GameOptions players={count} />
       <div className="opponent-count">
         <span>Players</span>
-        {[2, 3, 4].map((n) => (
+        {Array.from({ length: capacity - 1 }, (_, i) => i + 2).map((n) => (
           <button
             key={n}
             type="button"
@@ -56,7 +60,7 @@ export function SharedTable() {
       </div>
       {players.map(({ colour, mark }, i) => (
         <label className="shared-player" key={colour}>
-          <span className="shared-piece" style={{ background: colours[colour] }}>
+          <span className="shared-piece" style={{ background: colours[colour], color: inkOn(colour) }}>
             <CompanyLogo mark={mark} size={23} />
           </span>
           <input
@@ -87,7 +91,7 @@ export function Handoff({ room, drawing }: { room: Snapshot; drawing: boolean })
   const prompt = opening
     ? ''
     : room.auction?.bidder
-      ? 'Your 15 seconds start when you’re ready'
+      ? 'Your ' + (room.config?.auctionSeconds ?? 15) + ' seconds start when you’re ready'
       : room.hold
         ? 'Review the result'
         : room.phase === 'land'
@@ -104,7 +108,7 @@ export function Handoff({ room, drawing }: { room: Snapshot; drawing: boolean })
             className="shared-piece"
             style={{
               backgroundColor: colours[next.colour],
-              color: ['red', 'blue'].includes(next.colour) ? '#fff9df' : '#153d30',
+              color: inkOn(next.colour),
             }}
           >
             <CompanyLogo mark={next.mark ?? 'derrick'} size={44} />

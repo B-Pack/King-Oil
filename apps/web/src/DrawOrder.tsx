@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react'
-import { colours, fireLoss } from '@king/config'
+import { colours, fireLoss, eventRegistry } from '@king/config'
 import type { Snapshot, Card } from '@king/protocol'
 import { now } from './session'
+import { marks as symbols, inkOn, effectLabel } from './PlayerKey'
 import './draw.css'
 
 export const Motion = createContext(false)
 const spinTime = 2600
-const symbols = { red: '●', blue: '◆', yellow: '▲', white: '■' }
 export function useDrawing(room: Snapshot | null, reduced?: boolean) {
   const disabled = useContext(Motion)
   const at = room?.hold?.kind === 'drawOrder' ? room.hold.at : 0
@@ -53,7 +53,7 @@ export function DrawOrder({ room }: { room: Snapshot }) {
           }
         >
           {room.seats.map((p, i) => {
-            const ink = p.colour === 'white' || p.colour === 'yellow' ? '#153d30' : '#fff4cf'
+            const ink = inkOn(p.colour)
             return (
               <g key={p.id} transform={'rotate(' + angle * i + ')'}>
                 <path
@@ -62,7 +62,13 @@ export function DrawOrder({ room }: { room: Snapshot }) {
                   stroke="#143a2e"
                   strokeWidth="2"
                 />
-                <text y="-49" fontSize="30" fill={ink} textAnchor="middle" fontFamily="Alfa Slab One, serif">
+                <text
+                  y="-49"
+                  fontSize={Math.min(30, 218 / room.seats.length)}
+                  fill={ink}
+                  textAnchor="middle"
+                  fontFamily="Alfa Slab One, serif"
+                >
                   {i + 1}
                 </text>
                 <text y="-32" fill={ink} fontSize="14" textAnchor="middle">
@@ -80,13 +86,13 @@ export function DrawOrder({ room }: { room: Snapshot }) {
         <path d="M-12 -108 Q0 -119 12 -108 L0 -79Z" fill="#153d30" stroke="#ffe4a1" strokeWidth="2" />
         <circle cy="-103" r="4.5" fill="url(#wheel-brass)" />
       </svg>
-      <div className="wheel-key">
+      <div className="wheel-key" data-many={room.seats.length > 6}>
         {room.seats.map((p, i) => (
           <span key={p.id} className={!drawing && i === index ? 'chosen' : ''}>
             <b
               style={{
                 background: colours[p.colour],
-                color: ['red', 'blue'].includes(p.colour) ? 'white' : '#142d29',
+                color: inkOn(p.colour),
               }}
             >
               {i + 1}
@@ -103,9 +109,21 @@ export function DrawOrder({ room }: { room: Snapshot }) {
 }
 export function Wildcat({ card }: { card: Card }) {
   const reduced = useContext(Motion)
+  const special = eventRegistry.find((e) => e.id === card.event)
   return (
     <div className={'wildcat-stock' + (reduced ? '' : ' turn-card')} data-testid="wildcat-card">
-      {card.kind === 'fire' ? (
+      {special ? (
+        <>
+          <span>Experimental event</span>
+          <hr />
+          <b>{special.name}</b>
+          <hr />
+          <span>{special.description}</span>
+          {!!card.value && <b>{effectLabel(card.value, special.unit)}</b>}
+          <hr />
+          No drilling or purchase
+        </>
+      ) : card.kind === 'fire' ? (
         <>
           <b>Fire damage</b>
           {['1 to 5', '6 to 10', '11 or more'].map((range, i) => (

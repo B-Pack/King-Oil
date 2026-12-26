@@ -1370,3 +1370,47 @@
     }
   }
 }
+.ph-roster:has(.ph-row:nth-child(5)) {
+  max-height: 33dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ph-plan,
+.ph-maximum {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+}
+.ph-shell .ph-plan h2 {
+  margin: 4px 0;
+}
+.ph-maximum summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  background: #ede3c2;
+  border-radius: 6px;
+}
+.ph-maximum label {
+  margin-block: 10px;
+}
+.ph-queued {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #e6d9b8;
+  font-size: 14px;
+}
+.ph-queued b {
+  margin-right: auto;
+}
+.ph-queued .ph-secondary {
+  min-height: 44px;
+  padding: 8px;
+  width: auto;
+  flex: none;
+  font-size: 14px;
+}

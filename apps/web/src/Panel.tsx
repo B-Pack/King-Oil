@@ -1,3 +1,5 @@
+import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
+import { useExpansion } from './useExpansion'
 import { useV5 } from './useV5'
 import { useEffect, useState } from 'react'
 import {
@@ -22,7 +24,9 @@ import {
   Gavel,
   Flame,
 } from 'lucide-react'
-import { bands, colours, plots, sites, routes, wells, fireLoss, bidStep } from '@king/config'
+import { TableStatus } from './TableStatus'
+import { reasonLabels } from './PlayerKey'
+import { bands, colours, boardFor, routes, wells, fireLoss, bidStep } from '@king/config'
 import type { Auction, Hold, Phase, Snapshot, Seat, Strike, Preview } from '@king/protocol'
 import { open, resumable, resume, saved, send, useSession, now } from './session'
 import { Engraving } from './Engraving'
@@ -47,6 +51,8 @@ export function Title({
   publicCash: boolean
   account: () => void
 }) {
+  const setup = useTableSetup()
+  const expanded = useExpansion()
   const shared = useV5()
   const busy = useSession((s) => s.busy)
   const [last, show] = useState<ReturnType<typeof saved>>(null)
@@ -69,19 +75,32 @@ export function Title({
       <h1>KING OIL</h1>
       <Engraving />
       <div className="players">
-        1–4 PLAYERS <b>◆</b> UP TO 3 COMPUTERS
+        {expanded ? (
+          <>
+            1–12 PLAYERS <b>◆</b> UP TO 11 COMPUTERS
+          </>
+        ) : (
+          <>
+            1–4 PLAYERS <b>◆</b> UP TO 3 COMPUTERS
+          </>
+        )}
       </div>
       <a className="cta" href="#/solo" data-testid="play-solo">
         <UserRound /> Play solo
       </a>
       <div className="multiplayer">
-        <button className="cta outline" disabled={busy} onClick={() => open({ type: 'create', publicCash })}>
+        <button
+          className="cta outline"
+          disabled={busy}
+          onClick={() => open({ type: 'create', publicCash, setup })}
+        >
           <Monitor /> Host game
         </button>
         <a className="cta outline" href="#/join">
           <Smartphone /> Join game
         </a>
       </div>
+      <GameOptions />
       {shared && (
         <a href="#/pass" className="share-table" data-testid="play-shared">
           <UsersRound size={19} /> Pass &amp; play <small>One device</small>
@@ -169,12 +188,13 @@ function producing(room: Snapshot, seat: Seat) {
 
 function Roster({ room }: { room: Snapshot }) {
   const { connected, busy } = useSession()
+  const capacity = room.config?.maxPlayers ?? 4
   const lobby = room.phase === 'lobby' && !room.viewer
   const bidding = room.phase === 'auction' && !room.hold
   const current = bidding ? room.auction?.leader : room.active
   return (
-    <div className="roster">
-      {room.seats.map((seat) => {
+    <div className="roster" data-long={room.seats.length > 4}>
+      {room.seats.map((seat, index) => {
         const land = seat.plots.length === 1 ? 'Plot ' + seat.plots[0] : count(seat.plots.length, 'plot')
         const pipes = room.pipes.filter((p) => seat.plots.includes(p.from)).length
         const status = seat.eliminated
@@ -192,6 +212,7 @@ function Roster({ room }: { room: Snapshot }) {
             <div>
               <strong title={seat.name}>
                 {seat.mark && <CompanyLogo size={16} mark={seat.mark} />}
+                {room.seats.length > 4 && index + 1 + ' · '}
                 {seat.name}
                 {!lobby && seat.bot && (
                   <span className="bot-level">
@@ -262,10 +283,10 @@ function Roster({ room }: { room: Snapshot }) {
           </div>
         )
       })}
-      {lobby && room.seats.length < 4 && (
+      {lobby && room.seats.length < capacity && (
         <div className="empty-seat">
-          {count(4 - room.seats.length, 'seat')} open
-          {room.seats.filter((seat) => seat.bot).length < 3 && (
+          {count(capacity - room.seats.length, 'seat')} open
+          {room.seats.filter((seat) => seat.bot).length < capacity - 1 && (
             <button
               className="add-computer"
               data-testid="add-bot"
@@ -358,9 +379,9 @@ function nextAction(room: Snapshot, active?: Seat) {
   }
   switch (room.phase) {
     case 'land':
-      return 'Choose your first property on your phone.'
+      return 'Choose your first property on your device.'
     case 'draw':
-      return 'Draw the next Wildcat on your phone.'
+      return 'Draw the next Wildcat on your device.'
     case 'declare':
       return 'Choose how many sites to drill this turn.'
     case 'drill':
@@ -387,7 +408,7 @@ function nextAction(room: Snapshot, active?: Seat) {
       )
     }
     case 'finished':
-      return room.report?.reason === 'bank' ? 'The bank is empty.' : 'Last solvent player.'
+      return room.report ? reasonLabels[room.report.reason] : 'Final scores'
     default:
       return null
   }
@@ -440,7 +461,7 @@ export function SoloBoardStatus({ room }: { room: Snapshot }) {
 function Lot({ room, auction }: { room: Snapshot; auction: Auction }) {
   const plot = auction.lots[auction.index]
   const leader = room.seats.find((s) => s.id === auction.leader)
-  const holes = sites.filter((s) => s.plot === plot)
+  const holes = boardFor(room).sites.filter((s) => s.plot === plot)
   const open = holes.filter((s) => !room.strikes.some((strike) => strike.siteId === s.id)).length
   const n = wells(room, plot)
   const lines = leader ? routes(room, { plot, buyer: leader.id }) : routes(room)
@@ -594,6 +615,7 @@ export function GamePanel({
         <>
           <h2>Waiting for play</h2>
           <p>The host or first player will start the game. Your view follows the table automatically.</p>
+          <TableSummary room={room} />
           <Roster room={room} />
           <p>
             TV code <strong>{code}</strong>
@@ -602,28 +624,31 @@ export function GamePanel({
       ) : phase === 'lobby' ? (
         <>
           <h2>Join the table</h2>
-          <p>Scan or enter the code on each phone.</p>
+          <p>Scan or enter the code on each phone or desktop.</p>
           <Code code={code} />
+          <TableSummary room={room} />
           <Roster room={room} />
           <DrillingLevel
             disabled={!connected || busy}
             value={room.drilling ?? 'hard'}
             change={(drilling) => send({ type: 'options', drilling, inactivity: !!room.inactivity })}
           />
-          <label className="idle-choice">
-            <input
-              type="checkbox"
-              data-testid="idle-option"
-              checked={!!room.inactivity}
-              disabled={!connected || busy}
-              onChange={(e) =>
-                send({ type: 'options', inactivity: e.target.checked, drilling: room.drilling ?? 'hard' })
-              }
-            />
-            <span>
-              5-minute inactivity limit<small>Forfeit turn and pay $10,000 · 2+ humans only</small>
-            </span>
-          </label>
+          {!room.config?.turnSeconds && (
+            <label className="idle-choice">
+              <input
+                type="checkbox"
+                data-testid="idle-option"
+                checked={!!room.inactivity}
+                disabled={!connected || busy}
+                onChange={(e) =>
+                  send({ type: 'options', inactivity: e.target.checked, drilling: room.drilling ?? 'hard' })
+                }
+              />
+              <span>
+                5-minute inactivity limit<small>Forfeit turn and pay $10,000 · 2+ humans only</small>
+              </span>
+            </label>
+          )}
           {speed}
           <button
             className="cta"
@@ -635,12 +660,12 @@ export function GamePanel({
           </button>
           <small>
             {ready
-              ? 'Start here or on ' + humans[0].name + '’s phone.'
+              ? 'Start here or on ' + humans[0].name + '’s device.'
               : !humans.length
-                ? 'At least one player must join by phone.'
+                ? 'At least one player must join by code.'
                 : seats.length < 2
                   ? 'Add a computer or invite another player.'
-                  : 'All phone players must be online and ready.'}
+                  : 'All players must be online and ready.'}
           </small>
         </>
       ) : (
@@ -651,6 +676,7 @@ export function GamePanel({
             {heading}
           </div>
           <h2 data-testid="tv-turn">{title}</h2>
+          <TableStatus room={room} tv />
           {active?.company && !drawing && (
             <b className="tv-company" key={active.id}>
               {active.company}
@@ -755,7 +781,9 @@ export function Inspect({
   clear?: () => void
 }) {
   const room = useSession((state) => state.room)
+  const { plots, sites } = boardFor(room ?? {})
   const plot = plots[target.plot - 1]
+  if (!plot) return null
   const strike = room?.strikes.find((s) => s.siteId === target.siteId)
   const closed = room?.closed.includes(plot.id)
   const lines = room ? routes(room).filter(({ from, to }) => from === plot.id || to === plot.id) : []

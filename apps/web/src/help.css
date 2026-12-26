@@ -1,0 +1,142 @@
+.ph-shell .ko-welcome,
+.ph-shell .ko-hint {
+  background: #e2eddc;
+  color: #174933;
+  border-block-end: 1px solid #abc7a7;
+  flex: none;
+}
+.ph-shell .ko-welcome > div:first-child,
+.ph-shell .ko-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ph-shell .ko-welcome > div:first-child button,
+.ph-shell .ko-hint button {
+  min-height: 34px;
+  font-size: 13px;
+  text-align: left;
+  padding: 6px 11px;
+  line-height: 1.32;
+}
+.ko-hint svg {
+  flex-shrink: 0;
+}
+.ph-shell .ko-hint span {
+  font-weight: 500;
+}
+.ph-shell .ko-hint b {
+  font-weight: 800;
+}
+.ph-shell .ko-intro-body {
+  max-height: min(21dvh, 165px);
+  overflow: auto;
+  padding: 0 14px 10px;
+  scrollbar-width: thin;
+}
+.ph-shell .ko-intro {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ph-shell .ko-intro h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.ko-intro ol {
+  padding-inline-start: 21px;
+}
+.ko-intro li {
+  margin-bottom: 9px;
+}
+.ko-intro strong {
+  display: block;
+}
+.ko-intro li::marker {
+  font-weight: 800;
+}
+.ko-intro label,
+.book .ko-settings label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  min-height: 44px;
+  line-height: 1.2;
+}
+.ko-intro input[type='checkbox'],
+.book .ko-settings input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: none;
+  accent-color: #176a50;
+}
+.ph-shell .ko-intro button,
+.book button.ko-primary {
+  border: 1px solid #25644e;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 14px;
+}
+.book .ko-primary,
+.ph-shell .ko-primary {
+  background: #174933;
+  color: white;
+}
+.book button.ko-topic {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+}
+.ko-topic strong {
+  display: block;
+  font-size: 16px;
+}
+.ko-tabs,
+.ko-levels {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 6px 0 14px;
+}
+.book .ko-levels button {
+  text-transform: capitalize;
+}
+.book button[aria-pressed='true'] {
+  color: white;
+  background: #264e6d;
+}
+.book .ko-clock {
+  color: #882917;
+  font-size: 14px;
+  font-weight: bold;
+  margin: 6px 0;
+}
+.ko-hint:has(+ .ph-stage [data-browsing='true']) {
+  display: none;
+}
+.ph-controller:has([data-highlight='draw']) [data-testid='draw'],
+.ph-controller:has([data-highlight='buy']) [data-testid='buy'],
+.ph-controller:has([data-highlight='drill']) [data-testid='drill'],
+.ph-controller:has([data-highlight='pipe']) [data-testid='pipe'],
+.ph-controller:has([data-highlight='continue']) [data-testid='continue'],
+.ph-controller:has([data-highlight='bid']) [data-testid='bid'],
+.ph-controller:has([data-highlight='pay-fine']) [data-testid='pay-fine'],
+.ph-controller:has([data-highlight='declare-1']) [data-testid^='declare-'],
+.ph-controller:has([data-highlight='fire']) [data-testid='fire'] {
+  outline: 3px solid #da8c13;
+  outline-offset: 2px;
+}
+@media (max-height: 620px) {
+  .ph-shell .ko-intro-body {
+    max-height: 72px;
+  }
+  .ph-shell .ko-hint {
+    max-height: 55px;
+    overflow: auto;
+  }
+}

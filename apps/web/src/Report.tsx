@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined, Play } from 'lu
 import { ordinal, colours, wellValue, pipePrice } from '@king/config'
 import type { Frame, Seat, Snapshot, Standing } from '@king/protocol'
 import { GameReplay } from './GameReplay'
+import { marks as symbol, reasonLabels } from './PlayerKey'
 import { leave } from './session'
 import './report.css'
 
@@ -13,9 +14,29 @@ export const useReport = create<{ visible: boolean; open: () => void; close: () 
   close: () => set({ visible: false }),
 }))
 const cash = (v: number) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US')
-const compact = (n: number) => (Math.abs(n) >= 1000 ? n / 1000 + 'k' : String(n))
-const line = { red: '', blue: '9 4', yellow: '3 4', white: '12 4 2 4' }
-const symbol = { red: '●', blue: '◆', yellow: '▲', white: '■' }
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format
+const line: Record<Seat['colour'], string> = {
+  red: '',
+  blue: '9 4',
+  yellow: '3 4',
+  white: '12 4 2 4',
+  green: '7 3 7 6',
+  purple: '4 2 2 2',
+  orange: '17 5',
+  teal: '2 3',
+  pink: '5 6',
+  charcoal: '2 4 9 4 2 4',
+  lime: '12 4 6 4',
+  sky: '8 2 3 2 3 2',
+}
+const graphInk = {
+  ...colours,
+  green: '#6dda85',
+  teal: '#2ac7be',
+  charcoal: '#bbb7d0',
+  purple: '#ba95ff',
+  blue: '#699fea',
+}
 const metrics = {
   worth: 'Net worth',
   cash: 'Cash held',
@@ -47,17 +68,18 @@ function Graph({
     }
   })
   const all = data.flatMap((d) => d.values)
-  const min = Math.min(0, ...all),
-    max = Math.max(1000, ...all)
+  const min = all.reduce((a, b) => Math.min(a, b), 0),
+    max = all.reduce((a, b) => Math.max(a, b), 1000)
   // Give each turn equal width. Actions within one turn retain their order.
   const counts = new Map<number, number>()
   for (const f of history) counts.set(f.turn, (counts.get(f.turn) ?? 0) + 1)
   const turns = [...counts.keys()]
   const stepWidth = 430 / turns.length
+  const ranks = new Map(turns.map((turn, i) => [turn, i]))
   let index = 0
   const positions = history.map((f, i) => {
     index = history[i - 1]?.turn === f.turn ? index + 1 : 0
-    return 58 + stepWidth * (turns.indexOf(f.turn) + (index + 0.5) / counts.get(f.turn)!)
+    return 58 + stepWidth * (ranks.get(f.turn)! + (index + 0.5) / counts.get(f.turn)!)
   })
   const y = (v: number) => 126 - (108 * (v - min)) / (max - min)
   return (
@@ -85,7 +107,7 @@ function Graph({
         )}
         {history.map(
           (f, i) =>
-            /won plot|declared bankruptcy/.test(f.event) && (
+            /won plot|declared bankruptcy|went bankrupt/.test(f.event) && (
               <text key={i} textAnchor="middle" x={positions[i]} y="13">
                 {f.event.includes('won plot') ? '★' : '×'}
                 <title>{f.event}</title>
@@ -93,10 +115,10 @@ function Graph({
             ),
         )}
         {data.map(({ p, values }) => (
-          <g key={p.id} stroke={colours[p.colour]} fill={colours[p.colour]}>
+          <g key={p.id} stroke={graphInk[p.colour]} fill={graphInk[p.colour]}>
             <title>{p.name}</title>
             <polyline
-              strokeWidth="3"
+              strokeWidth={players.length > 6 ? 2 : 3}
               fill="none"
               strokeLinejoin="round"
               strokeDasharray={line[p.colour]}
@@ -175,7 +197,11 @@ export function Report({ room }: { room: Snapshot }) {
   const [watching, setWatching] = useState(false)
   if (watching)
     return (
-      <GameReplay replay={{ seats: room.seats, history }} exit={() => setWatching(false)} back="Results" />
+      <GameReplay
+        replay={{ seats: room.seats, history, plotCount: room.plotCount }}
+        exit={() => setWatching(false)}
+        back="Results"
+      />
     )
   const names = (ids: string[]) =>
     room.seats
@@ -187,7 +213,7 @@ export function Report({ room }: { room: Snapshot }) {
   return (
     <div className="report">
       <p className="report-kicker">
-        {report.reason === 'bank' ? 'Bank exhausted' : 'Last solvent company'} · {room.turn} turns
+        {reasonLabels[report.reason]} · {room.turn} {room.turn === 1 ? 'turn' : 'turns'}
       </p>
       <h3>
         {names(report.winners)} {report.winners.length === 1 ? 'wins' : 'tie'}
@@ -246,7 +272,7 @@ export function Report({ room }: { room: Snapshot }) {
           ))}
       </div>
       <div className="selectors">
-        {room.seats.map((s) => (
+        {room.seats.map((s, i) => (
           <button
             key={s.id}
             aria-pressed={!filter.includes(s.id)}
@@ -255,12 +281,13 @@ export function Report({ room }: { room: Snapshot }) {
               setFilter(filter.includes(s.id) ? filter.filter((i) => i !== s.id) : [...filter, s.id])
             }
           >
-            <span style={{ color: colours[s.colour] }}>
+            <span style={{ color: graphInk[s.colour] }}>
               {symbol[s.colour]}{' '}
               <svg width="28" height="6">
                 <path d="M0 3H28" strokeWidth="3" stroke="currentColor" strokeDasharray={line[s.colour]} />
               </svg>
             </span>{' '}
+            {room.seats.length > 4 && i + 1 + ' · '}
             {s.name}
           </button>
         ))}

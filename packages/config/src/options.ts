@@ -357,9 +357,12 @@ export function victoryLabel(c: GameConfig) {
   return {
     classic: 'Last solvent company or highest score when the bank empties',
     solvent: 'Last solvent company (bank exhaustion still ends play)',
-    rounds: 'Highest net worth after ' + c.target + ' rounds',
-    minutes: 'Highest net worth at the end of the round after ' + c.target + ' minutes',
+    rounds: 'Highest net worth after ' + c.target + (c.target === 1 ? ' round' : ' rounds'),
+    minutes:
+      'Highest net worth at the end of the round after ' +
+      c.target +
+      (c.target === 1 ? ' minute' : ' minutes'),
     worth: 'First to ' + dollars(c.target) + ' net worth',
-    production: 'First to ' + c.target + ' producing wells',
+    production: 'First to ' + c.target + (c.target === 1 ? ' producing well' : ' producing wells'),
   }[c.victory]
 }

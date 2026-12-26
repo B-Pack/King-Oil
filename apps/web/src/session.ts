@@ -1,3 +1,4 @@
+import { costPrompt, helpScope, preferences, standard } from './assistance'
 import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
@@ -179,6 +180,11 @@ export function resume(session: Session) {
 export async function send(action: Action) {
   const { room, connected, busy } = state()
   if (!room || room.viewer || !connected || busy) return false
+  const seat = state().seatId
+  if (seat && preferences(room.config ?? standard, helpScope(room, seat)).confirm) {
+    const prompt = costPrompt(room, action, seat)
+    if (prompt && !window.confirm(prompt)) return false
+  }
   update({ busy: true, error: '' })
   // getRandomValues works over a plain LAN origin, unlike randomUUID.
   const id = crypto.getRandomValues(new Uint32Array(4)).join('-')

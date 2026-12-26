@@ -1,3 +1,4 @@
+import { technology } from './planning'
 import { useState, useEffect, useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, Flame, X } from 'lucide-react'
 import {
@@ -9,7 +10,7 @@ import {
   openSites,
   owner,
   plotOfSite,
-  plots,
+  boardFor,
   wells,
 } from '@king/config'
 import type { Hold, Preview, Snapshot, Strike } from '@king/protocol'
@@ -219,7 +220,10 @@ export function CardTurn({ room, me, act, disabled, navigate }: Controls) {
       {last && !declaring && <Result compact room={room} strike={last} />}
       {drawing ? (
         <>
-          <p>Before drawing, you can trade land or lay pipelines.</p>
+          <p>
+            Before drawing, you can trade land or lay pipelines.
+            {room.config?.surveys && ' Open Properties for a geological survey.'}
+          </p>
           <button
             className="ph-action"
             data-testid="draw"
@@ -292,9 +296,12 @@ export function Selector({ room, me, act, preview, disabled, trade, in3D }: Tabl
   const lastPlot = previous && plotOfSite(previous.siteId)
   const current = focus ?? (lastPlot && available.includes(lastPlot) ? lastPlot : available[0])
   const choices: NonNullable<Preview>[] = buying
-    ? plots.filter((p) => !owner(room, p.id) && !room.closed.includes(p.id)).map((p) => ({ plot: p.id }))
+    ? boardFor(room)
+        .plots.filter((p) => !owner(room, p.id) && !room.closed.includes(p.id))
+        .map((p) => ({ plot: p.id }))
     : open.filter((s) => s.plot === current).map((s) => ({ plot: s.plot, siteId: s.id }))
-  const price = buying && selected ? plotOf(selected.plot).price : 0
+  const discount = technology(room, me)
+  const price = buying && selected ? plotOf(selected.plot, room).price : 0
   const short = price > (me.cash ?? 0)
   const last = room.strikes.at(-1)
   const choose = (p: Preview) => {
@@ -393,7 +400,10 @@ export function Selector({ room, me, act, preview, disabled, trade, in3D }: Tabl
                     : optional
                       ? 'One property allowed'
                       : 'Highest unique price goes first'
-                  : 'Cost ' + money(drillPrice.shallow) + '–' + money(drillPrice.deep)}
+                  : 'Cost ' +
+                    money(Math.max(0, drillPrice.shallow - discount)) +
+                    '–' +
+                    money(Math.max(0, drillPrice.deep - discount))}
               </small>
             </div>
             <button onClick={() => cycle(1)} disabled={disabled} aria-label="Next choice">
@@ -403,7 +413,7 @@ export function Selector({ room, me, act, preview, disabled, trade, in3D }: Tabl
           {short && (
             <p className="ph-loss">You need {money(price - (me.cash ?? 0))} more to buy this plot.</p>
           )}
-          {!buying && (me.cash ?? 0) < drillPrice.deep && (
+          {!buying && (me.cash ?? 0) < drillPrice.deep - discount && (
             <p className="ph-loss">A drill could cost more than your remaining cash.</p>
           )}
           <div className="ph-confirm">

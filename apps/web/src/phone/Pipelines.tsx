@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { canPipe, capacity, owner, pipePrice, pipeRates, plots, routes, wells } from '@king/config'
+import { canPipe, capacity, owner, pipePrice, pipeRates, boardFor, routes, wells } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { FieldMap } from './Map'
 import { type Controls, type Panel, Intro, money, tradingPhase } from './shared'
@@ -106,7 +106,7 @@ export function Pipelines({ room, me, act, disabled }: Controls) {
   const [destination, setDestination] = useState<number>()
   const allowed = tradingPhase({ room, me }) && room.phase !== 'debt'
   const eligible = me.plots
-    .map((id) => ({ id, targets: plots.filter((p) => canPipe(room, id, p.id)) }))
+    .map((id) => ({ id, targets: boardFor(room).plots.filter((p) => canPipe(room, id, p.id)) }))
     .filter((p) => p.targets.length)
   const origin = eligible.find((p) => p.id === source) ?? eligible[0]
   const from = origin?.id

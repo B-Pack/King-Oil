@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Bot } from 'lucide-react'
-import { bands, colours, fireLoss, plots, plotOfSite, sites, wells } from '@king/config'
+import { bands, colours, fireLoss, boardFor, plotOfSite, wells } from '@king/config'
 import type { Action, Auction, Difficulty, Seat, Snapshot, Strike } from '@king/protocol'
 import type { ScreenProps } from '../contract'
+import { marks as symbols } from '../PlayerKey'
 
 export type Tab = 'Company' | 'Wildcat' | 'Drilling' | 'Properties' | 'Pipelines' | 'Bank'
 export type Panel = { room: Snapshot; me: Seat }
@@ -21,8 +22,8 @@ const currency = new Intl.NumberFormat('en-US', {
 export const money = (amount: number | null) => (amount == null ? 'Private' : currency.format(amount))
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
 export const player = (room: Snapshot, id: string | null) => room.seats.find((s) => s.id === id)
-export const plotOf = (id: number) => plots.find((p) => p.id === id)!
-export const holesOf = (plot: number) => sites.filter((s) => s.plot === plot)
+export const plotOf = (id: number, room: Snapshot) => boardFor(room).plots[id - 1]
+export const holesOf = (plot: number, room: Snapshot) => boardFor(room).sites.filter((s) => s.plot === plot)
 export const wellCount = (room: Snapshot, seat: Seat) =>
   seat.plots.reduce((sum, plot) => sum + wells(room, plot), 0)
 export const watchingPhase: Record<Snapshot['phase'], string> = {
@@ -53,7 +54,7 @@ export const isProducing = (strike: Pick<Strike, 'outcome' | 'capped'>) =>
 export function counts(room: Snapshot, plot: number) {
   const drilled = room.strikes.filter((s) => plotOfSite(s.siteId) === plot).length
   const producing = wells(room, plot)
-  return { producing, capped: drilled - producing, open: holesOf(plot).length - drilled }
+  return { producing, capped: drilled - producing, open: holesOf(plot, room).length - drilled }
 }
 export const tradingPhase = ({ room, me }: Panel) =>
   room.active === me.id &&
@@ -61,7 +62,6 @@ export const tradingPhase = ({ room, me }: Panel) =>
   !room.hold &&
   ['draw', 'declare', 'drill', 'purchase', 'end', 'debt'].includes(room.phase)
 
-const symbols = { red: '●', blue: '◆', yellow: '▲', white: '■' }
 const results = { shallow: 'Shallow oil', medium: 'Medium oil', deep: 'Deep oil', dry: 'Dry hole' }
 export const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 export const computerLabel = (bot: Difficulty) => 'Computer · ' + difficulties[bot]

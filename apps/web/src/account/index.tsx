@@ -1,3 +1,4 @@
+import { reasonLabels } from '../PlayerKey'
 import Social from './Social'
 import Providers from './Providers'
 import { Games } from './Games'
@@ -28,7 +29,7 @@ type Result = {
   turns: number
   solo: boolean
   drilling: string
-  reason: 'bank' | 'solvent'
+  reason: keyof typeof reasonLabels
   score: number | null
 }
 type History = { email: string; games: Result[]; next?: number }
@@ -97,8 +98,7 @@ function GameResult({ game, replay }: { game: Result; replay: (id: number) => vo
           {game.company && <strong>{game.company}</strong>}
           <p>{game.score === null ? 'Bankrupt' : 'Net worth $' + game.score.toLocaleString('en-US')}</p>
           <p>
-            {game.reason === 'bank' ? 'Bank emptied' : 'Last solvent player'} · {game.turns}{' '}
-            {game.turns === 1 ? 'turn' : 'turns'}
+            {reasonLabels[game.reason]} · {game.turns} {game.turns === 1 ? 'turn' : 'turns'}
           </p>
           <p>
             Drilling ·{' '}
