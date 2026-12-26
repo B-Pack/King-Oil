@@ -4,10 +4,10 @@ import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Accounts } from './accounts'
 import { digest } from './accountAuth'
-import { resolveDrill } from './drilling'
+import { dice, drillFor, regionalSettings, type Settings } from './regions'
 import { mapRevision } from '@king/config'
 import { apply, host, openRoom, RuleError, upgrade, type Game, type Move, type Posting } from '@king/engine'
-import type { Access, Category, Command, LedgerRow, Difficulty } from '@king/protocol'
+import type { Access, Category, Command, LedgerRow } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
 export interface Session {
@@ -25,21 +25,24 @@ const invitation = (length: number) =>
 const ttl = 7 * 24 * 60 * 60 * 1000
 
 export function nextDeadline(game: Game) {
-  if (game.passPlay?.locked || game.paused || game.phase === 'finished' || game.phase === 'lobby') return
-  if (game.phase === 'auction' && !game.hold) return game.auction?.deadline
-  if (game.inactivity) return game.idleDeadline
+  if (game.paused || game.phase === 'finished' || game.phase === 'lobby') return
+  if (game.phase === 'auction' && !game.hold)
+    return game.passPlay?.locked ? undefined : game.auction?.deadline
+  return game.idleDeadline
 }
 
-function context(at: number, connected: ReadonlySet<string>, settings: number[], level?: Difficulty) {
+function context(
+  at: number,
+  connected: ReadonlySet<string>,
+  settings: Settings,
+  game?: Pick<Game, 'drilling' | 'revision'>,
+) {
   return {
     at,
     connected,
     newSeatId: randomUUID,
-    random: (upperExclusive: number) => randomInt(upperExclusive),
-    drill({ ring, slot }: { ring: number; slot: number }) {
-      const outcome = resolveDrill({ ring, slot }, settings, level)
-      return { outcome, cost: discs.costs[outcome] }
-    },
+    random: dice(settings, 'action-' + (game?.revision ?? 0)),
+    drill: drillFor(settings, game?.drilling),
   }
 }
 
@@ -57,6 +60,8 @@ export class Store {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = FULL;
       PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS seed_namespace (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL) STRICT;
+      INSERT OR IGNORE INTO seed_namespace VALUES(1,hex(randomblob(32)));
       CREATE TABLE IF NOT EXISTS rooms (
         code TEXT PRIMARY KEY, snapshot TEXT NOT NULL, settings TEXT NOT NULL,
         simulation TEXT NOT NULL, map_revision TEXT NOT NULL, touched INTEGER NOT NULL
@@ -133,8 +138,12 @@ export class Store {
       throw new RuleError('This save needs its original board version.')
     return {
       game: upgrade(JSON.parse(String(row.snapshot)) as Game),
-      settings: JSON.parse(String(row.settings)) as number[],
+      settings: JSON.parse(String(row.settings)) as Settings,
     }
+  }
+
+  computerRandom(code: string, revision: number) {
+    return dice(this.load(code).settings, 'strategy-' + revision)
   }
 
   read(code: string) {
@@ -188,7 +197,7 @@ export class Store {
       if (deadline === undefined || at < deadline) return { game, settled: false }
       const action =
         game.auction && !game.hold ? ({ type: 'expire' } as const) : ({ type: 'timeout' } as const)
-      const result = apply(game, 'system', action, context(at, connected, settings, game.drilling))
+      const result = apply(game, 'system', action, context(at, connected, settings, game))
       this.record(
         result.game,
         result.entries,
@@ -336,8 +345,11 @@ export class Store {
         do {
           code = invitation(6)
         } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
-        const settings = discs.newSettings()
-        const opening = openRoom(code, request.publicCash)
+        const opening = openRoom(code, request.publicCash, request.setup?.config)
+        const key = request.setup?.seed
+          ? String(this.db.prepare('SELECT value FROM seed_namespace').get()!.value)
+          : undefined
+        const settings = regionalSettings(opening.game.plotCount ?? 18, request.setup?.seed, key)
         game = opening.game
         if (request.type === 'solo') {
           game.solo = true
@@ -347,7 +359,7 @@ export class Store {
         this.db
           .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
           .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
-        commit(host, request, opening)
+        commit(host, { ...request, setup: undefined }, opening)
         if (request.type === 'passPlay') {
           const seats = request.players.map(() => randomUUID())
           const ctx = context(at, new Set(seats), settings)
@@ -385,7 +397,10 @@ export class Store {
   command({ code, actor }: Session, command: Command, connected: ReadonlySet<string>) {
     return this.transaction(() => {
       const { game, settings } = this.load(code)
-      const payload = JSON.stringify(command.action)
+      const payload =
+        command.action.type === 'maxBid'
+          ? digest(JSON.stringify(command.action))
+          : JSON.stringify(command.action)
       const prior = this.db
         .prepare('SELECT revision, action FROM events WHERE room = ? AND actor = ? AND action_id = ?')
         .get(code, actor, command.id)
@@ -402,7 +417,7 @@ export class Store {
       // Receipt IDs remain scoped to the device after a handoff, so retrying a
       // successful action can never submit it again as the next player.
       const acting = actor === sharedDevice && game.passPlay ? game.passPlay.seat : actor
-      const result = apply(game, acting, command.action, context(at, connected, settings, game.drilling))
+      const result = apply(game, acting, command.action, context(at, connected, settings, game))
       if (command.action.type === 'remove')
         this.db
           .prepare('DELETE FROM credentials WHERE room = ? AND actor = ?')

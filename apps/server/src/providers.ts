@@ -301,6 +301,7 @@ export function mountProviders(
     const address = allowed(req)
     res.json({
       passPlay: true,
+      expansion: true,
       google: !!address && enabled.google,
       steam: !!address && enabled.steam,
       discovery: !!address && discovery,
