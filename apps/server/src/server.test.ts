@@ -1282,3 +1282,115 @@ it('rejects handoff commands on ordinary tables and invalid shared rosters', asy
     expect(reply.ok).toBe(false)
   }
 })
+
+it('runs a 12-controller Frontier table through a private survey, restart, drill and 11-bidder bankruptcy', async () => {
+  const { playerColours } = await import('@king/protocol')
+  const { presetConfig, boardFor } = await import('@king/config')
+  const config = {
+    ...presetConfig('sandbox'),
+    surveys: true,
+    autoBid: true,
+    density: 'frontier' as const,
+    auctionSeconds: 90,
+  }
+  const tv = await enter({
+    type: 'create',
+    publicCash: false,
+    setup: { config, seed: 'private-geology-529' },
+  })
+  const { code } = tv.room
+  const humans: Player[] = []
+  for (const colour of playerColours)
+    humans.push(await enter({ type: 'join', colour, name: 'Company ' + colour, code }))
+  expect(
+    (await client().emitWithAck('access', { type: 'join', colour: 'red', name: 'Extra', code })).ok,
+  ).toBe(false)
+  const first = await startPlay(humans[0], humans)
+  let room = await move(first, { type: 'continue' })
+  const secrets =
+    /"(seed|key|deckOrder|settings|cursor|regions|masks|privateSurveys|maxBids|history|queue|roundRemaining)"|private-geology-529/
+  expect(JSON.stringify(room)).not.toMatch(secrets)
+  expect(saved(code).deck.length).toBe(96)
+  expect(room).toMatchObject({ plotCount: 81, bank: 1116000 })
+  const current = () => humans.find((p) => p.seatId === room.active)!
+  for (let i = 0; i < 12; i++) {
+    const p = current()
+    room = await move(p, { type: 'buy', plot: 81 - i })
+    room = await move(p, { type: 'continue' })
+  }
+  const driller = current()
+  const plot = room.seats.find((s) => s.id === driller.seatId)!.plots[0]
+  room = await move(driller, { type: 'survey', plot })
+  expect(room.surveys).toMatchObject([{ plot }])
+  expect((await sync(tv)).surveys).toBeUndefined()
+  const viewer = await client().emitWithAck('access', { type: 'watch', code: tv.room.watchCode! })
+  expect(viewer.ok && viewer.snapshot?.surveys).toBeUndefined()
+  expect(JSON.stringify(viewer)).not.toMatch(secrets)
+  const other = humans.find((h) => h !== driller)!
+  expect((await sync(other)).surveys).toBeUndefined()
+  expect(other.room.seats.filter((s) => s.cash !== null)).toHaveLength(1)
+  for (const socket of clients) socket.disconnect()
+  const before = saved(code)
+  const settings = database((db) => db.prepare('SELECT settings FROM rooms WHERE code=?').get(code)!.settings)
+  await server.close()
+  await start()
+  for (const [i, p] of humans.entries()) humans[i] = await enter({ type: 'resume', code, token: p.token! })
+  expect(saved(code)).toEqual(before)
+  const again = current()
+  expect(again.room.surveys).toEqual(room.surveys)
+  expect(database((db) => db.prepare('SELECT settings FROM rooms WHERE code=?').get(code)!.settings)).toEqual(
+    settings,
+  )
+  const patch = (g: Game) =>
+    database((db) => db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(g), code))
+  const index = before.deck.findIndex((c) => c.kind === 'royalty')
+  ;[before.deck[0], before.deck[index]] = [before.deck[index], before.deck[0]]
+  patch(before)
+  await move(again, { type: 'draw' })
+  await move(again, { type: 'continue' })
+  await move(again, { type: 'declare', count: 1 })
+  const site = boardFor(room).sites.find((s) => s.plot === plot)!
+  const outcome = discs.drill(site, JSON.parse(String(settings)).regions[site.region!])
+  room = await move(again, { type: 'drill', siteId: site.id })
+  expect(room.strikes.at(-1)).toMatchObject({ siteId: site.id, outcome })
+  await move(again, { type: 'continue' })
+  const g = saved(code)
+  g.phase = 'debt'
+  g.debt = { to: 'bank', amount: 100000, plot, category: 'drill' }
+  patch(g)
+  room = await move(again, { type: 'bankrupt' })
+  const bidder = () => humans.find((p) => p.seatId === room.auction!.bidder)!
+  const winner = bidder()
+  room = await move(winner, { type: 'maxBid', amount: 5500 })
+  expect(room.maxBid).toBe(5500)
+  expect(room.auction?.bid).toBe(500)
+  expect((await sync(bidder())).maxBid).toBeUndefined()
+  for (let i = 0; i < 10; i++) room = await move(bidder(), { type: 'pass' })
+  expect(room.hold?.kind).toBe('lot')
+  expect((await sync(winner)).seats.find((s) => s.id === winner.seatId)!.plots).toContain(plot)
+  const end = saved(code)
+  expect(end.bank + end.seats.reduce((v, s) => v + s.cash, 0)).toBe(2076000)
+  expect(winner.room.ledger.filter((r) => r.category === 'auction').map((s) => s.amount)).toEqual([-500])
+}, 60000)
+
+it('keeps regional test seeds private and reproducible inside one installation', async () => {
+  const { presetConfig } = await import('@king/config')
+  const config = presetConfig('expanded')
+  const game = (seed: string) => enter({ ...solo, bots: Array(11).fill('easy'), setup: { seed, config } })
+  const a = await game('same'),
+    b = await game('same'),
+    c = await game('different')
+  const lookup = (p: Player) =>
+    database((db) => db.prepare('SELECT settings FROM rooms WHERE code=?').get(p.room.code)!.settings)
+  expect(lookup(a)).toEqual(lookup(b))
+  expect(lookup(a)).not.toEqual(lookup(c))
+  expect(saved(a.room.code).deck).toEqual(saved(b.room.code).deck)
+  expect(a.room.seats).toHaveLength(12)
+  expect(new Set(a.room.seats.map((s) => s.colour)).size).toBe(12)
+  expect(a.room.plotCount).toBe(54)
+  expect(a.room).not.toHaveProperty('seed')
+  expect(a.room.config).not.toHaveProperty('seed')
+  expect(a.room).not.toHaveProperty('deck')
+  expect(typeof a.room.odds).toBe('number')
+  expect(a.room.odds).toBe(b.room.odds)
+}, 15000)

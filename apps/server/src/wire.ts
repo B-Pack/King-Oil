@@ -125,6 +125,7 @@ export function snapshot(
   connected: ReadonlySet<string>,
   ledger: LedgerRow[],
   viewers: number,
+  includeOdds = true,
 ): Snapshot {
   const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
   const finished = phase === 'finished' && !game.hold
@@ -144,7 +145,7 @@ export function snapshot(
     surveys: game.privateSurveys?.[actor],
     maxBid: game.maxBids?.[actor],
     drilling: game.drilling ?? 'hard',
-    odds: oilOdds(game),
+    odds: includeOdds ? oilOdds(game) : undefined,
     inactivity: game.inactivity,
     idleDeadline: game.idleDeadline,
     idlePausedAt: game.idlePausedAt,
