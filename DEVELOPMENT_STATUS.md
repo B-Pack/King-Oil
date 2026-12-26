@@ -1,13 +1,18 @@
 # Development status
 
-## Configurable expansion · development
+## Configurable expansion · v0.6.0 local review
 
-Branch `expansion` follows merged PR #7. No deployment. See [audit and design](docs/EXPANSION.md).
+Branch `expansion` follows PR #7 at `6541166`. This work is local. No release tag, public deployment, or infrastructure changes. Historical release notes below describe their respective builds.
 
-1. Baseline audited. The specification and engine agree on 18 plots, 169 sockets and 7 purchase permissions in 32 cards. Protocol supports 12 colours, seats, expanded settings and per-seat private information.
-2. Connected geometry, independent regional rotations, reproducible server-only seeds and public odds are in place. Board screens and integration checks in progress.
-3. Scaled finite opening funds and strict configuration limits implemented. Verify reconciled postings through play.
-4. Deck registry, independent event controls, deterministic scaling and purchase allocation implemented. The three configuration tests pass for all 11 player counts. Engine and client integration in progress.
+1. **Multiplayer audit.** Verified 18 properties, 169 holes and a 32-card deck with seven land opportunities against the existing implementation, owner schedule and visible references. [Inventory and ambiguities](docs/EXPANSION.md). Added 12 numbered seats, colours, authentication, connection recovery and projection tests.
+2. **Board.** [Connected fields](docs/EXPANDED_BOARD.md) cover 7–81 properties, 4 density presets and regional disc rotations. Both layouts support focus, filters and a reset. Replays carry the original field size.
+3. **Economy.** The server validates the capacity, funds the participating seats, retires unused opening float and reconciles the locked supply in play. Original prices and finite-bank settlement remain in force.
+4. **Cards.** Versioned configuration, deterministic allocation, purchase overrides and ten optional events use [shared rules](docs/EXPANDED_ENGINE.md). Paid surveys are private. Production modifiers require the market.
+5. **Setup.** Host, solo and shared-device setup accept presets, local saves, validated JSON, seed, capacity, live projections, warnings and a public summary. Changes to field, deck and economy apply before room creation.
+6. **Pacing and scoring.** Sequential turns, optional fixed deadlines, private maximum bids, revalidated plans, round/time boundaries and score targets are implemented. Negotiated lines, acquisitions, refineries, teams and simultaneous rounds remain disabled and planned.
+7. **Assistance.** Skippable introduction, reference, searchable rules, contextual tips, confirmations and per-device preferences share the projected game data. Help never changes a deadline.
+8. **Playtesting.** The headless runner uses engine transitions and public computer inputs. [Balance report](docs/BALANCE.md) covers the matrix, paired 12-player runs and isolated events. No Classic defaults were changed by simulations.
+9. **Regression.** In progress. Recheck the full browser suite and offline bundle after the final assistance and pacing changes. See [test history](docs/TESTING.md).
 
 ## Milestone 7 · v0.5.0 review
 

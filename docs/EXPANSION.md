@@ -27,3 +27,34 @@ Automatic boards round 18 × seats / 4 × density to the nearest property, halve
 Scaled decks contain eight cards per player. Apply largest remainders to drilling maxima (1, 2, 3, 4, fire), then to individual printed variants in each group. Resolve ties in inventory order. Custom quantities replace this allocation. Add enabled experimental events, then round the requested purchase count half up across the final deck. Flip only royalty permissions, spreading changes evenly through the eligible printed order. Fire, depletion and expansion events never gain land sales. Counts and payment/allowance combinations stay fixed. The lobby reports rounding and unreachable targets. Draw without replacement until empty by default. The alternate shuffle option samples with replacement.
 
 Each complete geological region uses the same three physical disc approximations, rotated independently. Public odds weight independently conditioned estimates by unspent sockets and never read a room's rotations. Optional test seeds use separate server-only random streams for regions, actions and computer decisions. A private SQLite namespace makes results repeatable within the same installation without exposing rotations from a public seed. Repeating seeds permits learning from prior games. Use fresh unseeded tables for competitive play. Credentials and invitations always use fresh system randomness.
+
+## Setting up a table
+
+Open **Game options** on the home screen, in solo setup or in pass & play. Apply the settings before creating the room. Each person joining a hosted game can use a phone or a desktop browser. A player can sign in or use a guest seat. The TV and other viewers do not consume seats. In a hosted lobby, choose the computer seats and check the actual preview before starting. In solo play choose the opponents directly. A local shared game uses human seats.
+
+| Preset | Settings |
+| --- | --- |
+| Classic | 2–4 seats. Fixed field, money, deck, sequential rules and scoring. |
+| Expanded | 2–12 seats. Automatic field, supply and deck. Optional overrides, clocks, planning, maximum bids and scoring. |
+| Oil Tycoon | Expanded defaults with experimental events, market modifiers and surveys available to opt in. |
+| Custom Sandbox | Same underlying settings and optional experiments as Tycoon. Start from a saved configuration or adjust any supported value. |
+
+The default density and economy multiplier is 1. Crowded and Tight use 0.75, Spacious and Generous use 1.25, Frontier and Abundant use 1.5. A manual field has 7–81 properties and at least one per seat. A custom supply and starting cash can be set separately. The summary shows opening funds, actual plots and holes, land per player, realized deck percentages and expected opportunities. Expected opportunities use one draw per company per round while solvent, ignoring replacement cycles cut short by the end of play.
+
+In Cards, choose Custom to change the number of each payment and drilling combination, depletion or fire. Income, drilling and land can occur on the same draw, so category percentages overlap. The land selector independently changes the permission flags. The deck needs at least one drilling card and may contain at most 500 cards. The optional experiments have their own count and value controls. Market changes are 1–90%. See [event explanations and scoring](EXPANDED_ENGINE.md).
+
+**Testing & saved presets** stores named versions in this browser, exports JSON and accepts files or pasted JSON. The source of truth for v1 is [GameConfig and GameSetup](../packages/protocol/src/expansion.ts), with strict [validation](../packages/config/src/options.ts). The root object holds `config` with `version: 1` and an optional `seed` beside it. A setup has no room credentials, seat identities, accounts, live board, private surveys or deck order. Roster, individual computer levels, drilling difficulty, cash visibility and the legacy inactivity option are separate room choices. Simulations and diagnostics use the [local command](BALANCE.md) so players cannot inspect the running engine. Unrecognized versions fail without replacing a valid selection. A missing legacy setup preserves the original defaults.
+
+## Player guidance
+
+Rules opens a sheet on phones and a dialog on larger screens. The first introduction can be dismissed immediately or opened again. A timed opening waits until the draw-order reveal is acknowledged. Opening a guide never pauses, restarts or extends a deadline. All rule values and enabled event explanations come from the projected room or public definitions. A controller sees only its own private signals. Mandatory holds, obligations, auction notices and errors work at every assistance level.
+
+Beginner adds expanded explanations, relevant highlights, strategic suggestions and optional purchase confirmations. Standard gives shorter hints and first encounters. Experienced suppresses automatic guidance. Custom allows individual switches and a reset of first encounters. A saved choice takes precedence over host defaults. Preferences are local to the browser, scoped to the seat on a shared device. The [help registry](../apps/web/src/assistance.ts) links the current phase and action to the corresponding rulebook section. It has no access to server state.
+
+When planning is enabled, a player can queue up to six proposed purchases, drills and pipelines in Company. Plans are local, cleared on reload, departure or handoff, and never placed automatically. Each requires explicit confirmation during a legal phase. The server checks the live command under the same permissions, financial limits and revision checks as a manual action.
+
+## Planned modules
+
+The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Negotiated royalties need accepted bilateral terms and settlement on ownership change. Portfolio acquisitions require atomic multi-property settlement. Refineries need regional assets and rules for connected benefits. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
+
+[Server-only proposals](../packages/engine/src/extensions.ts) define separate terms for these changes and the five simultaneous phases. The equal-team layout and combined score helpers are for offline design checks only. Neither they nor the type definitions authorize a command or expose aggregate balances to a browser. Tests reject every planned flag and team victory in v1.

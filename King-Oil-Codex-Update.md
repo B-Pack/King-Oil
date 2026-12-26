@@ -1,7 +1,13 @@
 # King Oil | Complete Codex build brief
 22 December 2026 · Use this document as the project specification. It supersedes earlier prompts and Prairie Empire concept screens.
 
-## Start here
+## Configurable expansion addendum · v0.6.0
+
+The following requirements extend the original brief below. Classic remains the default with 2–4 seats, 18 plots, 169 sockets, the original economy, 32 cards and established victory rules. Expanded, Oil Tycoon and Custom Sandbox use the same server engine with 2–12 seats. Support solo, hosted, phone, desktop and pass-and-play tables. Never disclose the deck order, regional settings, private bids, survey readings or other companies’ private finances to unauthorized seats.
+
+The [inventory, defaults, allocation and setup rules](docs/EXPANSION.md), [field design](docs/EXPANDED_BOARD.md) and [settlement and event rules](docs/EXPANDED_ENGINE.md) specify these modes. Derive the field, funding and draw pile from the starting roster. Lock them at start. Retain server validation on every action, including queued intentions. Offer persistent, optional help and a current table summary on both layouts. Help never extends a timer. The [playtesting method](docs/BALANCE.md) and [verification report](docs/TESTING.md) cover expanded behavior. Future modules remain unavailable until their dependencies and tests are complete.
+
+## Original build brief
 
 Build a browser-based 3D tabletop adaptation using the supplied King Oil materials, with a TV board and smartphone controllers for 2–4 players. Start by inspecting the repository and AGENTS.md. Preserve existing work. Implement milestone 1, run the checks and present a playable local build with screenshots for visual review before expanding. Keep production deployment separate until authorized. Use the supplied module unchanged as a baseline. Log any rule decisions in docs/GAME_DESIGN.md. Owner-confirmed rules here take priority over sample UI, images and external summaries.
 
