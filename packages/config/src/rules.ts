@@ -41,7 +41,7 @@ type Board = Pick<Snapshot, 'strikes' | 'pipes' | 'plotCount' | 'modifiers'> & {
 export function owner<T extends Holdings>(room: { seats: T[] }, plot: number) {
   return room.seats.find((s) => s.plots.includes(plot))
 }
-export const plotOfSite = (id: string) => Number(id.split('-')[0])
+export const plotOfSite = (id: string) => Number.parseInt(id, 10)
 export const wells = (room: Pick<Board, 'strikes'>, plot: number) =>
   room.strikes.filter((s) => !s.capped && s.outcome !== 'dry' && plotOfSite(s.siteId) === plot).length
 export function openSites(
@@ -60,6 +60,13 @@ export function openSites(
 
 export function routes(room: Board, transfer?: { plot: number; buyer: string }) {
   const who = (plot: number) => (transfer?.plot === plot ? transfer.buyer : owner(room, plot)?.id)
+  const production = new Map<number, number>()
+  if (room.pipes.length)
+    for (const s of room.strikes)
+      if (!s.capped && s.outcome !== 'dry') {
+        const plot = plotOfSite(s.siteId)
+        production.set(plot, (production.get(plot) ?? 0) + 1)
+      }
   const grouped = new Map<string, { from: number; to: number; count: number }>()
   for (const { from, to } of room.pipes) {
     const key = from + '-' + to
@@ -73,7 +80,7 @@ export function routes(room: Board, transfer?: { plot: number; buyer: string }) 
     if (!source || !target) return []
     const idle = source === target,
       rate = idle ? 0 : pipeRates[count],
-      n = wells(room, to)
+      n = production.get(to) ?? 0
     return [{ from, to, count, rate, wells: n, amount: n * rate, idle, source, target }]
   })
 }

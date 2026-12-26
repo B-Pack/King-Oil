@@ -11,7 +11,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { sites, rim } from '@king/config'
+import { sites, rim, type BoardMap } from '@king/config'
 import { makeArt } from './art'
 import { cover, floor, insert, shell, table, TAU, wellSocket } from './mould'
 
@@ -101,18 +101,18 @@ function title() {
   return texture(ctx.canvas)
 }
 
-function Sockets() {
+export function Sockets({ sites: socketsOnMap = sites }: { sites?: BoardMap['sites'] }) {
   const sockets = useRef<InstancedMesh>(null)
   const socket = useMemo(wellSocket, [])
   useEffect(() => () => socket.dispose(), [socket])
   useLayoutEffect(() => {
     const mesh = sockets.current!
-    sites.forEach(({ x, y }, i) => mesh.setMatrixAt(i, new Matrix4().makeTranslation(...table(x, y))))
+    socketsOnMap.forEach(({ x, y }, i) => mesh.setMatrixAt(i, new Matrix4().makeTranslation(...table(x, y))))
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
-  }, [])
+  }, [socketsOnMap])
   return (
-    <instancedMesh ref={sockets} args={[socket, undefined, sites.length]}>
+    <instancedMesh ref={sockets} args={[socket, undefined, socketsOnMap.length]}>
       <meshPhongMaterial vertexColors specular="#100e0c" />
     </instancedMesh>
   )
@@ -120,6 +120,30 @@ function Sockets() {
 
 const plastic = { color: '#135238', shininess: 68, specular: '#26332e' }
 const housing = { color: '#0f6346', shininess: 60, specular: '#26312b' }
+export function Lights({ limit = 725 }: { limit?: number }) {
+  return (
+    <>
+      <hemisphereLight args={['#fffdf5', '#deb083', 1.42]} />
+      <directionalLight
+        position={[-600, 1080, 360]}
+        intensity={1.65}
+        color="#fff3dc"
+        castShadow
+        shadow-mapSize={[1536, 1536]}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.5}
+        shadow-camera-left={-limit}
+        shadow-camera-right={limit}
+        shadow-camera-top={limit}
+        shadow-camera-bottom={-limit}
+        shadow-camera-near={Math.max(12, 975 - limit)}
+        shadow-camera-far={1375 + limit}
+      />
+      <directionalLight position={[450, 400, -580]} intensity={1.02} color="#dceeff" />
+    </>
+  )
+}
+
 export const Tabletop = memo(function Tabletop() {
   const parts = useMemo(
     () => ({
@@ -136,23 +160,7 @@ export const Tabletop = memo(function Tabletop() {
 
   return (
     <>
-      <hemisphereLight args={['#fffdf5', '#deb083', 1.42]} />
-      <directionalLight
-        position={[-600, 1080, 360]}
-        intensity={1.65}
-        color="#fff3dc"
-        castShadow
-        shadow-mapSize={[1536, 1536]}
-        shadow-bias={-0.0002}
-        shadow-normalBias={0.5}
-        shadow-camera-left={-725}
-        shadow-camera-right={725}
-        shadow-camera-top={725}
-        shadow-camera-bottom={-725}
-        shadow-camera-near={250}
-        shadow-camera-far={2100}
-      />
-      <directionalLight position={[450, 400, -580]} intensity={1.02} color="#dceeff" />
+      <Lights />
       <mesh position={[0, floor - 0.4, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1230, 1230]} />
         <meshBasicMaterial map={parts.shadow} transparent depthWrite={false} />

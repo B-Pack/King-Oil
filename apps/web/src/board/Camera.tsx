@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { contains, plots, sites } from '@king/config'
+import { contains, boardFor, type BoardMap } from '@king/config'
 import type { BoardProps } from '../contract'
+import { matches, overview, type Search } from './Finder'
 import { floor, half, table } from './mould'
 
 export const fov = 20
@@ -17,11 +18,19 @@ function viewAt(target: Vector3, distance: number, elevation: number, azimuth = 
 
 // Fit both projected edges and the near shoulders of the skirt without
 // changing the perspective when switching between TV aspect ratios.
-function frame(aspect: number, overhead: boolean) {
+function frame(aspect: number, overhead: boolean, map: BoardMap) {
   const elevation = MathUtils.degToRad(overhead ? 89.98 : 62)
   const s = Math.sin(elevation),
     c = Math.cos(elevation)
   const slope = Math.tan(MathUtils.degToRad(fov / 2)) * 0.943
+  if (map.expanded) {
+    // Fit the longer of the two rectangular dimensions, including the
+    // case lip and raised title. Preserve the scale of pieces up close.
+    const side = map.width / 2 + 42,
+      depth = map.height / 2 + 66
+    const distance = Math.max(side / (slope * aspect), (depth * s + 58 * c) / slope) + depth * c + 24
+    return viewAt(new Vector3(0, -15, -12), distance, elevation)
+  }
   const farY = 497 * s + 42 * c,
     nearY = -497 * s + floor * c
   const farZ = -497 * c + 42 * s,
@@ -35,6 +44,8 @@ function frame(aspect: number, overhead: boolean) {
 }
 
 export function Camera({
+  room,
+  search,
   view,
   onSelect,
   animation,
@@ -42,7 +53,9 @@ export function Camera({
   duration,
   now,
   started,
-}: BoardProps & { started: number }) {
+}: BoardProps & { started: number; search: Search }) {
+  const map = boardFor(room)
+  const { width, height, plots, sites } = map
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const { camera, size, invalidate, gl } = useThree()
   const flight = useRef<Flight | null>(null)
@@ -82,13 +95,13 @@ export function Camera({
         .add(target)
       applyPose({ target, eye })
     } else {
-      applyPose(frame(aspect, view.mode === 'overhead'))
+      applyPose(frame(aspect, view.mode === 'overhead', map))
     }
     // Keep panning anchored to the table even when zoomed in.
     function clamp() {
       const { x, z } = control.target
-      const dx = MathUtils.clamp(x, -500, 500) - x,
-        dz = MathUtils.clamp(z, -500, 500) - z
+      const dx = MathUtils.clamp(x, -width / 2, width / 2) - x,
+        dz = MathUtils.clamp(z, -height / 2, height / 2) - z
       control.target.x += dx
       control.target.z += dz
       camera.position.x += dx
@@ -96,7 +109,29 @@ export function Camera({
     }
     control.addEventListener('change', clamp)
     return () => control.removeEventListener('change', clamp)
-  }, [aspect, view.key])
+  }, [aspect, view.key, map])
+
+  // Looking up a plot is entirely local. It never selects a property for
+  // purchase or changes the public preview on the host's table.
+  const lastSearch = useRef(search)
+  useLayoutEffect(() => {
+    if (lastSearch.current === search) return
+    lastSearch.current = search
+    // The camera toolbar just applied its own pose on reset or overhead.
+    if (search === overview) return
+    flight.current = null
+    const target = search.plot && plots[search.plot - 1]
+    const end = target
+      ? viewAt(
+          new Vector3(...table(target.label[0] + 42, target.label[1] + 64)),
+          Math.max(880, 850 / aspect),
+          1.2,
+        )
+      : frame(aspect, false, map)
+    if (reduced) applyPose(end)
+    else flight.current = { kind: 'focus', start: pose(), end, time: performance.now() }
+    invalidate()
+  }, [search])
 
   // Input immediately releases automated control. An untouched camera
   // returns exactly to its previous position, including on animation skip.
@@ -177,6 +212,7 @@ export function Camera({
     previous.current = { time: performance.now(), x: event.clientX, y: event.clientY }
     const site = sites.find((p) => Math.hypot(p.x - x, p.y - y) < 14)
     const plot = plots.find((p) => contains(p.polygon, [x, y]))
+    if (room && plot && !matches(room, plot.id, search.filter)) return
     onSelect(site ? { plot: site.plot, siteId: site.id } : plot ? { plot: plot.id } : null)
   }
 
@@ -184,9 +220,10 @@ export function Camera({
     <>
       <OrbitControls
         ref={controls}
-        enableDamping={false}
+        enableDamping={map.expanded && !reduced}
+        dampingFactor={0.18}
         minDistance={440}
-        maxDistance={Math.max(4400, frame(aspect, false).eye.length() * 1.42)}
+        maxDistance={Math.max(4400, frame(aspect, false, map).eye.length() * 1.42)}
         maxPolarAngle={Math.PI / 2 - 0.085}
         screenSpacePanning={false}
         onStart={() => {
@@ -194,7 +231,7 @@ export function Camera({
         }}
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} onClick={tap} visible={false}>
-        <planeGeometry args={[1000, 1000]} />
+        <planeGeometry args={[width, height]} />
       </mesh>
     </>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { colours } from '@king/config'
+import { marks } from './PlayerKey'
 import type { Replay } from '@king/protocol'
 import { FieldMap } from './phone/Map'
 import { money, signed } from './phone/shared'
@@ -54,6 +55,7 @@ export function GameReplay({ replay, exit, back }: { replay: Replay; exit: () =>
         <div className="replay-board" data-testid="replay-map">
           <FieldMap
             room={state}
+            navigate
             target={current.board?.owners?.length ? { plot: current.board.owners[0][0] } : null}
             highlight={current.board?.strikes?.map((s) => s.siteId)}
           />
@@ -131,6 +133,7 @@ export function GameReplay({ replay, exit, back }: { replay: Replay; exit: () =>
                 <div key={id}>
                   <span>
                     <i style={{ background: colours[colour] }} />
+                    {seats.length > 4 ? marks[colour] + ' ' : ''}
                     {name}
                   </span>
                   <strong>{player.eliminated ? 'Bankrupt' : money(player.cash)}</strong>
