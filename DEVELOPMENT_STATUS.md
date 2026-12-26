@@ -1,5 +1,14 @@
 # Development status
 
+## Configurable expansion · development
+
+Branch `expansion` follows merged PR #7. No deployment. See [audit and design](docs/EXPANSION.md).
+
+1. Baseline audited. The specification and engine agree on 18 plots, 169 sockets and 7 purchase permissions in 32 cards. Protocol supports 12 colours, seats, expanded settings and per-seat private information.
+2. Connected geometry, independent regional rotations, reproducible server-only seeds and public odds are in place. Board screens and integration checks in progress.
+3. Scaled finite opening funds and strict configuration limits implemented. Verify reconciled postings through play.
+4. Deck registry, independent event controls, deterministic scaling and purchase allocation implemented. The three configuration tests pass for all 11 player counts. Engine and client integration in progress.
+
 ## Milestone 7 · v0.5.0 review
 
 Branch `milestone-7` follows merged [PR #6](https://github.com/B-Pack/King-Oil/pull/6) at `a678b33`. Production remains v0.4.1.
