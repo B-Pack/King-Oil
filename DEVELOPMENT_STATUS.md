@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.4 · Pipeline agreements and regional refineries
+
+Based on merged PR #12. Both options default off and require Oil Tycoon or Sandbox. The Pipelines tab supports private proposals, counteroffers, withdrawal, projected savings and refinery coverage. Computers consider proposals and can build refineries. They do not initiate negotiations. The $500 discount, $15,000 build cost and $500 royalty bonus are experimental. Review the [rules](docs/EXPANDED_ENGINE.md#pipeline-agreements-and-regional-refineries) before balancing.
+
+Local verification passed lint, types, 227 tests, production build, disc simulation, map audit and four focused Chromium scenarios. Ten seeded 12-seat Tycoon simulations with all three infrastructure and portfolio flags enabled completed with no stalls, invalid boards, deck or money errors. These simulations check reliability. The mobile browser scenario separately exercised a private agreement with a bot, refinery construction and a portfolio purchase. Full browser regression remains in CI. Follow up with human balancing and physical device review. Team finance and simultaneous planning remain disabled.
+
 ## v0.6.3 · Portfolio acquisitions
 
 Opt-in whole-company land sales are available through the shared phone and desktop Properties controls in Oil Tycoon and Sandbox. The company itself survives. The server snapshots holdings for bilateral negotiation and commits the full transfer in one transaction. See [settlement rules](docs/EXPANDED_ENGINE.md).

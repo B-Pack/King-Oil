@@ -152,8 +152,6 @@ export const eventRegistry = [
   ),
 ]
 export const plannedMechanics = [
-  { id: 'agreements', name: 'Negotiated pipelines', requires: ['pipeline contracts'] },
-  { id: 'refineries', name: 'Regional refineries', requires: ['infrastructure assets'] },
   {
     id: 'teams',
     name: 'Team play and combined scoring',
@@ -228,6 +226,8 @@ const schema = z.strictObject({
     z.strictObject({ enabled: bool, quantity: int(1, 20), value: int(0, 100000) }),
   ),
   market: bool,
+  agreements: bool.optional(),
+  refineries: bool.optional(),
   portfolios: bool.optional(),
   surveys: bool,
   surveyPrice: int(0, 100000),
@@ -321,7 +321,10 @@ export function gamePlan(c: GameConfig, players: number) {
       c.planning)
   )
     errors.push('These settings require an expanded table.')
-  if ((classic || c.preset === 'expanded') && (c.portfolios || c.market || c.surveys || c.expansion))
+  if (
+    (classic || c.preset === 'expanded') &&
+    (c.agreements || c.refineries || c.portfolios || c.market || c.surveys || c.expansion)
+  )
     errors.push('Use Oil Tycoon or Sandbox for experimental cards and mechanics.')
   if (plotCount < players) errors.push('Each company needs at least one property.')
   else if (plotCount / players < 2) warnings.push('Less than two properties per player.')

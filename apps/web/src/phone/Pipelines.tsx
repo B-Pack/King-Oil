@@ -1,3 +1,4 @@
+import { Infrastructure } from './Infrastructure'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { canPipe, capacity, owner, pipePrice, pipeRates, boardFor, routes, wells } from '@king/config'
@@ -105,7 +106,7 @@ export function Commitments({ room, me }: Panel) {
   )
 }
 
-export function Pipelines({ room, me, act, disabled }: Controls) {
+export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
   const [source, setSource] = useState<number>()
   const [destination, setDestination] = useState<number>()
   const allowed = tradingPhase({ room, me }) && room.phase !== 'debt'
@@ -125,6 +126,7 @@ export function Pipelines({ room, me, act, disabled }: Controls) {
       <Intro label="Oil transport" title="Pipelines">
         <p>Four, five or six producing wells on a single plot support one, two or three outgoing lines.</p>
       </Intro>
+      <Infrastructure {...{ room, me, act, disabled, navigate }} />
       {origin ? (
         <div className="ph-stack">
           <div className="ph-fields">

@@ -220,11 +220,13 @@ export function finish(game: Game, reason: Report['reason']) {
 }
 
 export function changeOwner(game: Game, plot: number, buyer?: Player) {
+  if (game.contracts) game.contracts = game.contracts.filter((c) => c.from !== plot && c.to !== plot)
   const seller = owner(game, plot)
   check(seller, 'Property has no seller.')
   seller.plots = seller.plots.filter((n) => n !== plot)
   if (buyer) buyer.plots.push(plot)
   else {
+    if (game.plants) game.plants = game.plants.filter((id) => id !== plot)
     game.closed.push(plot)
     game.strikes = game.strikes.filter((s) => plotOfSite(s.siteId) !== plot)
     game.pipes = game.pipes.filter((p) => p.from !== plot && p.to !== plot)

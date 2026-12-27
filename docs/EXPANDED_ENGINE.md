@@ -64,3 +64,19 @@ A portfolio covers all properties of one company, including their wells and outg
 The server takes the plot list from the seller and shares the offer only with the two parties. A counter changes the single total price in $500 increments. The responder must explicitly accept the portfolio. A single-plot acceptance is invalid. Settlement checks ownership and funds again, records one pair of postings with no individual plot number and transfers every property together. Pipeline rights follow their source plots. A line under common ownership goes idle until the endpoints have different owners again. The board replay records every transferred plot.
 
 Computers estimate printed land, productive wells, outgoing lines and net royalty changes from their own projected view. They preserve a cash reserve when buying and account for the no-site fee when selling.
+
+## Pipeline agreements and regional refineries
+
+These independent Oil Tycoon and Sandbox options start off. Hosts can enable either or both. The following prices and effects are experimental. The original deck, pipeline eligibility, site costs and victory valuation remain unchanged.
+
+### Negotiate an existing route
+
+During an ordinary business phase, either endpoint owner can open **Pipelines** and expand an active route. The destination owner pays the source owner a one-time fee in $500 steps. They can counter, decline or withdraw privately. Acceptance transfers the fee immediately. Future bills use a $500 lower rate per producing destination well, regardless of the number of parallel lines. Already issued bills stay fixed.
+
+For example, two wells on a single line normally cost $2,000 per bill. A $3,000 agreement cuts the bill to $1,000. It takes three unchanged bills to recover the fee. Changes in well production affect the savings. Adding or removing a line, transferring either endpoint or bankruptcy of either party ends the discount without a refund. A contract has no separate resale or scoring value.
+
+### Build a regional refinery
+
+Spend $15,000 from **Pipelines** to build on a plot you own with a direct pipeline link in its region. Each consecutive set of 18 plots forms a region, with a possible partial final region. The refinery serves its hub and immediate same-region neighbours in either direction. Even an idle physical line qualifies. The refinery becomes dormant without a qualifying link.
+
+On a production royalty card, each served producing well owned by the drawing company earns an extra $500 from the finite bank after market adjustments. This includes competitors on their own draws. Overlapping coverage counts once. Fire, capped wells, depletion and event draws earn no refining bonus. The refinery follows its land through trades and auctions and disappears on permanent closure. It has no separate scoring value. The extra production payment never increases pipeline invoices.

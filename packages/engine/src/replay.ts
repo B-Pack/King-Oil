@@ -23,5 +23,7 @@ export function boardChange(previous: Game, game: Game): BoardChange | undefined
   // Pipe endpoints are immutable. Fires and closed lots can remove several at once.
   if (first ? game.pipes.length : game.pipes.length !== previous.pipes.length)
     delta.pipes = game.pipes.map(({ id, from, to }) => ({ id, from, to }))
-  if (first || delta.owners || delta.strikes || delta.pipes) return delta
+  if ((game.plants?.length ?? 0) !== (first ? 0 : (previous.plants?.length ?? 0)))
+    delta.plants = [...(game.plants ?? [])]
+  if (first || delta.plants || delta.owners || delta.strikes || delta.pipes) return delta
 }

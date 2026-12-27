@@ -1,3 +1,4 @@
+import { RateReply } from './Infrastructure'
 import { Survey } from './Survey'
 import { useRef, useState } from 'react'
 import { ArrowRightLeft, Gavel, LockKeyhole } from 'lucide-react'
@@ -243,7 +244,10 @@ export function Trade({ room, me, act, disabled }: Controls) {
   )
 }
 
-export function Offer({ room, me, act, disabled }: Controls) {
+export function Offer(props: Controls) {
+  return props.room.offer?.routeTo ? <RateReply {...props} /> : <PropertyOffer {...props} />
+}
+function PropertyOffer({ room, me, act, disabled }: Controls) {
   const { seller, buyer, plot, price, by, plots } = room.offer!
   const [value, setValue] = useState(String(price))
   const buying = buyer === me.id

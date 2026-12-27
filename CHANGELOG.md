@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4 · Pipeline agreements and regional refineries
+
+- Either owner of an active pipeline can privately negotiate a fee for lower future royalty bills.
+- Companies can build refineries to boost royalty draws on connected plots, including competitors' land.
+- Both modules are optional in Oil Tycoon and Sandbox. See [rules and examples](docs/EXPANDED_ENGINE.md#pipeline-agreements-and-regional-refineries).
+
 ## 0.6.3 · Portfolio acquisitions
 
 - Hosts can enable portfolio purchases in Oil Tycoon or Sandbox. Review all properties, wells and projected pipeline payments before negotiating a single price with another player or a computer.

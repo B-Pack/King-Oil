@@ -100,3 +100,13 @@ it('limits whole portfolios to explicit experimental setups and preserves older 
     } else expect(() => validateSetup({ config })).toThrow(/Tycoon/)
   }
 })
+
+it.each(['agreements', 'refineries'] as const)('requires a specific experimental opt-in for %s', (flag) => {
+  for (const preset of ['classic', 'expanded', 'sandbox', 'tycoon'] as const) {
+    const config = presetConfig(preset)
+    expect(validateSetup({ config }).config[flag]).toBeFalsy()
+    config[flag] = true
+    if (preset === 'tycoon' || preset === 'sandbox') expect(validateSetup({ config }).config[flag]).toBe(true)
+    else expect(() => validateSetup({ config })).toThrow(/Tycoon/)
+  }
+})

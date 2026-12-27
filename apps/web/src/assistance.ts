@@ -1,5 +1,8 @@
 import {
   bidStep,
+  refineryPrice,
+  contractDiscount,
+  refiningBonus,
   boardFor,
   canPipe,
   drillPrice,
@@ -71,6 +74,10 @@ export function costPrompt(room: Snapshot, action: Action, seat: string) {
       return 'Authorize bids up to ' + money(action.amount) + ' for this lot?'
     case 'bid':
       return 'Bid ' + money(action.amount) + ' on this property?'
+    case 'refine':
+      return cost('Build a refinery on plot ' + action.plot, refineryPrice)
+    case 'acceptRate':
+      return room.offer ? cost('Accept the pipeline agreement', room.offer.price) : undefined
     case 'survey':
       return cost('Survey plot ' + action.plot, room.config?.surveyPrice ?? 0)
     case 'acceptPortfolio':
@@ -135,6 +142,18 @@ export function guideData(room: Snapshot | null) {
       : '',
     c.market && cards.some((v) => v.event === 'boom' || v.event === 'crash' || v.event === 'shortage')
       ? 'Market events change production royalties. Regional changes apply to wells in that region only.'
+      : '',
+    c.agreements
+      ? 'In Pipelines either owner can negotiate a one-time payment from the receiving plot to the source for a ' +
+        money(contractDiscount) +
+        ' discount per well on future bills. Ownership or line count changes cancel the discount without refund.'
+      : '',
+    c.refineries
+      ? 'Build a refinery for ' +
+        money(refineryPrice) +
+        ' in Pipelines. The hub and directly linked plots in its region earn ' +
+        money(refiningBonus) +
+        ' extra per producing well on royalty cards, once even if several refineries serve them. A disconnected refinery goes dormant. Refineries follow the land.'
       : '',
     c.portfolios
       ? 'In Private trade choose All properties to buy or sell the entire portfolio for one price. Wells and outgoing lines follow the land. Lines between plots with the same owner go idle. The seller stays in play and may face the no-site fine. Counteroffers change only the total price.'

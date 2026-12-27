@@ -12,6 +12,9 @@ import {
   cardRegistry,
   eventRegistry,
   plannedMechanics,
+  contractDiscount,
+  refineryPrice,
+  refiningBonus,
 } from '@king/config'
 import { useExpansion } from './useExpansion'
 import { effectLabel } from './PlayerKey'
@@ -187,6 +190,8 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
+      {config.agreements && <p>Negotiated pipeline rates enabled</p>}
+      {config.refineries && <p>Regional refineries enabled</p>}
       {config.portfolios && <p>Whole portfolios · one negotiated price for all holdings</p>}
       {config.planning && <p>Private planning enabled. Each action needs confirmation.</p>}
       {config.surveys && <p>Private surveys · {money(config.surveyPrice)} per property</p>}
@@ -379,6 +384,28 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
         <p>
           Private trades can include every plot, well and outgoing pipeline. Selling all land leaves the
           company in play without drilling sites.
+        </p>
+      )}
+      <Toggle
+        label="Pipeline agreements"
+        checked={!!c.agreements}
+        onChange={(agreements) => set({ agreements })}
+      />
+      <Toggle
+        label="Regional refineries"
+        checked={!!c.refineries}
+        onChange={(refineries) => set({ refineries })}
+      />
+      {c.agreements && (
+        <p>
+          Negotiate one fee to reduce future pipeline bills by {money(contractDiscount)} per well until
+          ownership or line count changes.
+        </p>
+      )}
+      {c.refineries && (
+        <p>
+          Spend {money(refineryPrice)} to add {money(refiningBonus)} per producing well on royalty cards for
+          the hub and directly connected plots in its region, including competitors’ plots.
         </p>
       )}
       <Toggle label="Dynamic market events" checked={c.market} onChange={(v) => feature('market', v)} />
