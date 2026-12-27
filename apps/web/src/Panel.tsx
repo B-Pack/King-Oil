@@ -24,6 +24,8 @@ import {
   Gavel,
   Flame,
 } from 'lucide-react'
+import { regionalDraw } from '@king/config'
+import { RegionNotice } from './RegionNotice'
 import { TableStatus } from './TableStatus'
 import { reasonLabels } from './PlayerKey'
 import { bands, colours, boardFor, routes, wells, fireLoss, bidStep } from '@king/config'
@@ -517,6 +519,8 @@ function HeldEvent({ room, active, drawing }: { room: Snapshot; active?: Seat; d
           <Result strike={strike} />
           {room.remaining > 0 && <p>{count(room.remaining, 'drill')} left this turn</p>}
         </>
+      ) : regionalDraw(room) ? (
+        <RegionNotice room={room} />
       ) : (
         hold.kind !== 'drawOrder' && <p className="tv-message">{hold.message}</p>
       )}

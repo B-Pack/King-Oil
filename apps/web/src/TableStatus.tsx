@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { eventRegistry, victoryLabel, noSiteFee } from '@king/config'
+import { regionalText, eventRegistry, victoryLabel, noSiteFee } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { now } from './session'
 import './status.css'
@@ -59,25 +59,34 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
       <div>
         {victoryLabel(c)}.{room.endsAt !== undefined && <p>{matchTime ?? 'Match clock paused'}</p>}
         {next && <p>Up next · {next.name}</p>}
-        {room.modifiers?.map((m, i) => (
-          <p key={i}>
-            <b>{eventRegistry.find((e) => e.id === m.id)?.name}</b> ·{' '}
-            {m.id === 'technology' ? (
-              (room.seats.find((s) => s.id === m.seatId)?.name ?? 'Player') +
-              ' saves up to $' +
-              m.value.toLocaleString('en-US') +
-              ' on their next drill.'
-            ) : (
-              <>
-                {m.region !== undefined ? 'Region ' + (m.region + 1) : 'All regions'} ·{' '}
-                {m.id === 'moratorium'
-                  ? 'Drilling suspended. Skip drilling without a fine if every unused site is blocked. Ban lasts'
-                  : (m.id === 'crash' ? '−' : '+') + m.value + '% on production'}{' '}
-                through turn {m.through}.
-              </>
-            )}
-          </p>
-        ))}
+        {room.modifiers?.map((m, i) => {
+          const notice = regionalText(m, room.plotCount)
+          if (notice)
+            return (
+              <p key={i}>
+                <b>{notice.range}</b> · {notice.impact} through turn {m.through}
+              </p>
+            )
+          return (
+            <p key={i}>
+              <b>{eventRegistry.find((e) => e.id === m.id)?.name}</b> ·{' '}
+              {m.id === 'technology' ? (
+                (room.seats.find((s) => s.id === m.seatId)?.name ?? 'Player') +
+                ' saves up to $' +
+                m.value.toLocaleString('en-US') +
+                ' on their next drill.'
+              ) : (
+                <>
+                  {m.region !== undefined ? 'Region ' + (m.region + 1) : 'All regions'} ·{' '}
+                  {m.id === 'moratorium'
+                    ? 'Drilling suspended. Skip drilling without a fine if every unused site is blocked. Ban lasts'
+                    : (m.id === 'crash' ? '−' : '+') + m.value + '% on production'}{' '}
+                  through turn {m.through}.
+                </>
+              )}
+            </p>
+          )
+        })}
         {c.planning && !room.passPlay && <p>Plan actions in Company. Each requires confirmation.</p>}
         {c.surveys && <p>Find private surveys in Properties.</p>}
       </div>

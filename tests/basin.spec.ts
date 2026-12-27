@@ -108,9 +108,21 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     for (const id of sequence.slice(0, -1)) {
       await expect(card).toHaveAttribute('data-event', id)
       await expect(card).toContainText('Draw again')
+      if (id === 'shortage' || id === 'moratorium') {
+        const explanation = page.getByTestId('regional-draw')
+        await expect(explanation).toContainText('Region 1 — plots 1–18')
+        await expect(explanation).toContainText(
+          id === 'shortage' ? '+25% production royalties' : 'Drilling suspended',
+        )
+        await expect(explanation).toContainText('Your first property, plot 1')
+        await expect(explanation).toContainText('including competitors')
+        await expect(explanation).toContainText('until every remaining player has had a turn')
+        await capture(id + '-notice')
+      }
       if (process.env.CAPTURE_DIR)
         await card.screenshot({ path: process.env.CAPTURE_DIR + '/' + id + '.png' })
       await page.getByTestId('continue').tap()
+      await expect(page.getByTestId('regional-draw')).toHaveCount(0)
       await page.getByTestId('draw').tap()
     }
     await expect(card).toContainText('Tax rebate')
@@ -121,6 +133,8 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await expect(page.getByTestId('suspended-1-05')).toBeVisible()
     await expect(page.getByTestId('suspended-1-01')).toHaveCount(0)
     await expect(page.getByTestId('suspended-19-01')).toHaveCount(0)
+    await expect(page.locator('[data-region-plot="18"]').first()).toBeAttached()
+    await expect(page.locator('[data-region-plot="19"]')).toHaveCount(0)
     await capture('suspension')
     await page.getByTestId('phone-company').tap()
     await page.getByTestId('team-gift').scrollIntoViewIfNeeded()

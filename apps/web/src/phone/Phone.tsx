@@ -1,3 +1,4 @@
+import { RegionNotice } from '../RegionNotice'
 import { TableStatus } from '../TableStatus'
 import { teamNumber, teamSizes } from '@king/config'
 import { Team, PlanningClock } from './Team'
@@ -185,6 +186,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
         {room.planUntil && <PlanningClock room={room} now={props.now} />}
         {room.idleDeadline !== undefined && <IdleTimer room={room} now={props.now} />}
         <TableStatus room={room} />
+
         <Hints room={room} seatId={me.id} />
         <div className="ph-stage">
           <div className="ph-game">
@@ -278,6 +280,7 @@ function Game(props: GameProps) {
   }
   return (
     <>
+      {!following && <RegionNotice room={room} viewer={me} compact />}
       {failed && (
         <div className="ph-notice ph-bankrupt" role="status" data-testid="bankruptcy-notice">
           {failed.id === me.id ? 'You went bankrupt' : failed.name + ' went bankrupt'}

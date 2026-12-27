@@ -8,7 +8,16 @@ import {
   Vector2,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { suspended, boardFor, colours, openSites, owner, type BoardMap, type Point } from '@king/config'
+import {
+  regionalTint,
+  suspended,
+  boardFor,
+  colours,
+  openSites,
+  owner,
+  type BoardMap,
+  type Point,
+} from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { inkOn, marks } from '../PlayerKey'
 import { relief } from './relief'
@@ -216,6 +225,12 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
         ctx.fillStyle = '#20190777'
         ctx.fill()
         continue
+      }
+      const tint = regionalTint(room, id)
+      if (tint && !room.closed.includes(id)) {
+        shape(ctx, polygon)
+        ctx.fillStyle = tint
+        ctx.fill()
       }
       if (validTargets.has(id)) {
         shape(ctx, polygon)
