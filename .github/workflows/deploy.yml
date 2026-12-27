@@ -8,8 +8,8 @@ name: Deploy server to VPS
 # without the `server-` prefix). This workflow runs when that checks run
 # completes successfully and deploys the published version to cobbleverse-a1.
 #
-# Only explicit version tags deploy. Merging a PR does not deploy anything:
-# the release is the tag push. See docs/DEPLOYMENT.md.
+# Only explicit version tags deploy. For PR 10, checks.yml tags the tested merge.
+# See docs/DEPLOYMENT.md.
 # A manual redeploy of any published version is available via workflow_dispatch.
 on:
   workflow_run:

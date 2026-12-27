@@ -8,7 +8,7 @@ Oil Tycoon now enables the ten existing server event effects, dynamic market and
 
 Checks passed locally including lint, types, 214 tests, build, supplied disc simulation and map audit. Five focused Chromium scenarios covered phone and desktop, event reload, setup, surveys, shared turns and help. The extracted offline ZIP passed health and a separate 12-seat shared-phone test. A stress run across 1,000 fields of 41, 54, 68 and 81 plots found no marker clipping or misplaced endpoints in 436,632 candidate crossings. Ten seeded Tycoon simulations finished without stalls, deck, board or money errors. These are smoke checks. Historical balance results predate the new geometry.
 
-Before publishing, run the remaining browser suite and check performance on physical phones. For review choose Oil Tycoon with 11 bots and one human.
+PR #10 runs the full browser suite in CI. Successful checks on its exact main merge create server-v0.6.1 and dispatch the server build. Verify the tag, deployment and physical phone performance after merge. For review choose Oil Tycoon with 11 bots and one human.
 
 ## Configurable expansion · v0.6.0 local review
 

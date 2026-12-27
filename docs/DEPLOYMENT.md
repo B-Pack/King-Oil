@@ -1,5 +1,7 @@
 # Deployment boundary
 
+For PR #10 only, successful checks on the exact merged main commit create `server-v0.6.1` and dispatch checks on that tag. GitHub suppresses push triggers from its workflow token. A conflicting tag stops the job. After release, remove the one-time `release-061` job.
+
 The owner requested a version bump for the server release workflow. The existing host-managed Cloudflare Tunnel replaces the initial Caddy proposal. Before changing a running service, read the separate infrastructure handoff report and flag any discrepancies. After the server image passes both native checks and the manifest is published, [Deploy server to VPS](../.github/workflows/deploy.yml) runs the host deployment script for the matching version tag. The static site also has a separate publication step.
 
 ## Server releases
