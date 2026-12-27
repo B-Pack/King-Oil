@@ -61,3 +61,7 @@ All ten games finished, averaging 288.4 turns and 44.4 rounds. There were zero r
 ## Shared Wildcat redraws · v0.6.7
 
 The original event comparison above predates same-turn redraws. A separate smoke run with `pnpm simulate events 3 .local/ev67` completed 36 six-company games across 12 scenarios without stalls, rejected actions, money errors, deck errors or invalid boards. Rerun the larger event comparison before making economic adjustments.
+
+## Team decisions · v0.6.8
+
+Repeated the ten-seed v0.6.5 team check with the new event rules and team-aware bots. Games averaged 277.9 turns and 42 rounds, with zero stalls, rejected actions, invalid boards, money errors or deck errors. The simulator hides balances, so the run covers auction and pipeline choices. Public-balance aid is verified separately in bot tests. These results cannot isolate the effect of any one rule change.
