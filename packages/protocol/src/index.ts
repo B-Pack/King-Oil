@@ -147,6 +147,7 @@ export interface BoardChange {
 }
 export interface Replay {
   plotCount?: number
+  terrain?: number
   seats: Pick<Seat, 'id' | 'name' | 'colour'>[]
   history: (Pick<Frame, 'turn' | 'bank' | 'event' | 'board'> & {
     players: Pick<Standing, 'seatId' | 'cash' | 'eliminated'>[]
@@ -182,6 +183,7 @@ export interface Activity {
 export interface Snapshot {
   config?: GameConfig
   plotCount?: number
+  terrain?: number
   round?: number
   endsAt?: number
   modifiers?: Modifier[]

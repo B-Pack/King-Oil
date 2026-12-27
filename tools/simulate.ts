@@ -156,7 +156,7 @@ export function simulate(
     moneyErrors: 0,
     deckErrors: 0,
   }
-  const map = boardFor(plan)
+  let map = boardFor(plan)
   const firsts: { loss?: number; purchase?: number; most?: number; first?: string } = {}
   const cycle = deckKey(plan.cards)
   const trailing = new Set<string>()
@@ -274,12 +274,13 @@ export function simulate(
     }
   }
   try {
-    if (map.plots.some((p) => !map.edges.some((e) => e.a === p.id || e.b === p.id))) counts.invalidBoard++
     for (const id of ids) {
       step(id, { type: 'join', name: id, colour: id })
       step(id, { type: 'ready', ready: true })
     }
     step(ids[0], { type: 'start' })
+    map = boardFor(game)
+    if (map.plots.some((p) => !map.edges.some((e) => e.a === p.id || e.b === p.id))) counts.invalidBoard++
     while (!game.report && counts.actions < limit) {
       const id = game.hold ? game.active! : (game.auction?.bidder ?? game.active!)
       const choice = game.hold

@@ -2,7 +2,7 @@
 
 ## Expanded tables
 
-The shared [setup contract](EXPANSION.md) is a strict, versioned input to the existing engine. The client previews the same pure allocation used by the server. Only the server commits the starting roster, effective field, reserve, deck order, regional rotations and random streams. A public property count selects a cached [board](EXPANDED_BOARD.md) across live and replay views. Legacy saves without a setup follow Classic.
+The shared [setup contract](EXPANSION.md) is a strict, versioned input to the existing engine. The client previews the same pure allocation used by the server. Only the server commits the starting roster, effective field, reserve, deck order, regional rotations and random streams. A public property count and optional terrain number select a cached [board](EXPANDED_BOARD.md) across live and replay views. Legacy saves without a setup follow Classic.
 
 [Turn boundaries](EXPANDED_ENGINE.md) persist the companies still due a turn and applicable deadlines. Only the server resolves timeouts. Seat projections filter bids, survey signals, cash and offers. A local plan can yield a standard command only after a fresh eligibility check and explicit confirmation. Help consumes projections through `apps/web/src/assistance.ts` and sends no game commands. The headless [laboratory](BALANCE.md) injects deterministic inputs into the same transitions.
 

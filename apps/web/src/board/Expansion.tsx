@@ -11,6 +11,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { boardFor, colours, openSites, owner, type BoardMap, type Point } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { inkOn, marks } from '../PlayerKey'
+import { relief } from './relief'
 import { makeArt } from './art'
 import { matches, type Search } from './Finder'
 import { Lights, Sockets } from './Tabletop'
@@ -75,7 +76,7 @@ function paper(map: BoardMap) {
   const span = image.width
   ctx.drawImage(image, span * 0.11, span * 0.095, span * 0.78, span * 0.8, 0, 0, width, height)
   ctx.translate(width / 2 - 500, height / 2 - 500)
-  ctx.fillStyle = '#3847278f'
+  ctx.fillStyle = map.highlands ? '#145334' : '#3847278f'
   ctx.beginPath()
   ctx.rect(500 - width / 2, 500 - height / 2, width, height)
   for (const { polygon } of plots) {
@@ -140,6 +141,7 @@ export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
   const { width, height } = map
   const parts = useMemo(
     () => ({
+      ...(map.highlands ? { ridges: relief(map) } : {}),
       art: paper(map),
       insert: punchedInsert(map),
       base: new RoundedBoxGeometry(width + 72, 44, height + 100, 3, 17),
@@ -180,6 +182,11 @@ export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
       <mesh geometry={parts.insert} receiveShadow>
         <meshLambertMaterial map={parts.art} />
       </mesh>
+      {parts.ridges && (
+        <mesh geometry={parts.ridges} castShadow receiveShadow>
+          <meshPhongMaterial vertexColors shininess={25} specular="#263827" />
+        </mesh>
+      )}
       <Sockets sites={map.sites} />
     </>
   )

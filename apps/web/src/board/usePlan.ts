@@ -24,7 +24,7 @@ function locate(map: BoardMap, search: Search) {
   const plot = search.plot && map.plots[search.plot - 1]
   if (!plot) return extent(map)
   const [x, y] = plot.label
-  return extent(map, 282, x + 42, y + 63)
+  return extent(map, map.highlands ? 432 : 282, x + 42, y + 63)
 }
 
 // The controller and the desktop SVG fallback share the same bounded pan,

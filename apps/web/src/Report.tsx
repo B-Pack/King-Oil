@@ -198,7 +198,7 @@ export function Report({ room }: { room: Snapshot }) {
   if (watching)
     return (
       <GameReplay
-        replay={{ seats: room.seats, history, plotCount: room.plotCount }}
+        replay={{ seats: room.seats, history, plotCount: room.plotCount, terrain: room.terrain }}
         exit={() => setWatching(false)}
         back="Results"
       />

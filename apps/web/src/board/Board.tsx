@@ -1,3 +1,4 @@
+import { Highlands } from './Highlands'
 import { useMemo, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { boardFor, owner, colours } from '@king/config'
@@ -39,6 +40,7 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
         fill="#14513a"
         rx={expanded ? 22 : 64}
       />
+      {map.highlands && <Highlands map={map} />}
       {plots.map(({ id, label, polygon }) => {
         const closed = room?.closed.includes(id)
         const holder = room && expanded && owner(room, id)

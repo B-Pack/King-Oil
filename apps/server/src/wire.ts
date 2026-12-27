@@ -139,6 +139,7 @@ export function snapshot(
     solo: game.solo,
     config: game.config,
     plotCount: game.plotCount,
+    terrain: game.terrain,
     round: game.round,
     endsAt: game.endsAt,
     modifiers: game.modifiers,

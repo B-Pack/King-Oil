@@ -88,3 +88,49 @@ test('private state is unnecessary to find open sockets, restrictions and valid 
   expect(openSites(restricted, 'y')).toHaveLength(0)
   expect(openSites(room, 'y').length).toBeGreaterThan(0)
 })
+
+test('twelve-seat basins preserve each drilling template and usable straight routes across randomized parcels', () => {
+  expect(boardFor({ plotCount: 18, terrain: 47 })).toBe(boardFor({ plotCount: 18 }))
+  for (let plotCount = 12; plotCount <= 81; plotCount++) {
+    if (plotCount === 18) continue
+    for (const terrain of [0, 47, 83052227, 1073741823]) {
+      const room = { plotCount, terrain },
+        map = boardFor(room)
+      const graph = map.plots.map(() => new Set<number>())
+      for (const { a, b, anchors } of map.edges) {
+        graph[a - 1].add(b)
+        graph[b - 1].add(a)
+        for (let i = 0; i < anchors.length; i++) {
+          const [start, end] = pipeSegment(a, b, i, room)!
+          if (!contains(map.plots[a - 1].polygon, start) || !contains(map.plots[b - 1].polygon, end))
+            throw Error('bad route ' + [plotCount, terrain, a, b])
+        }
+      }
+      const connected = new Set([1])
+      connected.forEach((n) => graph[n - 1].forEach((x) => connected.add(x)))
+      expect(connected.size).toBe(plotCount)
+      expect(graph.every((g) => g.size >= 2)).toBe(true)
+      expect(map.plots.every((p) => p.polygon.length >= 4)).toBe(true)
+      for (const { label, polygon } of map.plots) {
+        for (const [dx, dy] of [[-36, -18], [37, -18], [-36, 24], [37, 24], [96, 3]]) {
+          if (!contains(polygon, [label[0] + dx, label[1] + dy])) throw Error('clipped marker')
+        }
+      }
+      const baseline = boardFor({ plotCount })
+      const wells = map.plots.map(() => [] as typeof map.sites)
+      for (const [i, site] of map.sites.entries()) {
+        const ref = baseline.sites[i]
+        if (
+          site.id !== ref.id ||
+          site.ring !== ref.ring ||
+          site.slot !== ref.slot ||
+          !contains(map.plots[site.plot - 1].polygon, [site.x, site.y])
+        )
+          throw Error('bad site')
+        if (wells[site.plot - 1].some((s) => Math.hypot(s.x - site.x, s.y - site.y) < 31))
+          throw Error('colliding wells')
+        wells[site.plot - 1].push(site)
+      }
+    }
+  }
+}, 20000)
