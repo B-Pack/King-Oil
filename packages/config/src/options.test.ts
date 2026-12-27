@@ -76,3 +76,14 @@ it('rejects invalid schemas, incompatible cards and funding shortfalls before ro
   )
   expect(gamePlan({ ...config, expansion: false }, 12).cards).toEqual(gamePlan(c, 12).cards)
 })
+
+it('starts Tycoon with one of each Wildcat event and leaves Classic and Expanded untouched', () => {
+  const plan = gamePlan(presetConfig('tycoon'), 12)
+  expect(plan.errors).toEqual([])
+  expect(plan.cards).toHaveLength(106)
+  expect(plan.cards.filter((c) => c.kind === 'event').map((c) => c.event)).toEqual(
+    eventRegistry.map((e) => e.id),
+  )
+  for (const preset of ['classic', 'expanded', 'sandbox'] as const)
+    expect(gamePlan(presetConfig(preset), 4).cards.some((c) => c.kind === 'event')).toBe(false)
+})

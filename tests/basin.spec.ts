@@ -1,0 +1,81 @@
+import { once } from 'node:events'
+import { mkdirSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { test, expect } from '@playwright/test'
+import { presetConfig } from '../packages/config/src/index'
+import { Store } from '../apps/server/src/store'
+import { createGameServer } from '../apps/server/src/server'
+
+test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and restores it on reload', async ({
+  browser,
+}, info) => {
+  const path = info.outputPath('basin.sqlite')
+  const store = new Store(path)
+  const { actor, token, game } = store.access({
+    type: 'solo',
+    name: 'Mara',
+    company: 'Summit Oil',
+    colour: 'red',
+    publicCash: false,
+    bots: Array(11).fill('medium'),
+    setup: { config: { ...presetConfig('tycoon'), assistance: 'experienced' }, seed: 'summit' },
+  })
+  store.close()
+  const code = game.code
+  // Reorder only this disposable save, keeping the complete real deck.
+  const i = game.deck.findIndex((card) => card.event === 'boom')
+  expect(i).toBeGreaterThanOrEqual(0)
+  ;[game.deck[0], game.deck[i]] = [game.deck[i], game.deck[0]]
+  game.turn = 1
+  game.active = actor
+  game.phase = 'draw'
+  game.hold = null
+  game.seats.forEach((s, i) => (s.plots = [1 + i * 4]))
+  const db = new DatabaseSync(path)
+  db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), code)
+  db.close()
+  const server = createGameServer(path)
+  server.http.listen(0, '127.0.0.1')
+  await once(server.http, 'listening')
+  const address = server.http.address()
+  if (!address || typeof address === 'string') throw Error('No local port')
+  const page = await browser.newPage({
+    viewport: { width: 1360, height: 900 },
+    reducedMotion: 'reduce',
+    hasTouch: true,
+  })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const capture = async (name: string) => {
+    if (!process.env.CAPTURE_DIR) return
+    mkdirSync(process.env.CAPTURE_DIR, { recursive: true })
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({ path: process.env.CAPTURE_DIR + '/' + name + '.png', timeout: 45000 })
+  }
+  try {
+    await page.addInitScript((session) => localStorage.setItem('king-oil:seat', JSON.stringify(session)), {
+      code,
+      seatId: actor,
+      token,
+    })
+    await page.goto('http://127.0.0.1:' + address.port + '/#/room/' + code)
+    await expect(page.locator('.viewport canvas')).toBeVisible()
+    await page.getByLabel('Overhead view').click()
+    await capture('basin-overhead')
+    await page.getByTestId('draw').click()
+    const card = page.getByTestId('wildcat-card').first()
+    await expect(card).toContainText('Oil boom')
+    await expect(card).toContainText('20%')
+    await capture('wildcat-desktop')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await expect(card).toContainText('Oil boom')
+    await capture('wildcat-phone')
+    await page.getByTestId('continue').tap()
+    await expect(page.getByTestId('end')).toBeEnabled()
+    expect(errors).toEqual([])
+  } finally {
+    await page.close()
+    await server.close()
+  }
+})

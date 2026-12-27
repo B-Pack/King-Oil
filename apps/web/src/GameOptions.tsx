@@ -730,7 +730,7 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
           {classic
             ? 'Original rules and deck for up to four. Select Expanded for larger games or custom settings.'
             : experimental
-              ? 'Experimental rules. Each event and gameplay option is opt-in.'
+              ? 'Experimental rules. Oil Tycoon starts with all ten Wildcat events. Customize them below.'
               : 'Original play on a scalable board. Choose Oil Tycoon or Sandbox for experimental events.'}
         </p>
         <Fold name="General" initial note={'Up to ' + c.maxPlayers}>

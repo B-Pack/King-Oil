@@ -1,3 +1,4 @@
+import { Highlands } from '../board/Highlands'
 import { colours, normalize, owner, pipeSegment, boardFor, type Point } from '@king/config'
 import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
 import { useId, type KeyboardEvent } from 'react'
@@ -133,8 +134,14 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
           </clipPath>
         </defs>
         <g strokeLinejoin="round">
-          <polygon points={outline(rim)} fill="#e4d799" stroke="#143d2d" strokeWidth="40" />
+          <polygon
+            points={outline(rim)}
+            fill={map.highlands ? '#145334' : '#e4d799'}
+            stroke="#143d2d"
+            strokeWidth="40"
+          />
           <g clipPath={`url(#${uid}-clip)`}>
+            {map.highlands && <Highlands map={map} />}
             {plots.map((p) => (
               <polygon key={p.id} points={outline(p.polygon)} fill={fields[(p.id - 1) % fields.length]} />
             ))}

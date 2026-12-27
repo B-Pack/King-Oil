@@ -124,7 +124,7 @@ export function Camera({
     const end = target
       ? viewAt(
           new Vector3(...table(target.label[0] + 42, target.label[1] + 64)),
-          Math.max(880, 850 / aspect),
+          map.highlands ? Math.max(1130, 1100 / aspect) : Math.max(880, 850 / aspect),
           1.2,
         )
       : frame(aspect, false, map)

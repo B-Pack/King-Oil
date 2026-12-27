@@ -1,6 +1,6 @@
 # Game rules and design decisions
 
-The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.0. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
+The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.1. On twelve-seat fields, generated green ridges and irregular boundaries approximate the original visual style. The public terrain number is retained on reload and replay. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
 
 ## Setup and confirmations
 

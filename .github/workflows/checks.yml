@@ -1,5 +1,8 @@
 name: Local game checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -25,10 +28,41 @@ jobs:
         env:
           KING_OIL_VERSION: 0.0.0-review
 
-  # Only explicit server version tags produce packages. A PR or branch push
-  # can run the checks above but cannot publish an image or deploy anything.
+  # One release only. Never move a tag or publish an unmerged PR head.
+  release-061:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'B-Pack/King-Oil'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    steps:
+      - name: Tag the tested merge of PR 10 and start its server build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          merged=$(gh api "$repo/pulls/10" --jq 'select(.merged and .base.ref == "main") | .merge_commit_sha')
+          if [[ "$merged" != "$GITHUB_SHA" ]]; then
+            echo "Skipping unrelated main commit"
+            exit 0
+          fi
+          version=$(gh api "$repo/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
+          [[ "$version" == 0.6.1 ]]
+          tag=server-v0.6.1
+          existing=$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[] | select(.ref == "refs/tags/server-v0.6.1") | .object.sha')
+          if [[ -z "$existing" ]]; then
+            gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          fi
+          [[ "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          # GITHUB_TOKEN pushes do not trigger a push workflow. Dispatch on the verified tag.
+          gh api "$repo/actions/workflows/checks.yml/dispatches" -f ref="$tag"
+
   native-image:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/server-v') && github.repository == 'B-Pack/King-Oil'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/tags/server-v') && github.repository == 'B-Pack/King-Oil'
     needs: test
     permissions:
       contents: read

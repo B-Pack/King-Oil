@@ -181,6 +181,7 @@ export class Accounts {
     if (tracked && linked.length) {
       const replay: Replay = {
         plotCount: game.plotCount,
+        terrain: game.terrain,
         seats: game.seats.map(({ id, name, colour }) => ({ id, name, colour })),
         history: report.history.map(({ event, turn, bank, board, players }) => ({
           event,

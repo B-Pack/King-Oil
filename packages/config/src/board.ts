@@ -1,9 +1,10 @@
+import { basin } from './basin'
 import type { Plot, Point, Edge, Site } from './index'
 import { plots, sites, edges, rim } from './map'
 
-export type BoardShape = { plotCount?: number }
+export type BoardShape = { plotCount?: number; terrain?: number }
 const classic = { plots, sites, edges, rim, expanded: false, width: 1000, height: 1000 }
-export type BoardMap = typeof classic
+export type BoardMap = typeof classic & { highlands?: boolean }
 const maps = new Map<number, BoardMap>([[plots.length, classic]])
 const templates = plots.map((plot) => sites.filter((site) => site.plot === plot.id).sort((a, b) => a.y - b.y))
 
@@ -95,8 +96,8 @@ function field(count: number): BoardMap {
   return { plots, sites, edges, rim, expanded: true, width, height }
 }
 
-// Only the public dimensions choose the layout. Cache by size rather than by
-// room so parallel tables and historical replays cannot affect each other.
+// Geometry variants never depend on hidden rotations or deck order.
+const basins = new Map<string, BoardMap>()
 export function boardFor(room?: BoardShape | null): BoardMap {
   const n = room?.plotCount ?? plots.length
   if (!Number.isInteger(n) || n < 7 || n > 81) throw new RangeError('Board size must be 7–81 properties.')
@@ -105,5 +106,13 @@ export function boardFor(room?: BoardShape | null): BoardMap {
     map = field(n)
     maps.set(n, map)
   }
-  return map
+  if (room?.terrain === undefined || !map.expanded) return map
+  const key = n + '/' + room.terrain
+  let result = basins.get(key)
+  if (!result) {
+    result = basin(map, room.terrain)
+    if (basins.size >= 64) basins.delete(basins.keys().next().value!)
+    basins.set(key, result)
+  }
+  return result
 }

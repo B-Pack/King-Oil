@@ -146,12 +146,14 @@ function crossing(a: number, b: number, { edges, sites, plots, expanded }: Board
     }
   return best
 }
-const segments = new Map<string, Segment[]>()
+const maps = new WeakMap<BoardMap, Map<string, Segment[]>>()
 export function pipeSegment(from: number, to: number, index: number, room?: BoardShape): Segment | undefined {
   const map = boardFor(room)
   const a = Math.min(from, to),
     b = Math.max(from, to),
     k = map.plots.length + ':' + a + '-' + b
+  let segments = maps.get(map)
+  if (!segments) maps.set(map, (segments = new Map()))
   if (!segments.has(k)) segments.set(k, crossing(a, b, map))
   const segment = segments.get(k)![index]
   return segment && (from === a ? segment : [segment[1], segment[0]])
