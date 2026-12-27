@@ -1,5 +1,17 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react'
 import { colours, fireLoss, eventRegistry } from '@king/config'
+import {
+  TrendingUp,
+  Landmark,
+  Wrench,
+  MapPin,
+  BadgeDollarSign,
+  Fuel,
+  TrendingDown,
+  Cog,
+  ClipboardList,
+  Ban,
+} from 'lucide-react'
 import type { Snapshot, Card } from '@king/protocol'
 import { now } from './session'
 import { marks as symbols, inkOn, effectLabel } from './PlayerKey'
@@ -107,21 +119,39 @@ export function DrawOrder({ room }: { room: Snapshot }) {
     </div>
   )
 }
+const eventIcons = {
+  boom: TrendingUp,
+  grant: Landmark,
+  technology: Wrench,
+  discovery: MapPin,
+  rebate: BadgeDollarSign,
+  shortage: Fuel,
+  crash: TrendingDown,
+  failure: Cog,
+  inspection: ClipboardList,
+  moratorium: Ban,
+}
 export function Wildcat({ card }: { card: Card }) {
   const reduced = useContext(Motion)
   const special = eventRegistry.find((e) => e.id === card.event)
+  const Icon = special && eventIcons[special.id]
   return (
-    <div className={'wildcat-stock' + (reduced ? '' : ' turn-card')} data-testid="wildcat-card">
+    <div
+      className={'wildcat-stock' + (reduced ? '' : ' turn-card')}
+      data-testid="wildcat-card"
+      data-event={special?.id}
+    >
       {special ? (
         <>
-          <span>Experimental event</span>
-          <hr />
+          <strong>
+            Wildcat ·{' '}
+            {special.target === 'region' ? 'Regional' : special.target === 'global' ? 'Global' : 'Company'}
+          </strong>
+          {Icon && <Icon size="1.9em" aria-hidden />}
           <b>{special.name}</b>
-          <hr />
           <span>{special.description}</span>
           {!!card.value && <b>{effectLabel(card.value, special.unit)}</b>}
-          <hr />
-          No drilling or purchase
+          <small>No drilling or purchase</small>
         </>
       ) : card.kind === 'fire' ? (
         <>

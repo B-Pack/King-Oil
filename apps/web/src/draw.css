@@ -126,3 +126,36 @@
   padding: 2px 4px;
   min-width: 0;
 }
+
+.wildcat-stock[data-event] {
+  --event-ink: #17543c;
+  border: 3px double var(--event-ink);
+  color: var(--event-ink);
+  gap: 0.45em;
+  padding: 0.42em;
+  letter-spacing: 0.025em;
+}
+.wildcat-stock:is(
+  [data-event='crash'],
+  [data-event='inspection'],
+  [data-event='failure'],
+  [data-event='moratorium']
+) {
+  --event-ink: #903b21;
+}
+.wildcat-stock[data-event] strong {
+  width: 100%;
+  background: var(--event-ink);
+  color: #fff0c4;
+  padding: 0.46em 0.1em;
+  font-size: 0.8em;
+}
+.wildcat-stock[data-event] span {
+  color: #44331e;
+  line-height: 1.14;
+}
+.wildcat-stock[data-event] small {
+  padding-top: 0.42em;
+  border-top: 2px solid;
+  font-size: 0.75em;
+}

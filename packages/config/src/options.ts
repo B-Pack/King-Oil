@@ -174,6 +174,7 @@ export const plannedMechanics = [
 ] as const
 export function presetConfig(preset: Preset): GameConfig {
   const classic = preset === 'classic'
+  const tycoon = preset === 'tycoon'
   return {
     version: 1,
     preset,
@@ -187,12 +188,12 @@ export function presetConfig(preset: Preset): GameConfig {
     quantities: Object.fromEntries(cardRegistry.map((c) => [c.id, c.quantity])),
     purchasePercent: originalPurchase,
     reshuffle: 'empty',
-    expansion: false,
+    expansion: tycoon,
     events: Object.fromEntries(
-      eventRegistry.map((e) => [e.id, { enabled: false, quantity: e.quantity, value: e.value }]),
+      eventRegistry.map((e) => [e.id, { enabled: tycoon, quantity: e.quantity, value: e.value }]),
     ),
-    market: false,
-    surveys: false,
+    market: tycoon,
+    surveys: tycoon,
     surveyPrice: 2500,
     turnSeconds: 0,
     auctionSeconds: 15,

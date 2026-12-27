@@ -36,8 +36,8 @@ Open **Game options** on the home screen, in solo setup or in pass & play. Apply
 | --- | --- |
 | Classic | 2–4 seats. Fixed field, money, deck, sequential rules and scoring. |
 | Expanded | 2–12 seats. Automatic field, supply and deck. Optional overrides, clocks, planning, maximum bids and scoring. |
-| Oil Tycoon | Expanded defaults with experimental events, market modifiers and surveys available to opt in. |
-| Custom Sandbox | Same underlying settings and optional experiments as Tycoon. Start from a saved configuration or adjust any supported value. |
+| Oil Tycoon | All ten experimental events enabled once each, with market modifiers and surveys on. Adjust individual quantities and values in Game options. |
+| Custom Sandbox | Same controls as Tycoon with experiments initially off. Start from a saved configuration or adjust any supported value. |
 
 The default density and economy multiplier is 1. Crowded and Tight use 0.75, Spacious and Generous use 1.25, Frontier and Abundant use 1.5. A manual field has 7–81 properties and at least one per seat. A custom supply and starting cash can be set separately. The summary shows opening funds, actual plots and holes, land per player, realized deck percentages and expected opportunities. Expected opportunities use one draw per company per round while solvent, ignoring replacement cycles cut short by the end of play.
 
