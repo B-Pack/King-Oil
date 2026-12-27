@@ -1,3 +1,4 @@
+import { Settlement } from '../Settlement'
 import { RegionNotice } from '../RegionNotice'
 import { regionalDraw } from '@king/config'
 import { technology } from './planning'
@@ -117,6 +118,7 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
           )}
         </>
       )}
+      <Settlement room={room} />
       {canContinue &&
         (mine ? (
           <button

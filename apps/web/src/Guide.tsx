@@ -82,7 +82,7 @@ function chapters(room: Snapshot | null) {
           cash(noSiteFee) +
           ' instead of drilling.',
         'No open sites? Review the warning and select Pay fine. ' + data.pacing,
-        'You may add eligible pipelines during your own turn, including after a strike. First finish mandatory payments and acknowledge the last result.',
+        'Use Pipelines to compare receipts and bills before buying. The slider estimates payback from extra production without predicting discoveries. You may add eligible pipelines during your own turn, including after a strike. First finish mandatory payments and acknowledge the last result.',
       ],
     },
     {

@@ -4,6 +4,7 @@ import { boardFor, owner } from '@king/config'
 import type { Seat, Snapshot } from '@king/protocol'
 import { marks } from '../PlayerKey'
 import './finder.css'
+import { RegionsToggle } from './Regions'
 
 type Chart = Pick<Snapshot, 'plotCount' | 'closed'> & {
   seats: (Pick<Seat, 'id' | 'plots' | 'colour'> & Partial<Pick<Seat, 'name'>>)[]
@@ -133,6 +134,7 @@ export function Finder({
       >
         <LocateFixed size={19} />
       </button>
+      <RegionsToggle count={boardFor(room).plots.length} />
     </div>
   )
   return floating ? (

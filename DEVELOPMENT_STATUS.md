@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.9 · Board clarity and financial previews
+
+The regional notices from #18 are included. Expanded boards now have optional region labels and outlines. Timed effects count the current turn. The pipeline preview compares the current route against a new line at the same production level, with a slider for hypothetical extra wells. Settlement animations use projected payments. Auctions show participation, lot progress and the next plot, with the bidding company's own remaining cash on its device.
+
+The cloud executor failed to start, so verification runs in GitHub Actions. The first run passed lint and TypeScript and exposed two server-rendered preview failures. The region preference now supplies a server default. Check the latest PR run for release status. Review overlays at phone sizes and on a physical TV after deployment.
+
 ## Regional Wildcat explanations · local review
 
 Built on the merged v0.6.8 release. Added a shared description for shortage and moratorium, targeted notices for affected owners, activity history and shading based on numbered regions. The draw notice clears on Continue. Board shading clears when the modifier expires. No changes to settlement, duration, stacking or the version number.

@@ -362,6 +362,8 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     await expect(phone.getByTestId('bid')).toHaveText('Bid $500')
     await expect(phone.getByTestId('bankruptcy-notice')).toContainText('Harper went bankrupt')
     await expect(phone.getByTestId('auction-bidder')).toHaveText('Your turn to bid')
+    await expect(phone.getByTestId('lot-progress')).toContainText('Next plot 3')
+    await expect(phone.getByText(/If you win at/)).toContainText('$79,500')
     await capture(phone, 'fixture-12-auction')
     await phone.getByRole('button', { name: 'Rules' }).tap()
     const alert = phone.getByRole('button', { name: /Return to auction/ })

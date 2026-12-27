@@ -1,3 +1,4 @@
+import { Lots } from '../Settlement'
 import { RateReply } from './Infrastructure'
 import { Survey } from './Survey'
 import { useRef, useState } from 'react'
@@ -365,7 +366,8 @@ export function Debt(props: Controls) {
         </button>
       ) : (
         <>
-          <div className="ph-callout">
+          <div className="ph-callout ko-insolvency" role="alert">
+            <b>Bankruptcy risk · {money(debt.amount)} due</b><br />
             You’re short {money(shortage)}.{' '}
             {me.plots.length
               ? 'Try selling a property before declaring bankruptcy.'
@@ -375,8 +377,8 @@ export function Debt(props: Controls) {
           {confirm ? (
             <div className="ph-stack">
               <p>
-                You’ll leave the game and return your cash to the bank. Your properties go to auction if more
-                than one company remains.
+                You’ll be eliminated and return {money(me.cash)} to the bank.
+                {me.plots.length > 0 && ' If play continues, these plots go to auction in order: ' + me.plots.join(', ') + '.'}
               </p>
               <button
                 className="ph-action"
@@ -459,7 +461,9 @@ export function Auction({ room, me, act, disabled, now }: Table) {
           {high ? high.name + ' leads at ' + money(bid) : 'No bids yet'} · Next {money(next)}
         </p>
         <p>Available {money(me.cash)}</p>
+        {!out && !short && !leading && <small>If you win at {money(next)}, you keep {money((me.cash ?? 0)-next)} before bills.</small>}
       </div>
+      <Lots room={room} />
       {room.maxBid !== undefined && <small>Private bid limit · {money(room.maxBid)}</small>}
       {room.config?.autoBid && bidder && mine && !leading && !out && !short && (
         <details className="ph-maximum">
