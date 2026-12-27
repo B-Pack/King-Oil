@@ -206,6 +206,7 @@ export interface Snapshot {
   terrain?: number
   planUntil?: number
   planPausedAt?: number
+  waivedTurn?: number
   giftTurn?: number
   round?: number
   endsAt?: number

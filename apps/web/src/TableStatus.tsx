@@ -7,6 +7,7 @@ import './status.css'
 function obligation(room: Snapshot) {
   const amount = room.debt?.amount ?? (room.phase === 'fine' && !room.hold ? noSiteFee : 0)
   if (amount) return '$' + amount.toLocaleString('en-US') + ' due'
+  if (room.waivedTurn === room.turn) return 'Drilling suspended · No fine'
   if (room.remaining) return room.remaining + (room.remaining === 1 ? ' drill left' : ' drills left')
   if (room.phase === 'fire' && !room.hold) return 'Choose wells to cap'
   if (room.phase === 'removePipes' && !room.hold) return 'Remove unsupported lines'
@@ -70,7 +71,7 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
               <>
                 {m.region !== undefined ? 'Region ' + (m.region + 1) : 'All regions'} ·{' '}
                 {m.id === 'moratorium'
-                  ? 'Drilling suspended'
+                  ? 'Drilling suspended. Skip drilling without a fine if every unused site is blocked. Ban lasts'
                   : (m.id === 'crash' ? '−' : '+') + m.value + '% on production'}{' '}
                 through turn {m.through}.
               </>

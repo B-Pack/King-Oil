@@ -50,6 +50,10 @@ export function owner<T extends Holdings>(room: { seats: T[] }, plot: number) {
 export const plotOfSite = (id: string) => Number.parseInt(id, 10)
 export const wells = (room: Pick<Board, 'strikes'>, plot: number) =>
   room.strikes.filter((s) => !s.capped && s.outcome !== 'dry' && plotOfSite(s.siteId) === plot).length
+export function suspended(room: Pick<Snapshot, 'modifiers'>, region = 0) {
+  return room.modifiers?.some((m) => m.id === 'moratorium' && m.region === region) ?? false
+}
+
 export function openSites(
   room: Pick<Board, 'seats' | 'strikes' | 'plotCount' | 'modifiers'>,
   seatId: string,
@@ -57,10 +61,7 @@ export function openSites(
   const owned = room.seats.find((s) => s.id === seatId)?.plots ?? []
   const used = new Set(room.strikes.map((s) => s.siteId))
   return boardFor(room).sites.filter(
-    (s) =>
-      owned.includes(s.plot) &&
-      !used.has(s.id) &&
-      !room.modifiers?.some((m) => m.id === 'moratorium' && m.region === (s.region ?? 0)),
+    (s) => owned.includes(s.plot) && !used.has(s.id) && !suspended(room, s.region),
   )
 }
 

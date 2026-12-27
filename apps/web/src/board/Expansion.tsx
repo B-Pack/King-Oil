@@ -8,7 +8,7 @@ import {
   Vector2,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { boardFor, colours, openSites, owner, type BoardMap, type Point } from '@king/config'
+import { suspended, boardFor, colours, openSites, owner, type BoardMap, type Point } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { inkOn, marks } from '../PlayerKey'
 import { relief } from './relief'
@@ -245,6 +245,31 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
         ctx.roundRect(x - 36, y - 18, 73, 42, 7)
         ctx.lineWidth = 4
         ctx.strokeStyle = '#235639'
+        ctx.stroke()
+      }
+    }
+    if (room.modifiers?.some((m) => m.id === 'moratorium')) {
+      const used = new Set(room.strikes.map((s) => s.siteId))
+      for (const site of map.sites) {
+        if (
+          !suspended(room, site.region) ||
+          used.has(site.id) ||
+          room.closed.includes(site.plot) ||
+          !matches(room, site.plot, search.filter)
+        )
+          continue
+        const { x, y } = site
+        ctx.beginPath()
+        ctx.arc(x, y, 10, 0, TAU)
+        ctx.fillStyle = '#923519'
+        ctx.fill()
+        ctx.strokeStyle = '#fff0cc'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(x - 6, y + 6)
+        ctx.lineTo(x + 6, y - 6)
+        ctx.lineWidth = 3
         ctx.stroke()
       }
     }

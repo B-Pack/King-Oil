@@ -217,13 +217,13 @@ export function lessons(room: Snapshot | null): Lesson[] {
         '. Cash, land and debts stay separate. Only solvent members contribute to the team score. Everyone on a team shares its place. Last team standing wins immediately. ' +
         victoryLabel(c) +
         '.',
-      'Coordinate purchases without assuming your teammate can pay your bills.',
+      'Computer teammates pass when your team leads an auction and avoid building lines that bill your team. Keep cash for your own bills.',
     )
   if (c.teamGifts)
     add(
       'gift',
       'Team transfers',
-      'On Company, send a solvent teammate cash in $500 steps once during your regular turn outside debt settlement. The amount is public and transfers are permanent.',
+      'On Company, send a solvent teammate cash in $500 steps once during your regular turn outside debt settlement. The amount is public and transfers are permanent. With public balances, a computer may send up to $6,000 to help cover a teammate’s pipeline bills and one drill.',
       'A transfer moves existing cash. It cannot increase combined team worth.',
     )
   if (c.planning)

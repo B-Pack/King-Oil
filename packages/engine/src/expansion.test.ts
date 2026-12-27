@@ -914,3 +914,56 @@ it('scores the oil target collectively and skips shared planning on one device',
   if (f.game.hold) f.ack()
   expect(f.game.report?.winners).toEqual([f.game.seats[0].id, f.game.seats[2].id])
 })
+
+it('skips blocked drilling for each company, preserves the land option and reopens after a circuit', () => {
+  const f = experiment('moratorium')
+  f.drawEvent('moratorium')
+  f.ack()
+  const balances = f.game.seats.map((s) => s.cash)
+  for (const player of ['red', 'blue']) {
+    expect(f.game.active).toBe(player)
+    f.draw({ ...royalty, purchase: true })
+    f.ack()
+    expect(f.game.phase).toBe('purchase')
+    expect(f.game.waivedTurn).toBe(f.game.turn)
+    expect(f.game.seats.map((s) => s.cash)).toEqual(balances)
+    expect(() => f.act({ type: 'payFine' })).toThrow()
+    f.act({ type: 'end' })
+  }
+  expect(openSites(f.game, 'red').length).toBeGreaterThan(0)
+  expect(openSites(f.game, 'blue').length).toBeGreaterThan(0)
+})
+
+it('keeps drilling mandatory outside the affected region and rejects a blocked selection', () => {
+  const f = table(2, { preset: 'tycoon', properties: 36 })
+  f.setup()
+  f.game.seats[0].plots.push(19)
+  f.drawEvent('moratorium')
+  f.ack()
+  f.draw(royalty)
+  f.ack()
+  expect(openSites(f.game, 'red').every((s) => s.plot === 19)).toBe(true)
+  f.act({ type: 'declare', count: 1 })
+  expect(() => f.act({ type: 'drill', siteId: '1-01' })).toThrow(/suspended/)
+  f.act({ type: 'drill', siteId: '19-01' })
+  expect(f.game.strikes).toHaveLength(1)
+})
+
+it('waives the fine at a timed reveal but retains it for a genuinely exhausted company', () => {
+  const f = table(2, { preset: 'tycoon', turnSeconds: 30 })
+  f.setup()
+  f.drawEvent('moratorium')
+  f.ack()
+  const cash = f.game.seats[0].cash
+  f.draw(royalty)
+  f.timeout()
+  expect(f.game.seats[0].cash).toBe(cash)
+  expect(f.game.active).toBe('blue')
+  f.game.seats[1].plots = []
+  f.draw(royalty)
+  f.ack()
+  expect(f.game.phase).toBe('fine')
+  const before = f.game.seats[1].cash
+  f.act({ type: 'payFine' })
+  expect(f.game.seats[1].cash).toBe(before - 10000)
+})

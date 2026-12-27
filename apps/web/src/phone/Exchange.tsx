@@ -22,10 +22,10 @@ import {
 } from './shared'
 
 function Parcel({ room, plot }: { room: Panel['room']; plot: number }) {
-  const { producing, capped, open } = counts(room, plot)
+  const { producing, capped, open, blocked } = counts(room, plot)
   return (
     <p>
-      {producing} producing · {capped} capped · {open} open
+      {producing} producing · {capped} capped · {open} open{blocked > 0 && ' · ' + blocked + ' suspended'}
       <br />
       Printed price {money(plotOf(plot, room).price)}
       {room.config?.expansion && ' · Region ' + (1 + Math.floor((plot - 1) / 18))}

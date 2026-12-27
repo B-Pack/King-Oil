@@ -144,7 +144,7 @@ export const eventRegistry = [
   event(
     'moratorium',
     'Drilling moratorium',
-    'Suspend drilling in the affected region for one circuit.',
+    'Suspend drilling here for one circuit. If all unused sites are blocked, skip drilling without a fine.',
     0,
     '',
     'region',

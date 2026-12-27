@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Bot } from 'lucide-react'
-import { bands, colours, fireLoss, boardFor, plotOfSite, wells } from '@king/config'
+import { suspended, bands, colours, fireLoss, boardFor, plotOfSite, wells } from '@king/config'
 import type { Action, Auction, Difficulty, Seat, Snapshot, Strike } from '@king/protocol'
 import type { ScreenProps } from '../contract'
 import { marks as symbols } from '../PlayerKey'
@@ -54,7 +54,10 @@ export const isProducing = (strike: Pick<Strike, 'outcome' | 'capped'>) =>
 export function counts(room: Snapshot, plot: number) {
   const drilled = room.strikes.filter((s) => plotOfSite(s.siteId) === plot).length
   const producing = wells(room, plot)
-  return { producing, capped: drilled - producing, open: holesOf(plot, room).length - drilled }
+  const holes = holesOf(plot, room)
+  const unused = holes.length - drilled
+  const blocked = suspended(room, holes[0]?.region) ? unused : 0
+  return { producing, capped: drilled - producing, open: unused - blocked, blocked }
 }
 export const tradingPhase = ({ room, me }: Panel) =>
   room.active === me.id &&

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { contains, boardFor, type BoardMap } from '@king/config'
+import { suspended, contains, boardFor, type BoardMap } from '@king/config'
 import type { BoardProps } from '../contract'
 import { matches, overview, type Search } from './Finder'
 import { floor, half, table } from './mould'
@@ -213,6 +213,7 @@ export function Camera({
     const site = sites.find((p) => Math.hypot(p.x - x, p.y - y) < 14)
     const plot = plots.find((p) => contains(p.polygon, [x, y]))
     if (room && plot && !matches(room, plot.id, search.filter)) return
+    if (site && room?.phase === 'drill' && suspended(room, site.region)) return
     onSelect(site ? { plot: site.plot, siteId: site.id } : plot ? { plot: plot.id } : null)
   }
 

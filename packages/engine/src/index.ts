@@ -12,6 +12,7 @@ import {
   inactivityFee,
   noSiteFee,
   openSites,
+  suspended,
   owner,
   pipePrice,
   refineryPrice,
@@ -73,10 +74,7 @@ function available(game: Game, p: Player, id: string) {
   const site = boardFor(game).sites.find((s) => s.id === id)
   check(site && p.plots.includes(site.plot), 'Choose a socket on your own plot.')
   check(!game.strikes.some((s) => s.siteId === id), 'That socket is already drilled.')
-  check(
-    !game.modifiers?.some((m) => m.id === 'moratorium' && m.region === (site.region ?? 0)),
-    'Drilling is suspended in this region.',
-  )
+  check(!suspended(game, site.region), 'Drilling is suspended in this region.')
   return site
 }
 export function validatePreview(game: Game, actor: string, t: NonNullable<Preview>) {
@@ -300,6 +298,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       game.modifiers?.some((m) => m.id === 'moratorium') &&
       openSites({ ...game, modifiers: [] }, p.id).length
     ) {
+      game.waivedTurn = game.turn
       say('Drilling is suspended on the remaining sites. No fine is due.')
       afterDrills()
       return
