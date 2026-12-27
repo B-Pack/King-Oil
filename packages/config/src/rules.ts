@@ -37,7 +37,13 @@ export const inventory: Card[] = [
 ]
 
 type Holdings = Pick<Seat, 'id' | 'plots'>
-type Board = Pick<Snapshot, 'strikes' | 'pipes' | 'plotCount' | 'modifiers'> & { seats: Holdings[] }
+export const contractDiscount = 500
+export const refineryPrice = 15000
+export const refiningBonus = 500
+type Board = Pick<
+  Snapshot,
+  'config' | 'contracts' | 'plants' | 'strikes' | 'pipes' | 'plotCount' | 'modifiers'
+> & { seats: Holdings[] }
 export function owner<T extends Holdings>(room: { seats: T[] }, plot: number) {
   return room.seats.find((s) => s.plots.includes(plot))
 }
@@ -80,12 +86,49 @@ export function routes(room: Board, transfer?: { plot: number; plots?: number[];
       target = who(to)
     if (!source || !target) return []
     const idle = source === target,
-      rate = idle ? 0 : pipeRates[count],
+      contracted =
+        !!room.config?.agreements &&
+        !idle &&
+        source === owner(room, from)?.id &&
+        target === owner(room, to)?.id &&
+        !!room.contracts?.some((c) => c.from === from && c.to === to && c.count === count),
+      rate = idle ? 0 : pipeRates[count] - (contracted ? contractDiscount : 0),
       n = production.get(to) ?? 0
-    return [{ from, to, count, rate, wells: n, amount: n * rate, idle, source, target }]
+    return [
+      {
+        from,
+        to,
+        count,
+        ...(contracted ? { contracted: true } : {}),
+        rate,
+        wells: n,
+        amount: n * rate,
+        idle,
+        source,
+        target,
+      },
+    ]
   })
 }
 
+// A refinery serves its hub and directly linked neighbours in the same field.
+export function refineryReach(room: Board, hub: number) {
+  const reach = new Set<number>()
+  for (const { from, to } of room.pipes) {
+    if (from !== hub && to !== hub) continue
+    if (Math.floor((from - 1) / 18) !== Math.floor((to - 1) / 18)) continue
+    reach.add(from)
+    reach.add(to)
+  }
+  return [...reach]
+}
+export function refinedPlots(room: Board) {
+  return new Set(room.config?.refineries ? room.plants?.flatMap((id) => refineryReach(room, id)) : [])
+}
+export function refineryIncome(room: Board, plots: number[]) {
+  const covered = refinedPlots(room)
+  return plots.reduce((sum, id) => sum + (covered.has(id) ? wells(room, id) * refiningBonus : 0), 0)
+}
 type Segment = [Point, Point]
 // Find one parallel group of three bars per border wherever possible. The old
 // 20-unit centre clearance excluded short mountain-side borders. Check the

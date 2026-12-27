@@ -1,5 +1,10 @@
 import {
   bidStep,
+  contractDiscount,
+  refineryPrice,
+  refineryReach,
+  refiningBonus,
+  refinedPlots,
   canPipe,
   capacity,
   drillPrice,
@@ -139,6 +144,17 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (offer) {
     const { buyer, seller, price, plot, by } = offer
     if (by === seatId || (buyer !== seatId && seller !== seatId)) return null
+    if (offer.routeTo) {
+      const payment = wells(room, offer.routeTo) * contractDiscount
+      const paying = buyer === seatId
+      const target = paying
+        ? Math.min(payment * 3, Math.floor((cash - reserve()) / bidStep) * bidStep)
+        : Math.max(bidStep, payment * 4)
+      if (paying ? price <= target : price >= target) return { type: 'acceptRate' }
+      if (target >= bidStep && Math.abs(price - target) <= target)
+        return { type: 'counterRate', price: target }
+      return { type: 'cancelOffer' }
+    }
     let value = valuation(plot, buyer)
     if (offer.plots) {
       // Count each asset once and price the net pipeline change on the whole transfer.
@@ -292,6 +308,19 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   }
 
   if (phase === 'end' || phase === 'purchase') {
+    if (room.config?.refineries && cash >= refineryPrice + reserve()) {
+      const served = refinedPlots(room)
+      const best = owned
+        .filter((id) => !room.plants?.includes(id))
+        .map((plot) => ({
+          plot,
+          gain: refineryReach(room, plot)
+            .filter((id) => !served.has(id) && owned.includes(id))
+            .reduce((n, id) => n + wells(room, id) * refiningBonus, 0),
+        }))
+        .sort((a, b) => b.gain - a.gain)[0]
+      if (best && best.gain * 6 >= refineryPrice) return { type: 'refine', plot: best.plot }
+    }
     // Spend only after completing binding drills. A pipe hold returns to the
     // same phase so a second line is reconsidered against the new balance.
     if (cash >= pipePrice + reserve() + (hard ? maxBill * 2 : 0)) {

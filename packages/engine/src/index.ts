@@ -11,6 +11,10 @@ import {
   openSites,
   owner,
   pipePrice,
+  refineryPrice,
+  refineryIncome,
+  refineryReach,
+  contractDiscount,
   plotOfSite,
   routes,
   startingCash,
@@ -121,6 +125,17 @@ function tradeCheck(game: Game, o: Offer) {
       'Finish your declared drills first.',
     )
   return { buyer, seller }
+}
+function rateRoute(game: Game, from: number, to: number) {
+  check(game.config?.agreements, 'Pipeline agreements are disabled.')
+  const line = routes(game).find((r) => r.from === from && r.to === to)
+  check(line && !line.idle && !line.contracted, 'Choose an active route without an agreement.')
+  return line
+}
+function rateFee(game: Game, offer: Offer, actor: string, price: number) {
+  check(Number.isSafeInteger(price) && price > 0 && price % bidStep === 0, 'Use a positive $500 increment.')
+  if (actor === offer.buyer)
+    check(game.seats.find((s) => s.id === actor)!.cash >= price, 'Insufficient cash.')
 }
 const business = ['draw', 'declare', 'drill', 'purchase', 'end']
 const supported = (g: Game, plot: number) =>
@@ -415,6 +430,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       case 'card':
         afterCard(p)
         break
+      case 'refinery':
+      case 'agreement':
       case 'pipe':
         break
       case 'sale':
@@ -433,6 +450,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
 
   function bankrupt(p: Player) {
     if (p.cash) pay(p.id, { to: bank, amount: p.cash, category: 'bankruptcy', plot: null })
+    if (game.contracts)
+      game.contracts = game.contracts.filter((c) => !p.plots.includes(c.from) && !p.plots.includes(c.to))
     p.eliminated = true
     game.debt = null
     game.queue = []
@@ -554,7 +573,39 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       if (move.type === 'cancelOffer') game.offer = null
       else {
         check(actor !== offer.by, 'Wait for the other party.')
-        if (move.type === 'counter') {
+        if (offer.routeTo) {
+          const line = rateRoute(game, offer.plot, offer.routeTo)
+          check(line.source === offer.seller && line.target === offer.buyer, 'The owners have changed.')
+          if (move.type === 'counterRate') {
+            rateFee(game, offer, actor, move.price)
+            offer.price = move.price
+            offer.by = actor
+          } else {
+            check(move.type === 'acceptRate', 'Review the pipeline terms first.')
+            pay(line.target, {
+              to: line.source,
+              category: 'contract',
+              amount: offer.price,
+              plot: line.to,
+              fromPlot: line.from,
+            })
+            ;(game.contracts ??= []).push({ from: line.from, to: line.to, count: line.count })
+            game.offer = null
+            wait(
+              'agreement',
+              'Pipeline ' +
+                line.from +
+                ' → ' +
+                line.to +
+                ' agreed at ' +
+                money(line.rate - contractDiscount) +
+                ' per well for ' +
+                money(offer.price) +
+                ' upfront.',
+              { plot: line.to },
+            )
+          }
+        } else if (move.type === 'counter') {
           check(!!move.portfolio === !!offer.plots, 'Review the full offer first.')
           offer.price = move.price
           offer.by = actor
@@ -772,7 +823,16 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
               card.kind === 'depletion'
                 ? ' for depletion.'
                 : ' on ' + n + ' producing ' + (n === 1 ? 'well.' : 'wells.')
-            wait('card', award(p, due, card.kind, detail))
+            const bonus = card.kind === 'royalty' ? refineryIncome(game, p.plots) : 0
+            wait(
+              'card',
+              award(
+                p,
+                due + bonus,
+                card.kind,
+                detail + (bonus ? ' Includes ' + money(bonus) + ' in refining bonuses.' : ''),
+              ),
+            )
           }
           break
         }
@@ -830,6 +890,39 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           check(phase === 'purchase' || phase === 'end', 'Finish the required steps first.')
           begin(next(p))
           break
+        case 'proposeRate': {
+          check(business.includes(phase), 'Negotiations are closed.')
+          const line = rateRoute(game, move.from, move.to)
+          check(actor === line.source || actor === line.target, 'Only the route owners can negotiate.')
+          game.offer = {
+            by: actor,
+            plot: line.from,
+            routeTo: line.to,
+            buyer: line.target,
+            seller: line.source,
+            price: move.price,
+          }
+          rateFee(game, game.offer, actor, move.price)
+          break
+        }
+        case 'refine': {
+          check(
+            game.config?.refineries && business.includes(phase) && p.plots.includes(move.plot),
+            'Choose your own refinery site.',
+          )
+          check(
+            !game.plants?.includes(move.plot) && refineryReach(game, move.plot).length,
+            'Choose a connected regional plot without a refinery.',
+          )
+          pay(actor, { to: bank, amount: refineryPrice, category: 'refinery', plot: move.plot })
+          ;(game.plants ??= []).push(move.plot)
+          wait(
+            'refinery',
+            p.name + ' built a refinery on plot ' + move.plot + ' for ' + money(refineryPrice) + '.',
+            { plot: move.plot },
+          )
+          break
+        }
         case 'pipe':
           check(
             business.includes(phase) && p.plots.includes(move.from) && canPipe(game, move.from, move.to),
@@ -925,6 +1018,10 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     }
   }
+  if (game.contracts?.length)
+    game.contracts = game.contracts.filter(
+      (c) => game.pipes.filter((p) => p.from === c.from && p.to === c.to).length === c.count,
+    )
   checkTarget(game)
   handoff(game, move.type === 'start')
   updateClocks(game, input, actor, move, ctx.at)

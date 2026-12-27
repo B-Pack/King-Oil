@@ -1458,3 +1458,32 @@ it('keeps a portfolio private across reconnect and settles a single price for ev
   expect(result.seats.find((s) => s.id === b.seatId)?.plots).toEqual([2, 1, 4])
   expect(result.ledger[0]).toMatchObject({ category: 'trade', amount: -12500, plot: null })
 })
+
+it('hides proposed pipeline fees, restores the private reply and publishes accepted terms', async () => {
+  const { presetConfig } = await import('@king/config')
+  const { tv, a, b, code } = await lobby(true)
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Cara' })
+  await buyLand(a, [a, b, c])
+  fixture(code, (game) => {
+    game.config = { ...presetConfig('sandbox'), agreements: true, refineries: true, properties: 18, supply }
+    game.pipes.push({ from: 1, to: 2, id: 'demo' })
+  })
+  await move(a, { type: 'proposeRate', from: 1, to: 2, price: 13500 })
+  const response = await move(b, { type: 'counterRate', price: 4500 })
+  expect((await c.command('intruder', response.revision, { type: 'acceptRate' })).ok).toBe(false)
+  for (const client of [c, tv]) {
+    const view = await sync(client)
+    expect(view.offer).toBeNull()
+    expect(view.contracts).toBeUndefined()
+    expect(JSON.stringify(view.events)).not.toMatch(/13,?500|4,?500/)
+  }
+  a.socket.disconnect()
+  const seller = await enter({ type: 'resume', code, token: a.token })
+  expect(seller.room.offer).toMatchObject({ routeTo: 2, price: 4500 })
+  const accepted = await move(seller, { type: 'acceptRate' })
+  expect(accepted.ledger[0]).toMatchObject({ category: 'contract', amount: 4500 })
+  expect((await sync(c)).contracts).toEqual([{ from: 1, to: 2, count: 1 }])
+  await move(seller, { type: 'continue' })
+  await move(seller, { type: 'refine', plot: 1 })
+  expect((await sync(tv)).plants).toEqual([1])
+})

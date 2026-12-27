@@ -10,8 +10,6 @@ type PrivateOrders = ReadonlyMap<string, readonly Intention[]>
 type Team = readonly string[]
 
 export interface FutureRules {
-  agreements: { pipelineId: string; parties: readonly [string, string]; royalty: number }
-  refineries: { region: number; connectedPlots: readonly number[]; owner: string }
   teams: {
     companies: readonly Team[]
     voluntaryTransfers: boolean

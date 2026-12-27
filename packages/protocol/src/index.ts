@@ -60,7 +60,19 @@ export interface Pipe {
 }
 export interface Hold {
   kind:
-    'drawOrder' | 'land' | 'card' | 'drill' | 'fire' | 'payment' | 'pipe' | 'sale' | 'lot' | 'retire' | 'fee'
+    | 'drawOrder'
+    | 'land'
+    | 'card'
+    | 'drill'
+    | 'fire'
+    | 'payment'
+    | 'pipe'
+    | 'refinery'
+    | 'agreement'
+    | 'sale'
+    | 'lot'
+    | 'retire'
+    | 'fee'
   at: number
   message: string
   plot?: number
@@ -79,6 +91,7 @@ export interface Auction {
   pausedAt: number | null
 }
 export interface Offer {
+  routeTo?: number
   plots?: number[]
   seller: string
   buyer: string
@@ -88,6 +101,8 @@ export interface Offer {
 }
 export type Category =
   | 'event'
+  | 'contract'
+  | 'refinery'
   | 'survey'
   | 'opening'
   | 'allocation'
@@ -142,6 +157,7 @@ export interface Standing {
 // A finished game can be reconstructed from changes to the visible table.
 // A null owner retires a lot. A pipes array replaces the previous routes.
 export interface BoardChange {
+  plants?: number[]
   owners?: [plot: number, owner: string | null][]
   strikes?: Pick<Strike, 'siteId' | 'outcome' | 'capped'>[]
   pipes?: Pipe[]
@@ -210,6 +226,8 @@ export interface Snapshot {
   card: Card | null
   remaining: number
   closed: number[]
+  contracts?: { from: number; to: number; count: number }[]
+  plants?: number[]
   pipes: Pipe[]
   debt: Debt | null
   auction: Auction | null
@@ -227,6 +245,10 @@ export interface Snapshot {
 }
 export type Action =
   | { type: 'maxBid'; amount: number }
+  | { type: 'refine'; plot: number }
+  | { type: 'proposeRate'; from: number; to: number; price: number }
+  | { type: 'counterRate'; price: number }
+  | { type: 'acceptRate' }
   | { type: 'survey'; plot: number }
   | { type: 'takeSeat' }
   | { type: 'payFine' }
