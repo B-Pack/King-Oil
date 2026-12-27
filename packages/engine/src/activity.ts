@@ -4,6 +4,8 @@ import type { Game, Move, Posting } from './state'
 // Solvent companies rank by final net worth. Bankrupt players follow in
 // reverse elimination order, even if their unsold land was valuable.
 export function places(report: Report): Record<string, number> {
+  if (report.teams)
+    return Object.fromEntries(report.teams.flatMap((t) => t.members.map((id) => [id, t.place])))
   const final = report.history.at(-1)?.players ?? []
   const exits = new Map<string, number>()
   for (const frame of report.history)

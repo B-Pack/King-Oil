@@ -13,7 +13,7 @@ import {
   bands,
 } from '@king/config'
 import type { Snapshot, Phase } from '@king/protocol'
-import { guideData } from './assistance'
+import { guideData, lessons } from './assistance'
 import { HelpPanel, type HelpPage } from './Help'
 import { victoryLabel } from '@king/config'
 import { now } from './session'
@@ -148,7 +148,9 @@ function chapters(room: Snapshot | null) {
     {
       title: 'Winning and scoring',
       text: [
-        'If every other player goes bankrupt, the last solvent company wins immediately. If the bank empties, stop after acknowledging the award and compare all solvent companies.',
+        c.teamSize
+          ? 'Only solvent teammates contribute. The last team with a solvent member wins. Bank exhaustion compares combined net worth.'
+          : 'If every other player goes bankrupt, the last solvent company wins immediately. If the bank empties, stop after acknowledging the award and compare all solvent companies.',
         'Add cash, unpaid bank awards, printed land prices, ' +
           cash(wellValue) +
           ' per producing well and ' +
@@ -178,8 +180,7 @@ function chapters(room: Snapshot | null) {
       ...events,
     )
   current[7].text.unshift(
-    victoryLabel(c) +
-      '. The last solvent company and bank exhaustion rules still apply. Round and time limits settle after a full circuit, including related auctions.',
+    victoryLabel(c) + '. Round and time limits settle after a full circuit, including related auctions.',
   )
   current.push({
     title: 'Table rules and settings',
@@ -222,6 +223,8 @@ function chapters(room: Snapshot | null) {
       'What is net worth? Cash plus scored assets. A bank shortfall adds unpaid entitlements to the final comparison.',
     ],
   })
+  for (const entry of lessons(room))
+    current.push({ title: entry.title, text: [...entry.text, 'Tip · ' + entry.tip] })
   return current
 }
 function Diagram({ page, room, title }: { page: number; room: Snapshot | null; title: string }) {
@@ -410,7 +413,8 @@ export function Guide({
         : room?.offer
           ? 6
           : context[room?.phase ?? 'lobby']
-  const [page, setPage] = useState(typeof initial === 'number' ? initial : active)
+  const [requestedPage, setPage] = useState(typeof initial === 'number' ? initial : active)
+  const page = topics[requestedPage] ? requestedPage : active
   const [search, setSearch] = useState('')
   function open(i: HelpPage) {
     select(typeof i === 'number' ? 'book' : i)
@@ -424,7 +428,7 @@ export function Guide({
   return (
     <div className="book">
       {room?.auction && !room.hold && <BidAlert room={room} close={close} />}
-      {(room?.idleDeadline || room?.endsAt) && (
+      {(room?.idleDeadline || room?.endsAt || room?.planUntil) && (
         <p className="ko-clock">
           {room.paused ? 'Game paused.' : 'The game clock keeps running while you read.'}
         </p>

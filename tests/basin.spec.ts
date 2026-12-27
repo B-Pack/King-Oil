@@ -21,6 +21,8 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     setup: {
       config: {
         ...presetConfig('tycoon'),
+        teamSize: 3,
+        teamGifts: true,
         portfolios: true,
         agreements: true,
         refineries: true,
@@ -102,6 +104,13 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await capture('wildcat-phone')
     await page.getByTestId('continue').tap()
     await expect(page.getByTestId('end')).toBeEnabled()
+    await page.getByTestId('phone-company').tap()
+    await page.getByTestId('team-gift').scrollIntoViewIfNeeded()
+    await capture('team-phone')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByTestId('team-gift').tap()
+    await expect(page.getByText(/transferred \$500/).first()).toBeVisible()
+    await page.getByTestId('continue').tap()
     await page.getByTestId('phone-pipelines').tap()
     await page
       .getByText(/Standard .*well/)

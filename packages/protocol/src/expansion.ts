@@ -52,6 +52,9 @@ export interface GameConfig {
   turnSeconds: number
   auctionSeconds: number
   autoBid: boolean
+  teamSize?: number
+  teamGifts?: boolean
+  planSeconds?: number
   planning: boolean
   victory: Victory
   target: number

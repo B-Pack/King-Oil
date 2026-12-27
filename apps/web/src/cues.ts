@@ -46,6 +46,7 @@ export function cues(room: Snapshot, duration: number, reduced: boolean): SoundC
         add('deed')
         add('cash', 0.22)
         break
+      case 'gift':
       case 'agreement':
       case 'sale':
         add('trade')

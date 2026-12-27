@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { presetConfig } from '@king/config'
+import { eventRegistry, presetConfig } from '@king/config'
 import type { Snapshot } from '@king/protocol'
-import { costPrompt, guideData, hintFor, levelDefaults, helpScope } from './assistance'
+import { activeTips, lessons, costPrompt, guideData, hintFor, levelDefaults, helpScope } from './assistance'
 
 const config = presetConfig('sandbox')
 function room(): Snapshot {
@@ -86,4 +86,30 @@ it('keeps confirmation prompts separate from the rules and does not hide mandato
   expect(costPrompt(r, { type: 'continue' }, 'a')).toBeUndefined()
   r.phase = 'debt'
   expect(hintFor(r, 'a', null)?.required).toBe(true)
+})
+
+it('links each enabled event to a searchable chapter and its strategy tip', () => {
+  const r = room()
+  r.config = {
+    ...presetConfig('tycoon'),
+    agreements: true,
+    refineries: true,
+    portfolios: true,
+    planning: true,
+    planSeconds: 20,
+    autoBid: true,
+    turnSeconds: 30,
+  }
+  const topics = lessons(r)
+  for (const event of eventRegistry) {
+    const index = topics.findIndex((t) => t.id === event.id)
+    expect(index).toBeGreaterThanOrEqual(0)
+    expect(activeTips(r).find((t) => t.page === 12 + index)?.text).toContain(topics[index].tip)
+    r.card = guideData(r).plan.cards.find((c) => c.event === event.id)!
+    r.hold = { kind: 'card', at: 0, message: 'draw' }
+    expect(hintFor(r, 'a', null)?.page).toBe(12 + index)
+    r.config.events[event.id]!.enabled = false
+    expect(lessons(r).some((t) => t.id === event.id)).toBe(false)
+    r.config.events[event.id]!.enabled = true
+  }
 })

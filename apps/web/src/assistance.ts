@@ -106,6 +106,167 @@ export const tipLibrary = [
   },
   { page: 7, text: 'An asset can count towards your final score without helping you pay today’s bills.' },
 ]
+// The first twelve chapters keep their original deep links. Optional chapters
+// use the same order as the enabled deck and mechanics on this table.
+const eventAdvice = {
+  boom: 'The bonus applies to production draws across the table. A pipeline invoice stays at its agreed rate.',
+  grant: 'The subsidy goes into cash immediately. You can keep it for a later drill or bill.',
+  technology:
+    'Only the next drill uses the discount. A second technology card refreshes it. Unused savings do not turn into cash.',
+  discovery:
+    'Look in Properties for a private reading. The first eligible owned plot needs four open sites and no earlier reading. A weak signal can still hide oil.',
+  rebate:
+    'Check the bank reserve before counting on the full rebate. An unpaid balance counts at scoring but cannot pay bills.',
+  shortage: 'Check the region of each producing well. Only wells there earn extra production royalties.',
+  crash:
+    'Production income falls while drilling costs and pipeline invoices stay the same. Keep enough cash for the next bill.',
+  failure: 'Review your cash after repairs. If the bill is outstanding, settle it before ending the turn.',
+  inspection:
+    'Count each outgoing line, including idle and parallel lines. Incoming lines cost you nothing on this card.',
+  moratorium:
+    'Check other regions for open sites. If the suspension alone blocks every remaining site, the no-site fine is waived.',
+}
+type Lesson = { id: string; title: string; text: string[]; tip: string }
+export function lessons(room: Snapshot | null): Lesson[] {
+  const c = room?.config
+  if (!c) return []
+  const cards = gamePlan(c, Math.max(2, room.seats.length)).cards
+  const list: Lesson[] = []
+  for (const e of eventRegistry) {
+    const copies = cards.filter((card) => card.event === e.id)
+    if (!copies.length) continue
+    const value = copies[0].value ?? 0
+    const amount = e.unit.startsWith('$') ? money(value) + e.unit.slice(1) : e.unit ? value + e.unit : ''
+    const scope =
+      e.target === 'region'
+        ? 'Region of the drawing company’s first holding, or region 1 without land'
+        : e.target === 'global'
+          ? 'All companies'
+          : 'Drawing company'
+    const duration =
+      e.duration === 'circuit'
+        ? 'One circuit. Check the displayed final turn. Repeat effects on the same target refresh the duration.'
+        : e.duration === 'next drill'
+          ? 'Until the next drill.'
+          : 'Resolved on this draw.'
+    list.push({
+      id: e.id,
+      title: e.name,
+      text: [
+        scope + ' · ' + copies.length + ' of ' + cards.length + ' cards' + (amount ? ' · ' + amount : ''),
+        e.description + ' ' + duration,
+        'Review the result and press Continue. Settle any debt. This card allows no drilling or land purchase.',
+      ],
+      tip: eventAdvice[e.id],
+    })
+  }
+  const add = (id: string, title: string, rule: string, tip: string) =>
+    list.push({ id, title, text: [rule], tip })
+  if (c.surveys)
+    add(
+      'survey',
+      'Geological surveys',
+      'In Properties pay ' +
+        money(c.surveyPrice) +
+        ' for an uncertain reading on your plot with at least four open sites. Each company can survey each plot once.',
+      'A reading covers the whole plot. It never identifies a particular drilling site.',
+    )
+  if (c.market && cards.some((card) => ['boom', 'crash', 'shortage'].includes(card.event ?? '')))
+    add(
+      'market',
+      'Dynamic oil market',
+      'Active percentages add together on eligible production royalties. The total cannot drop below zero. Regional effects use groups of 18 plots.',
+      'Market events affect production draws. Check the active modifiers before estimating income.',
+    )
+  if (c.agreements)
+    add(
+      'agreement',
+      'Pipeline agreements',
+      'In Pipelines either owner can propose a one-time fee from the destination owner to the source. Counter, decline or accept in private. Each future bill drops by ' +
+        money(contractDiscount) +
+        ' per producing destination well. Changing either owner or the line count ends the deal without a refund.',
+      'Divide the fee by the savings per bill to estimate how many bills it takes to break even.',
+    )
+  if (c.refineries)
+    add(
+      'refinery',
+      'Regional refineries',
+      'Build for ' +
+        money(refineryPrice) +
+        ' on a connected plot. The hub and direct neighbours in the same 18-plot region earn ' +
+        money(refiningBonus) +
+        ' extra per producing well on royalty draws. Idle lines count, bonuses never stack and a disconnected plant goes dormant. It follows the land and has no separate scoring value.',
+      'Check the owners of neighbouring wells. A competitor may benefit from your refinery too.',
+    )
+  if (c.portfolios)
+    add(
+      'portfolio',
+      'Portfolio acquisitions',
+      'Select All properties in Private trade when the seller owns at least two plots. One price transfers all holdings, wells and outgoing lines. The seller stays in play.',
+      'Check the projected pipeline totals. Lines between plots with the same owner stop earning until ownership separates.',
+    )
+  if (c.teamSize)
+    add(
+      'team',
+      'Company teams',
+      'Seats rotate across equal teams of ' +
+        c.teamSize +
+        '. Cash, land and debts stay separate. Only solvent members contribute to the team score. Everyone on a team shares its place. Last team standing wins immediately. ' +
+        victoryLabel(c) +
+        '.',
+      'Coordinate purchases without assuming your teammate can pay your bills.',
+    )
+  if (c.teamGifts)
+    add(
+      'gift',
+      'Team transfers',
+      'On Company, send a solvent teammate cash in $500 steps once during your regular turn outside debt settlement. The amount is public and transfers are permanent.',
+      'A transfer moves existing cash. It cannot increase combined team worth.',
+    )
+  if (c.planning)
+    add(
+      'planning',
+      'Private action plans',
+      'Prepare up to six actions under Company. Confirm each on your turn. The server rechecks permissions, funds and ownership. Plans clear on reload, departure or a device handoff.',
+      'Queue alternatives. Planning a purchase never reserves land.',
+    )
+  if (c.planSeconds && !room?.passPlay)
+    add(
+      'window',
+      'Simultaneous planning',
+      'Each regular round starts with ' +
+        c.planSeconds +
+        ' seconds of private preparation on separate devices. Play then follows normal turn order. Earlier legal purchases take priority. The window does not spend cash, claim a plot or use the first turn timer.',
+      'Use the countdown to compare alternatives. Help does not stop the clock.',
+    )
+  if (c.autoBid)
+    add(
+      'autoBid',
+      'Maximum bids',
+      'Set a private ceiling during your exclusive bidding window. Automatic raises stop at that limit or your available cash. Passing closes bidding for this plot.',
+      'Budget for pipeline costs as well as the winning bid.',
+    )
+  if (c.turnSeconds)
+    add(
+      'clock',
+      'Timed turns',
+      'Each turn lasts up to ' +
+        c.turnSeconds +
+        ' seconds. Expiry settles committed costs and skips optional actions. Only a game pause freezes the clock.',
+      'Read detailed rules between turns. Opening help or negotiating does not extend the deadline.',
+    )
+  if (room?.solo)
+    add(
+      'solo',
+      'Leaving a solo game',
+      'Settings → Back to home keeps the save. End solo game permanently discards it on every device after confirmation. No result is scored.',
+      'Use Pause for a short break and Back to home to resume later.',
+    )
+  return list
+}
+export function activeTips(room: Snapshot | null) {
+  return [...tipLibrary, ...lessons(room).map((l, i) => ({ page: 12 + i, text: l.title + ' · ' + l.tip }))]
+}
 export function guideData(room: Snapshot | null) {
   const c = room?.config ?? standard
   const n = room ? Math.max(2, room.seats.length) : 4
@@ -135,6 +296,17 @@ export function guideData(room: Snapshot | null) {
     })
   const { sites, plots } = boardFor(plan)
   const rules = [
+    c.teamSize
+      ? 'Equal teams of ' +
+        c.teamSize +
+        ' in rotating seat order. Separate finances. Solvent members contribute to the team score. ' +
+        (c.teamGifts ? 'One optional teammate payment per turn.' : 'No teammate transfers.')
+      : '',
+    c.planSeconds && !room?.passPlay
+      ? 'Everyone can plan privately for ' +
+        c.planSeconds +
+        ' seconds before each round. Turn order settles competing plans.'
+      : '',
     c.surveys
       ? 'Survey an owned plot once with at least four open sites for ' +
         money(c.surveyPrice) +
@@ -158,6 +330,13 @@ export function guideData(room: Snapshot | null) {
     c.portfolios
       ? 'In Private trade choose All properties to buy or sell the entire portfolio for one price. Wells and outgoing lines follow the land. Lines between plots with the same owner go idle. The seller stays in play and may face the no-site fine. Counteroffers change only the total price.'
       : '',
+    c.teamSize
+      ? 'Teams of ' +
+        c.teamSize +
+        '. Independent finances. ' +
+        (c.teamGifts ? 'One voluntary transfer per turn.' : 'Transfers disabled.')
+      : '',
+    c.planSeconds && !room?.passPlay ? c.planSeconds + ' seconds of private planning before each round.' : '',
     c.planning
       ? 'Prepare private actions on your device while waiting. Confirm each action on your turn. The server checks the current card, ownership and funds.'
       : '',
@@ -334,6 +513,15 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     control?: string,
     required = false,
   ): Hint => ({ id, page, title, text, detail, control, required })
+  function lesson(key: string, control?: string) {
+    const topics = lessons(room)
+    const index = topics.findIndex((t) => t.id === key)
+    const entry = topics[index]
+    if (entry) return make(key, 12 + index, entry.title, entry.tip, entry.text.join(' '), control)
+  }
+  if (room.planUntil) return lesson('window')
+  if (room.offer?.routeTo) return lesson('agreement')
+  if (room.offer?.plots) return lesson('portfolio')
   if (room.auction && !room.hold) {
     if (room.auction.bidder !== id) return
     return make(
@@ -350,6 +538,8 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
   const h = room.hold
   if (h) {
     if (h.kind === 'drawOrder') return
+    if (h.kind === 'refinery' || h.kind === 'agreement' || h.kind === 'gift')
+      return lesson(h.kind, 'continue')
     if (h.kind === 'payment')
       return make(
         'royalty',
@@ -360,21 +550,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
         'continue',
       )
     if (h.kind === 'card' && room.card?.event) {
-      const event = eventRegistry.find((e) => e.id === room.card?.event)
-      if (
-        event &&
-        room.config?.expansion &&
-        room.config.events[event.id]?.enabled &&
-        (!event.dependency || room.config[event.dependency])
-      )
-        return make(
-          event.id,
-          9,
-          event.name,
-          event.description,
-          'This event replaces a normal draw. Review the result to continue.',
-          'continue',
-        )
+      return lesson(room.card.event, 'continue')
     }
     if (h.kind === 'drill' && room.strikes.at(-1)?.outcome !== 'dry')
       return make(
