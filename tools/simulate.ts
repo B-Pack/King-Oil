@@ -282,6 +282,11 @@ export function simulate(
     map = boardFor(game)
     if (map.plots.some((p) => !map.edges.some((e) => e.a === p.id || e.b === p.id))) counts.invalidBoard++
     while (!game.report && counts.actions < limit) {
+      if (game.planUntil) {
+        ctx.at = game.planUntil - seconds * 1000
+        step('system', { type: 'timeout' })
+        continue
+      }
       const id = game.hold ? game.active! : (game.auction?.bidder ?? game.active!)
       const choice = game.hold
         ? { type: 'continue' as const }

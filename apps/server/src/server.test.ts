@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { once } from 'node:events'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
-import { sites, mapRevision, inventory, supply, routes } from '@king/config'
+import { presetConfig, sites, mapRevision, inventory, supply, routes } from '@king/config'
 import type { Game } from '@king/engine'
 import type { Access, ClientEvents, Command, Preview, ServerEvents, Snapshot } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
@@ -1486,4 +1486,41 @@ it('hides proposed pipeline fees, restores the private reply and publishes accep
   await move(seller, { type: 'continue' })
   await move(seller, { type: 'refine', plot: 1 })
   expect((await sync(tv)).plants).toEqual([1])
+})
+
+it('resumes timed planning from SQLite and keeps teammates’ balances private across transfers', async () => {
+  const config = {
+    ...presetConfig('sandbox'),
+    maxPlayers: 4,
+    teamSize: 2,
+    teamGifts: true,
+    planning: true,
+    planSeconds: 30,
+    turnSeconds: 60,
+  }
+  const tv = await enter({ type: 'create', publicCash: false, setup: { config } })
+  const { code } = tv.room
+  const players: Player[] = []
+  for (const colour of ['red', 'blue', 'yellow', 'white'] as const)
+    players.push(await enter({ type: 'join', code, name: colour, colour }))
+  await buyLand(players[0], players)
+  const [a, , c] = players
+  const room = await sync(a)
+  expect(room.planUntil).toBeGreaterThan(Date.now())
+  expect(room.idleDeadline).toBeUndefined()
+  expect((await a.command(randomUUID(), room.revision, { type: 'draw' })).ok).toBe(false)
+  await server.close()
+  fixture(code, (g) => {
+    g.planUntil = Date.now() - 50
+  })
+  await start()
+  await vi.waitFor(() => expect(saved(code).planUntil).toBeUndefined())
+  const active = await enter({ type: 'resume', code, token: a.token })
+  const mate = await enter({ type: 'resume', code, token: c.token })
+  expect(active.room.idleDeadline).toBeGreaterThan(Date.now())
+  const cash = mate.room.seats[2].cash!
+  const gift = await move(active, { type: 'gift', recipient: mate.seatId!, amount: 500 })
+  expect(gift.seats[2].cash).toBeNull()
+  expect((await sync(mate)).seats[2].cash).toBe(cash + 500)
+  expect(mate.room.seats[0].cash).toBeNull()
 })

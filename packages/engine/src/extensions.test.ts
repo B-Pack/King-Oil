@@ -1,9 +1,17 @@
 import { expect, it } from 'vitest'
-import { plannedMechanics, presetConfig, validateSetup } from '@king/config'
+import { presetConfig, validateSetup } from '@king/config'
 import { teamSizes, teamTotals } from './extensions'
 
-it('keeps planned rules out of imported and hosted v1 configurations', () => {
-  for (const { id } of plannedMechanics) {
+it('rejects obsolete flags and unsupported combinations in v1 configurations', () => {
+  for (const options of [
+    { teamGifts: true },
+    { teamSize: 3, maxPlayers: 8 },
+    { planSeconds: 30, planning: false },
+    { planSeconds: 91, planning: true },
+    { teamSize: 2, preset: 'expanded' },
+  ])
+    expect(() => validateSetup({ config: { ...presetConfig('sandbox'), ...options } })).toThrow()
+  for (const id of ['teams', 'simultaneous']) {
     expect(() => validateSetup({ config: { ...presetConfig('sandbox'), [id]: true } })).toThrow()
   }
   expect(() => validateSetup({ config: { ...presetConfig('sandbox'), victory: 'teams' } })).toThrow()

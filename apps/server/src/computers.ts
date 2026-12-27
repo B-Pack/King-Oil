@@ -3,7 +3,7 @@ import type { Game } from '@king/engine'
 // Only one computer may act per revision. The game rules still validate every
 // action. No player is substituted when a person temporarily loses connection.
 export function nextComputer(game: Game) {
-  if (game.paused || game.phase === 'lobby' || game.phase === 'finished') return
+  if (game.planUntil || game.paused || game.phase === 'lobby' || game.phase === 'finished') return
   const { seats, offer, auction } = game
   const computer = (id: string | null) => seats.find((s) => s.id === id && s.bot && !s.eliminated)?.id
   if (game.hold) return computer(game.active)

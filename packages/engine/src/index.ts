@@ -1,5 +1,7 @@
 import { handoff, takeSeat } from './handoff'
 import {
+  rosterTeams,
+  teamNumber,
   boardFor,
   bidStep,
   canPipe,
@@ -263,6 +265,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     if (!game.bank) return finish(game, 'bank')
     checkTarget(game)
     if (game.report) return
+    const previousRound = game.round
     if (!openTurn(game, p.id, ctx.at)) return
     game.active = p.id
     game.card = null
@@ -283,7 +286,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         rate: r.rate,
         wells: r.wells,
       }))
-    settle(p)
+    if (game.config?.planSeconds && game.round !== previousRound && !game.passPlay) {
+      game.phase = 'draw'
+      game.planUntil = ctx.at + game.config.planSeconds * 1000
+      say('Private planning for round ' + game.round + '.')
+    } else settle(p)
   }
   function noSites(p: Player) {
     // If undrilled sockets still exist and a temporary regional ban is
@@ -430,6 +437,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       case 'card':
         afterCard(p)
         break
+      case 'gift':
       case 'refinery':
       case 'agreement':
       case 'pipe':
@@ -458,7 +466,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     game.remaining = 0
     game.card = null
     say(p.name + ' ' + (move.type === 'timeout' ? 'went bankrupt.' : 'declared bankruptcy.'))
-    if (seats.filter((s) => !s.eliminated).length === 1) finish(game, 'solvent')
+    const teams = rosterTeams(seats, game.config?.teamSize)
+    if (
+      seats.filter((s) => !s.eliminated).length === 1 ||
+      (teams.length && teams.filter((t) => seats.some((s) => !s.eliminated && t.includes(s.id))).length === 1)
+    )
+      finish(game, 'solvent')
     else {
       game.nextTurn = next(p).id
       startLot([...p.plots], 0)
@@ -548,10 +561,24 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         auction.pausedAt = null
       }
     }
+    if (game.planUntil) {
+      if (move.paused) game.planPausedAt = ctx.at
+      else {
+        game.planUntil += ctx.at - (game.planPausedAt ?? ctx.at)
+        delete game.planPausedAt
+      }
+    }
     game.paused = move.paused
   } else {
     check(!game.paused, 'Play is paused.')
-    if (move.type === 'timeout') {
+    if (game.planUntil) {
+      check(
+        actor === 'system' && move.type === 'timeout' && ctx.at >= game.planUntil,
+        'Private planning is still open.',
+      )
+      delete game.planUntil
+      settle(seats.find((s) => s.id === game.active)!)
+    } else if (move.type === 'timeout') {
       const p = seats.find((s) => s.id === game.active)
       check(
         actor === 'system' &&
@@ -890,6 +917,25 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           check(phase === 'purchase' || phase === 'end', 'Finish the required steps first.')
           begin(next(p))
           break
+        case 'gift': {
+          const target = seats.find((s) => s.id === move.recipient && !s.eliminated && s.id !== actor)
+          check(
+            game.config?.teamGifts &&
+              teamNumber(game, actor) &&
+              target &&
+              teamNumber(game, target.id) === teamNumber(game, actor),
+            'Choose a solvent teammate.',
+          )
+          check(business.includes(phase) && game.giftTurn !== game.turn, 'One transfer per regular turn.')
+          check(
+            Number.isSafeInteger(move.amount) && move.amount > 0 && move.amount % bidStep === 0,
+            'Use positive $500 steps.',
+          )
+          pay(actor, { to: target.id, amount: move.amount, category: 'gift', plot: null })
+          game.giftTurn = game.turn
+          wait('gift', p.name + ' transferred ' + money(move.amount) + ' to ' + target.name + '.')
+          break
+        }
         case 'proposeRate': {
           check(business.includes(phase), 'Negotiations are closed.')
           const line = rateRoute(game, move.from, move.to)
@@ -1022,7 +1068,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     game.contracts = game.contracts.filter(
       (c) => game.pipes.filter((p) => p.from === c.from && p.to === c.to).length === c.count,
     )
-  checkTarget(game)
+  if (!game.planUntil) checkTarget(game)
   handoff(game, move.type === 'start')
   updateClocks(game, input, actor, move, ctx.at)
   game.revision++
