@@ -144,6 +144,35 @@ it.each(Array.from({ length: 11 }, (_, i) => i + 2))(
   },
 )
 
+it('applies the chosen map shape when the table starts', () => {
+  // 'odd' forces the irregular basin/highlands terrain even below 12 seats.
+  const odd = table(6, { mapShape: 'odd' })
+  odd.start()
+  expect(odd.game.plotCount).toBe(27)
+  expect(odd.game.terrain).toBeDefined()
+  expect(boardFor(odd.game).highlands).toBe(true)
+  // 'rectangular' forces the default grid even at 12 seats.
+  const flat = table(12, { mapShape: 'rectangular' })
+  flat.start()
+  expect(flat.game.plotCount).toBe(54)
+  expect(flat.game.terrain).toBeUndefined()
+  expect(boardFor(flat.game).highlands).toBeFalsy()
+  // 'auto' keeps the previous behaviour: odd-shaped at 12, rectangular below.
+  const auto12 = table(12, { mapShape: 'auto' })
+  auto12.start()
+  expect(auto12.game.terrain).toBeDefined()
+  expect(boardFor(auto12.game).highlands).toBe(true)
+  const auto6 = table(6, { mapShape: 'auto' })
+  auto6.start()
+  expect(auto6.game.terrain).toBeUndefined()
+  expect(boardFor(auto6.game).highlands).toBeFalsy()
+  // Classic never takes terrain, whatever the setting.
+  const classic = table(4, { preset: 'classic', mapShape: 'odd' })
+  classic.start()
+  expect(classic.game.plotCount).toBe(18)
+  expect(classic.game.terrain).toBeUndefined()
+})
+
 it('locks each roster to the configured seat limit, including Classic', () => {
   for (const config of [presetConfig('classic'), { ...presetConfig('expanded'), maxPlayers: 7 }]) {
     const f = table(config.maxPlayers, config)

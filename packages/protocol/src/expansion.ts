@@ -34,6 +34,7 @@ export interface GameConfig {
   maxPlayers: number
   density: 'crowded' | 'classic' | 'spacious' | 'frontier'
   properties: number | null
+  mapShape: 'auto' | 'rectangular' | 'odd'
   economy: 'tight' | 'classic' | 'generous' | 'abundant' | 'custom'
   startingCash: number
   supply: number | null

@@ -668,6 +668,24 @@ function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Pla
             </select>
           </label>
         )}
+        <label>
+          Map shape
+          <select
+            value={c.mapShape ?? 'auto'}
+            onChange={(e) => set({ mapShape: e.target.value as GameConfig['mapShape'] })}
+          >
+            <option value="auto">Auto · odd-shaped at 12 players</option>
+            <option value="rectangular">Rectangular</option>
+            <option value="odd">Odd-shaped</option>
+          </select>
+        </label>
+        <p>
+          {c.mapShape === 'odd'
+            ? 'Irregular parcels with no straight grid, at any table size.'
+            : c.mapShape === 'rectangular'
+              ? 'A plain grid with the corners trimmed, even at 12 players.'
+              : 'Odd-shaped parcels at 12 players, rectangular otherwise.'}
+        </p>
         <p>
           Three discs per region. A region holds up to 18 properties. The original map is used for exactly 18.
           Set drilling difficulty before play.
