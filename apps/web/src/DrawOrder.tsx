@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from 'react'
-import { colours, fireLoss, eventRegistry } from '@king/config'
+import { colours, fireLoss, drawsAgain, eventRegistry } from '@king/config'
 import {
   TrendingUp,
   Landmark,
@@ -151,7 +151,15 @@ export function Wildcat({ card }: { card: Card }) {
           <b>{special.name}</b>
           <span>{special.description}</span>
           {!!card.value && <b>{effectLabel(card.value, special.unit)}</b>}
-          <small>No drilling or purchase</small>
+          <small>
+            {drawsAgain(special.id) ? (
+              <>
+                <strong>Draw again</strong>Continue, then draw another Wildcat.
+              </>
+            ) : (
+              'No drilling or purchase'
+            )}
+          </small>
         </>
       ) : card.kind === 'fire' ? (
         <>

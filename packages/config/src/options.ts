@@ -151,6 +151,11 @@ export const eventRegistry = [
     'circuit',
   ),
 ]
+// Only shared effects without a direct charge or loss grant another draw.
+export function drawsAgain(id?: EventId) {
+  return id === 'boom' || id === 'crash' || id === 'shortage' || id === 'moratorium'
+}
+
 export function teamSizes(players: number) {
   if (!Number.isInteger(players) || players < 4 || players > 12) return []
   return Array.from({ length: Math.floor(players / 2) - 1 }, (_, i) => i + 2).filter(

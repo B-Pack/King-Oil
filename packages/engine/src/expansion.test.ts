@@ -625,15 +625,36 @@ it('refreshes duplicate events and confines combined market effects to eligible 
   f.addOil(20, 1)
   f.drawEvent('boom')
   f.ack()
-  f.act({ type: 'end' })
+  f.emptyTurn()
   f.drawEvent('boom')
   f.ack()
-  f.act({ type: 'end' })
-  expect(f.game.modifiers).toEqual([{ id: 'boom', value: 20, through: 4 }])
+  expect(f.game.modifiers).toEqual([{ id: 'boom', value: 20, through: 3 }])
   f.drawEvent('shortage')
   f.ack()
-  f.act({ type: 'end' })
   expect(f.draw(royalty)[1].amount).toBe(1200 + 1450)
+})
+
+it('chains shared events after Continue without restarting the clock or advancing play', () => {
+  const f = table(4, { preset: 'tycoon', turnSeconds: 60 })
+  f.setup()
+  const { turn, round, active, idleDeadline } = f.game
+  const shared = ['boom', 'crash', 'shortage', 'moratorium']
+  f.game.deck = [...shared.map((id) => f.plan.cards.find((c) => c.event === id)!), fire]
+  f.game.cursor = 0
+  for (const id of shared) {
+    f.act({ type: 'draw' })
+    expect(f.game.card?.event).toBe(id)
+    expect(() => f.act({ type: 'draw' })).toThrow()
+    expect(() => f.play('blue', { type: 'continue' })).toThrow()
+    f.ctx.at += 1000
+    f.reload()
+    f.ack()
+    expect(f.game).toMatchObject({ active, turn, round, idleDeadline, phase: 'draw', card: null })
+    expect(() => f.act({ type: 'end' })).toThrow()
+  }
+  f.act({ type: 'draw' })
+  f.ack()
+  expect(f.game.phase).toBe('end')
 })
 
 it.each([
@@ -644,7 +665,7 @@ it.each([
   const f = experiment(id)
   f.drawEvent(id)
   f.ack()
-  f.act({ type: 'end' })
+  f.emptyTurn()
   f.addOil(2, 1)
   const entries = f.draw(royalty)
   expect(entries[1].amount).toBe(expected)
@@ -653,7 +674,6 @@ it.each([
   f.act({ type: 'drill', siteId: '2-02' })
   f.ack()
   f.act({ type: 'end' })
-  f.emptyTurn()
   expect(f.game.modifiers).toEqual([])
 })
 
@@ -661,7 +681,7 @@ it('waives the no-sites fee only when unused sites are under a regional moratori
   const f = experiment('moratorium')
   f.drawEvent('moratorium')
   f.ack()
-  f.act({ type: 'end' })
+  expect(f.game.phase).toBe('draw')
   expect(openSites(f.game, 'blue')).toEqual([])
   f.draw(royalty)
   f.ack()

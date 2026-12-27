@@ -1,4 +1,4 @@
-import { eventRegistry, openSites, plots, wells } from '@king/config'
+import { drawsAgain, eventRegistry, openSites, plots, wells } from '@king/config'
 import type { Card, Debt, Modifier } from '@king/protocol'
 import { bank, check, money, type Context, type Game, type Player } from './state'
 
@@ -88,7 +88,7 @@ export function resolveEvent(
     return label + p.name + (paid ? ' paid ' : ' owes ') + money(amount) + '.'
   }
   const duration = game.seats.filter((s) => !s.eliminated).length
-  const effect: Modifier = { id, value, through: game.turn + duration }
+  const effect: Modifier = { id, value, through: game.turn + duration - (drawsAgain(id) ? 1 : 0) }
   if (id === 'technology') {
     effect.seatId = p.id
     effect.through = Number.MAX_SAFE_INTEGER

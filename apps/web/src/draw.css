@@ -143,7 +143,7 @@
 ) {
   --event-ink: #903b21;
 }
-.wildcat-stock[data-event] strong {
+.wildcat-stock[data-event] > strong {
   width: 100%;
   background: var(--event-ink);
   color: #fff0c4;
@@ -158,4 +158,11 @@
   padding-top: 0.42em;
   border-top: 2px solid;
   font-size: 0.75em;
+}
+.wildcat-stock[data-event] small strong {
+  display: block;
+  font-size: 1.35em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.2em;
 }
