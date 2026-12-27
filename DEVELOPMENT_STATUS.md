@@ -1,5 +1,15 @@
 # Development status
 
+## v0.6.5 · Teams, round planning and Wildcat help
+
+Oil Tycoon and Sandbox now support equal teams, independent finances, shared objectives and optional voluntary transfers. Shared planning is a timed preparation window with sequential confirmation and settlement. Intentions stay on the device. Pass & Play skips the shared countdown. Bots do not coordinate or initiate gifts. See [implementation decisions](docs/EXPANDED_ENGINE.md#teams-and-private-round-planning).
+
+Each of the ten events gets a dedicated rulebook chapter, targeted tip and contextual link when present in the configured deck. Help also describes enabled gameplay options. Shorter screens have a scrollable chapter list.
+
+Verified 232 tests across 24 files, lint, TypeScript, production build, disc simulation, unchanged map calibration and five Chromium scenarios. Repeated the transfer and help scenarios after adjusting the chapter list. The SQLite restart test verifies team privacy and planning expiry.
+
+Review the [ten-seed team check](docs/BALANCE.md#team-reliability-check--v065). Next, evaluate timing and gift decisions with human teams on physical devices. Let CI run the full browser suite and verify the release job and matching Pages build after merge.
+
 ## v0.6.4 · Pipeline agreements and regional refineries
 
 Based on merged PR #12. Both options default off and require Oil Tycoon or Sandbox. The Pipelines tab supports private proposals, counteroffers, withdrawal, projected savings and refinery coverage. Computers consider proposals and can build refineries. They do not initiate negotiations. The $500 discount, $15,000 build cost and $500 royalty bonus are experimental. Review the [rules](docs/EXPANDED_ENGINE.md#pipeline-agreements-and-regional-refineries) before balancing.
