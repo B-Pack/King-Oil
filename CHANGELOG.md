@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 · Mountain fields
+
+- New 12-company tables gain irregular properties and a raised green perimeter, with matching 2D maps and replay support.
+- Oil Tycoon now deals all ten configurable experimental Wildcat events by default. Event cards show their scope, effect and value. Saved settings and Classic decks stay intact.
+
 ## 0.6.0 · Expansion review
 
 - Added shared setup, 2–12 seats, generated fields, scaled funding, configurable Wildcat draws and ten opt-in events.

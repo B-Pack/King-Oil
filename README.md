@@ -1,6 +1,6 @@
-# King Oil · v0.6.0 local review
+# King Oil · v0.6.1 local review
 
-Use **Game options** before creating a table. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** or **Custom Sandbox** to try optional events and surveys. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
+Use **Game options** before creating a table. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
 - Select **Rules** for the introduction, current settings, quick reference, assistance preferences and searchable rulebook. The turn clock keeps running while help is open.
 - Use owner filters and numbered plots to navigate a large field. Prepare orders while waiting when planning is enabled. Confirm each eligible order on your turn.
