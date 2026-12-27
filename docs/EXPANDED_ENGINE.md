@@ -56,3 +56,11 @@ A paid survey requires an owned property with at least four open sites and enoug
 ## Verification
 
 Run `pnpm exec vitest run packages/engine` from the repository root. Tests cover each supported roster size, a scripted human with eleven computers, save and reload, cash reconciliation, multi-lot bidding, late actions, tied scores, insolvency, overlapping modifiers and private surveys. Headless balance runs use the same transitions and omit intermediate presentation frames.
+
+## Experimental portfolio acquisitions
+
+A portfolio covers all properties of one company, including their wells and outgoing pipelines. The seller keeps its identity, obligations and other cash. The bank is not a party. A company with no land stays in play and can face the normal no-site fine. The usual drill commitment and emergency sale rules apply.
+
+The server takes the plot list from the seller and shares the offer only with the two parties. A counter changes the single total price in $500 increments. The responder must explicitly accept the portfolio. A single-plot acceptance is invalid. Settlement checks ownership and funds again, records one pair of postings with no individual plot number and transfers every property together. Pipeline rights follow their source plots. A line under common ownership goes idle until the endpoints have different owners again. The board replay records every transferred plot.
+
+Computers estimate printed land, productive wells, outgoing lines and net royalty changes from their own projected view. They preserve a cash reserve when buying and account for the no-site fee when selling.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 · Portfolio acquisitions
+
+- Hosts can enable portfolio purchases in Oil Tycoon or Sandbox. Review all properties, wells and projected pipeline payments before negotiating a single price with another player or a computer.
+- Saved settings without this option keep single-plot trading.
+
 ## 0.6.2 · Solo game closure
 
 - Choose Settings → End solo game and confirm to discard an unfinished solo save on every connected device without scoring it. Back to home still saves progress.

@@ -1,5 +1,13 @@
 # Development status
 
+## v0.6.3 · Portfolio acquisitions
+
+Opt-in whole-company land sales are available through the shared phone and desktop Properties controls in Oil Tycoon and Sandbox. The company itself survives. The server snapshots holdings for bilateral negotiation and commits the full transfer in one transaction. See [settlement rules](docs/EXPANDED_ENGINE.md).
+
+Verified 220 tests, lint, TypeScript, production build, disc simulation, map audit and a focused Chromium scenario buying two plots from a bot on a phone at a twelve-company table. The first browser run exposed a missing plot field on the ledger. Portfolio postings now explicitly store null and the repeated browser run passed. Full browser regression runs in CI. Review on physical devices and check publication of the matching Pages build after merge.
+
+The v0.6.2 server workflow completed successfully, including public health and version checks. At review time the website still reported v0.6.1. No deployment from this branch.
+
 ## Solo closure and release automation · v0.6.2
 
 Verified v0.6.1 on Pages and the live API. The manual VPS deployment succeeded but its runner health probe failed. Version bumps now dispatch tag checks and call deployment directly after manifest verification. The VPS can independently verify the same public endpoints. Test this path on the next merged release and publish Pages separately.

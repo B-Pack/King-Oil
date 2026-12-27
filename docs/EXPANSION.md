@@ -53,8 +53,12 @@ Beginner adds expanded explanations, relevant highlights, strategic suggestions 
 
 When planning is enabled, a player can queue up to six proposed purchases, drills and pipelines in Company. Plans are local, cleared on reload, departure or handoff, and never placed automatically. Each requires explicit confirmation during a legal phase. The server checks the live command under the same permissions, financial limits and revision checks as a manual action.
 
+## Portfolio acquisitions
+
+Oil Tycoon and Sandbox allow the optional v1 setting `portfolios`. It defaults to off, including for imports without this field. Enabling it adds **All properties** to private trades when the seller owns two or more plots. The toggle is independent of the experimental deck. See [settlement rules](EXPANDED_ENGINE.md).
+
 ## Planned modules
 
-The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Negotiated royalties need accepted bilateral terms and settlement on ownership change. Portfolio acquisitions require atomic multi-property settlement. Refineries need regional assets and rules for connected benefits. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
+The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Negotiated royalties need accepted bilateral terms and settlement on ownership change. Refineries need regional assets and rules for connected benefits. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
 
 [Server-only proposals](../packages/engine/src/extensions.ts) define separate terms for these changes and the five simultaneous phases. The equal-team layout and combined score helpers are for offline design checks only. Neither they nor the type definitions authorize a command or expose aggregate balances to a browser. Tests reject every planned flag and team victory in v1.
