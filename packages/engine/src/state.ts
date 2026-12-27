@@ -148,7 +148,13 @@ export function prepareTable(game: Game, entries: Posting[], random: Context['ra
   check(!plan.errors.length, plan.errors.join(' '))
   check(plan.reserve >= 0 && plan.reserve <= game.bank, 'Invalid opening reserve.')
   game.plotCount = plan.plotCount
-  if (game.seats.length === 12 && game.plotCount !== 18) game.terrain = random(0x40000000)
+  // Map shape: 'odd' forces the irregular basin/highlands terrain on any
+  // expanded table; 'rectangular' forces the default grid even at 12 seats;
+  // 'auto' keeps the previous behaviour (odd-shaped only at 12 seats).
+  // Classic (18 plots) never takes terrain, whatever the setting.
+  const mapShape = config.mapShape ?? 'auto'
+  const odd = mapShape === 'odd' || (mapShape === 'auto' && game.seats.length === 12)
+  if (odd && game.plotCount !== 18) game.terrain = random(0x40000000)
   if (game.bank !== plan.reserve) {
     entries.push({
       category: 'opening',

@@ -77,6 +77,21 @@ it('rejects invalid schemas, incompatible cards and funding shortfalls before ro
   expect(gamePlan({ ...config, expansion: false }, 12).cards).toEqual(gamePlan(c, 12).cards)
 })
 
+it('accepts the map shape choice and defaults saved setups without it to auto', () => {
+  for (const mapShape of ['auto', 'rectangular', 'odd'] as const) {
+    const c = presetConfig('expanded')
+    expect(validateSetup({ config: { ...c, mapShape } }).config.mapShape).toBe(mapShape)
+  }
+  for (const preset of ['classic', 'expanded', 'tycoon', 'sandbox'] as const)
+    expect(presetConfig(preset).mapShape).toBe('auto')
+  const old = presetConfig('expanded')
+  delete (old as Partial<typeof old>).mapShape
+  expect(validateSetup({ config: old }).config.mapShape).toBe('auto')
+  expect(() =>
+    validateSetup({ config: { ...presetConfig('expanded'), mapShape: 'square' } }),
+  ).toThrow()
+})
+
 it('starts Tycoon with one of each Wildcat event and leaves Classic and Expanded untouched', () => {
   const plan = gamePlan(presetConfig('tycoon'), 12)
   expect(plan.errors).toEqual([])
