@@ -344,3 +344,13 @@ it('prices scarcity, remaining royalty opportunities and the cost of losing the 
   room.seats[0].cash = 12000
   expect(choose(room)).toEqual({ type: 'cancelOffer' })
 })
+
+it('values the entire portfolio while protecting the computer cash reserve', () => {
+  const room = table('draw')
+  room.active = 'human'
+  room.seats[1].plots.push(3)
+  room.offer = { plot: 2, plots: [2, 3], seller: 'human', buyer: 'bot', by: 'human', price: 9000 }
+  expect(choose(room)).toEqual({ type: 'acceptPortfolio' })
+  room.seats[0].cash = 9000
+  expect(choose(room)).toEqual({ type: 'cancelOffer' })
+})

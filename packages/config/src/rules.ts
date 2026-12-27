@@ -58,8 +58,9 @@ export function openSites(
   )
 }
 
-export function routes(room: Board, transfer?: { plot: number; buyer: string }) {
-  const who = (plot: number) => (transfer?.plot === plot ? transfer.buyer : owner(room, plot)?.id)
+export function routes(room: Board, transfer?: { plot: number; plots?: number[]; buyer: string }) {
+  const who = (plot: number) =>
+    transfer?.plot === plot || transfer?.plots?.includes(plot) ? transfer.buyer : owner(room, plot)?.id
   const production = new Map<number, number>()
   if (room.pipes.length)
     for (const s of room.strikes)

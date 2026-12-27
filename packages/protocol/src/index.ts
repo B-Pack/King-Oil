@@ -79,6 +79,7 @@ export interface Auction {
   pausedAt: number | null
 }
 export interface Offer {
+  plots?: number[]
   seller: string
   buyer: string
   plot: number
@@ -241,9 +242,9 @@ export type Action =
   | { type: 'pipe'; from: number; to: number }
   | { type: 'fire'; sites: string[] }
   | { type: 'removePipes'; ids: string[] }
-  | { type: 'offer'; buyer: string; seller: string; plot: number; price: number }
-  | { type: 'counter'; price: number }
-  | { type: 'accept' | 'cancelOffer' | 'bankrupt' | 'pay' | 'pass' }
+  | { type: 'offer'; portfolio?: true; buyer: string; seller: string; plot: number; price: number }
+  | { type: 'counter'; portfolio?: true; price: number }
+  | { type: 'acceptPortfolio' | 'accept' | 'cancelOffer' | 'bankrupt' | 'pay' | 'pass' }
   | { type: 'bid'; amount: number }
   | { type: 'ready'; ready: boolean }
   | { type: 'start' }

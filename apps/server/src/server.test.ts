@@ -1432,3 +1432,29 @@ it('ends an unfinished solo save across devices without closing a hosted table',
   expect(await ended).toBe(code)
   expect((await client().emitWithAck('access', resume)).ok).toBe(false)
 })
+
+it('keeps a portfolio private across reconnect and settles a single price for every plot', async () => {
+  const { presetConfig } = await import('@king/config')
+  const { tv, a, b, code } = await lobby(true)
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Cara' })
+  await buyLand(a, [a, b, c])
+  fixture(code, (game) => {
+    game.config = { ...presetConfig('sandbox'), portfolios: true, properties: 18, supply }
+    game.seats.find((s) => s.id === a.seatId)!.plots.push(4)
+  })
+  await move(a, {
+    type: 'offer',
+    portfolio: true,
+    seller: a.seatId!,
+    buyer: b.seatId!,
+    plot: 1,
+    price: 12500,
+  })
+  for (const other of [tv, c]) expect((await sync(other)).offer).toBeNull()
+  b.socket.disconnect()
+  const resumed = await enter({ type: 'resume', code, token: b.token })
+  expect(resumed.room.offer?.plots).toEqual([1, 4])
+  const result = await move(resumed, { type: 'acceptPortfolio' })
+  expect(result.seats.find((s) => s.id === b.seatId)?.plots).toEqual([2, 1, 4])
+  expect(result.ledger[0]).toMatchObject({ category: 'trade', amount: -12500, plot: null })
+})

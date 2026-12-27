@@ -102,10 +102,22 @@ function tradeCheck(game: Game, o: Offer) {
     'Use a positive multiple of $500.',
   )
   check(game.active === seller.id || game.active === buyer.id, 'Only the active company can open a trade.')
+  if (o.plots) {
+    check(
+      game.config?.portfolios && ['tycoon', 'sandbox'].includes(game.config.preset),
+      'Portfolio trades are disabled.',
+    )
+    check(
+      o.plots.length > 1 &&
+        o.plots.length === seller.plots.length &&
+        o.plots.every((p, i) => seller.plots[i] === p),
+      'The portfolio has changed.',
+    )
+  }
   if (game.phase === 'debt') check(seller.id === game.active, 'Raise cash by selling your property.')
   else if (seller.id === game.active)
     check(
-      openSites(game, seller.id).filter((s) => s.plot !== o.plot).length >= game.remaining,
+      openSites(game, seller.id).filter((s) => !o.plots && s.plot !== o.plot).length >= game.remaining,
       'Finish your declared drills first.',
     )
   return { buyer, seller }
@@ -543,21 +555,28 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       else {
         check(actor !== offer.by, 'Wait for the other party.')
         if (move.type === 'counter') {
+          check(!!move.portfolio === !!offer.plots, 'Review the full offer first.')
           offer.price = move.price
           offer.by = actor
           const { buyer } = tradeCheck(game, offer)
           if (actor === buyer.id) check(buyer.cash >= offer.price, 'Insufficient cash.')
         } else {
-          check(move.type === 'accept', 'Respond to the offer first.')
+          check(move.type === (offer.plots ? 'acceptPortfolio' : 'accept'), 'Respond to the offer first.')
           const { buyer, seller } = tradeCheck(game, offer)
-          pay(buyer.id, { to: seller.id, amount: offer.price, category: 'trade', plot: offer.plot })
-          changeOwner(game, offer.plot, buyer)
+          pay(buyer.id, {
+            to: seller.id,
+            amount: offer.price,
+            category: 'trade',
+            plot: offer.plots ? null : offer.plot,
+          })
+          for (const id of offer.plots ?? [offer.plot]) changeOwner(game, id, buyer)
           game.offer = null
           wait(
             'sale',
             buyer.name +
-              ' bought plot ' +
-              offer.plot +
+              (offer.plots
+                ? ' bought the portfolio of plots ' + offer.plots.join(', ')
+                : ' bought plot ' + offer.plot) +
               ' from ' +
               seller.name +
               ' for ' +
@@ -840,7 +859,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         case 'offer': {
           check(business.includes(phase) || phase === 'debt', 'Trading is temporarily closed.')
           const { buyer, seller, price, plot } = move
-          const offer = { buyer, seller, price, plot, by: actor }
+          const offer: Offer = { buyer, seller, price, plot, by: actor }
+          if (move.portfolio) offer.plots = [...(seats.find((s) => s.id === seller)?.plots ?? [])]
           const result = tradeCheck(game, offer)
           if (actor === buyer) check(result.buyer.cash >= price, 'Insufficient cash.')
           game.offer = offer
