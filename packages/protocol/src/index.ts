@@ -286,6 +286,7 @@ export type Ack = (reply: Reply) => void
 export interface ClientEvents {
   resumable: (request: Extract<Access, { type: 'resume' }>, ack: (active: boolean) => void) => void
   access: (request: Access, ack: Ack) => void
+  endSolo: (code: string, ack: Ack) => void
   command: (command: Command, ack: Ack) => void
   preview: (target: Preview) => void
   clock: (ack: (serverTime: number) => void) => void
@@ -293,6 +294,7 @@ export interface ClientEvents {
 export interface ServerEvents {
   snapshot: (snapshot: Snapshot) => void
   preview: (target: Preview) => void
+  soloEnded: (code: string) => void
   removed: () => void
   transferred: () => void
 }

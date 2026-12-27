@@ -335,6 +335,27 @@ export function createGameServer(path: string, options = socketConfig({})) {
       }
     })
 
+    client.on('endSolo', (code, ack) => {
+      if (typeof ack !== 'function') return
+      const session = sessions.get(client)
+      if (!messages() || !session || session.code !== code)
+        return ack({ ok: false, error: 'Reconnect to your solo game.' })
+      try {
+        const revision = store.endSolo(code, session.actor)
+        clearTimeout(computers.get(code)?.timer)
+        computers.delete(code)
+        schedule(code)
+        clearPreview(code)
+        ack({ ok: true, revision })
+        for (const [other] of members(code)) {
+          sessions.delete(other)
+          other.emit('soloEnded', code)
+        }
+      } catch (error) {
+        reject(ack, error)
+      }
+    })
+
     client.on('command', (input, ack) => {
       if (typeof ack !== 'function') return
       if (!messages()) return ack({ ok: false, error: 'Too many requests. Try again shortly.' })

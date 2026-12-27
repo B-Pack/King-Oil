@@ -20,7 +20,19 @@ import {
 } from 'lucide-react'
 import type { BoardProps, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
-import { open, useSession, preview, send, refreshLogin, leave, now, resume, saved, warn } from './session'
+import {
+  open,
+  useSession,
+  preview,
+  send,
+  refreshLogin,
+  endSolo,
+  leave,
+  now,
+  resume,
+  saved,
+  warn,
+} from './session'
 import { Inspect, GamePanel, Title } from './Panel'
 import Account, { accountToken, post } from './account'
 import { useSocialNotice } from './account/Social'
@@ -505,6 +517,19 @@ function App() {
                   }}
                 >
                   Back to home
+                </button>
+              )}
+              {room?.solo && room.phase !== 'finished' && (
+                <button
+                  className="plain"
+                  data-testid="end-solo"
+                  disabled={!connected}
+                  onClick={() => {
+                    setModal(null)
+                    void endSolo()
+                  }}
+                >
+                  End solo game
                 </button>
               )}
             </>
