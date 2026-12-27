@@ -57,3 +57,107 @@
   max-height: 18dvh;
   overflow: auto;
 }
+
+.ko-effect-float {
+  position: absolute;
+  z-index: 2;
+  inset: auto 8px 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.ko-effects, .ko-regions > div {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ko-effects { pointer-events: auto; }
+.ko-effects span, .ko-regions span {
+  white-space: nowrap;
+  font: 700 12px/1.4 'DM Sans', sans-serif;
+  color: #fff4cf;
+  background: #113c31;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid #e1b562;
+}
+.ko-regions {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.plot-finder .ko-regions button {
+  height: 34px;
+  font-size: 13px;
+}
+.plot-finder .ko-regions button[aria-pressed=true] {
+  color: #fff7d8;
+  background: #165342;
+  border-color: #d99639;
+}
+.ko-regions > div {flex-wrap: wrap}
+.ko-forecast, .ko-lots, .ko-settlement {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ko-forecast {
+  padding: 12px;
+  text-align: left;
+  background: #f4e7c7;
+  border-left: 4px solid #17523e;
+  border-radius: 6px;
+}
+.ko-forecast input[type=range] {
+  display: block;
+  width: 100%;
+  accent-color: #17523e;
+  min-height: 32px;
+}
+.ko-forecast strong {color:#872f12}
+.ko-lots progress {
+  accent-color: #b85c1e;
+  height: 8px;
+  width: 100%;
+}
+.ko-insolvency {
+  border-inline-start: 5px solid #9a3416;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.ko-settlement > div {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  border-radius: 8px;
+  background: #133f33;
+  color: #fff4da;
+  font-size: 14px;
+  text-align: center;
+}
+.ko-settlement span {overflow-wrap:anywhere}
+.ko-settlement b {color:#ffda83;white-space:nowrap}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ph-shell[data-reduced=false],.tv-panel:not(.tv-static)) .ko-settlement b {
+    animation: ko-transfer 850ms ease-out;
+  }
+  .ph-shell[data-reduced=false] .ko-insolvency {
+    animation: ko-warning 600ms ease-out;
+  }
+}
+@keyframes ko-transfer {
+  0% {transform:translateX(-20%); opacity:.1}
+  65% {transform:translateX(12%); opacity:1}
+  100% {transform:translateX(0)}
+}
+@keyframes ko-warning {
+  from {box-shadow:inset 0 0 0 4px #bd5029}
+  to {box-shadow:inset 0 0 0 0 transparent}
+}

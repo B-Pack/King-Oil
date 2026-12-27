@@ -24,6 +24,7 @@ import {
   Gavel,
   Flame,
 } from 'lucide-react'
+import { Lots, Settlement } from './Settlement'
 import { regionalDraw } from '@king/config'
 import { RegionNotice } from './RegionNotice'
 import { TableStatus } from './TableStatus'
@@ -498,6 +499,7 @@ function Lot({ room, auction }: { room: Snapshot; auction: Auction }) {
         <strong>{leader ? leader.name + ' · ' + money(auction.bid) : 'No bids'}</strong>
         <b>Next {money(auction.bid + bidStep)}</b>
       </div>
+      <Lots room={room} />
       {!room.viewer && <p>Bid or pass on your phone.</p>}
     </div>
   )
@@ -524,6 +526,7 @@ function HeldEvent({ room, active, drawing }: { room: Snapshot; active?: Seat; d
       ) : (
         hold.kind !== 'drawOrder' && <p className="tv-message">{hold.message}</p>
       )}
+      <Settlement room={room} />
       {idle.length > 0 && (
         <small>{idle.map((r) => r.from + ' → ' + r.to).join(', ')} · Idle · same owner · $0</small>
       )}

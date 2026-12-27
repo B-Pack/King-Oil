@@ -20,6 +20,8 @@ import {
 } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { inkOn, marks } from '../PlayerKey'
+import { regionOf } from '@king/config'
+import { regionInk, useRegions } from './Regions'
 import { relief } from './relief'
 import { makeArt } from './art'
 import { matches, type Search } from './Finder'
@@ -204,6 +206,7 @@ export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
 // Render public ownership and legal options as one transparent layer. It is
 // redrawn only when its content changes, never in the animation loop.
 export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Search; focus?: number }) {
+  const showRegions = useRegions()
   const map = boardFor(room)
   const { width, height } = map
   const layer = useMemo(() => {
@@ -225,6 +228,24 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
         ctx.fillStyle = '#20190777'
         ctx.fill()
         continue
+      }
+      if (map.expanded && showRegions) {
+        shape(ctx, polygon)
+        ctx.lineWidth = 6
+        ctx.strokeStyle = regionInk(id)
+        ctx.stroke()
+        ctx.fillStyle = regionInk(id) + '18'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.roundRect(x - 24, y - 56, 48, 28, 7)
+        ctx.fillStyle = regionInk(id)
+        ctx.fill()
+        ctx.strokeStyle = '#fff6de'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.font = 'bold 23px sans-serif'
+        ctx.fillStyle = '#fff'
+        ctx.fillText('R' + (regionOf(id) + 1), x, y - 42)
       }
       const tint = regionalTint(room, id)
       if (tint && !room.closed.includes(id)) {
@@ -301,7 +322,7 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
       }
     }
     return texture(ctx)
-  }, [room, search, focus, map, width, height])
+  }, [room, search, focus, map, width, height, showRegions])
   useEffect(() => () => layer.dispose(), [layer])
   return (
     <mesh position={[0, 0.35, 0]} rotation={[-Math.PI / 2, 0, 0]}>

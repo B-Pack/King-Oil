@@ -1,3 +1,4 @@
+import { RegionMark, EffectStrip, useRegions } from './Regions'
 import { Highlands } from './Highlands'
 import { useMemo, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -15,6 +16,7 @@ import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
 function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { search: Search }) {
+  const showRegions = useRegions()
   const map = boardFor(room)
   const { plots, sites, height, width, expanded } = map
   const { gestures } = usePlan(map, search, view)
@@ -64,6 +66,7 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
             {tint && (
               <polygon points={polygon.map((p) => p.join(',')).join(' ')} fill={tint} pointerEvents="none" />
             )}
+            {expanded && showRegions && <RegionMark {...{ id, polygon, label }} />}
             {destinations.has(id) && (
               <polygon
                 points={polygon.map((p) => p.join(',')).join(' ')}
@@ -202,6 +205,7 @@ export default function Board(props: BoardProps) {
   return (
     <>
       {expanded && props.room && <Finder floating room={props.room} search={search} change={change} />}
+      {props.room && <div className="ko-effect-float"><EffectStrip room={props.room} /></div>}
       {fallback ? (
         <Plan {...props} target={target} search={search} />
       ) : (

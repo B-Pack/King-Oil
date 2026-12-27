@@ -1,3 +1,4 @@
+import { EffectStrip, RegionMark, useRegions } from '../board/Regions'
 import { Highlands } from '../board/Highlands'
 import {
   regionalTint,
@@ -84,6 +85,7 @@ function live(room: MapProps['room']): room is Snapshot {
 }
 
 export function FieldMap({ room, focus, target, choose, inspect, route, highlight, navigate }: MapProps) {
+  const showRegions = useRegions()
   const uid = useId()
   const [search, change] = useSearch(room)
   const map = boardFor(room)
@@ -119,6 +121,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
           ⊘ Drilling suspended · If all your unused sites are blocked, skip drilling without a fine.
         </small>
       )}
+      {finder && live(room) && <EffectStrip room={room} />}
       {finder && <Finder room={room} search={search} change={change} plan={plan} />}
       <svg
         className="ph-map"
@@ -259,6 +262,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
               </text>
             </g>
           )}
+          {expanded && !close && showRegions && plots.map(p => <RegionMark key={p.id} {...p} />)}
           {room.modifiers?.length
             ? plots.map((p) => {
                 const tint = regionalTint(room, p.id)

@@ -282,9 +282,9 @@ function Game(props: GameProps) {
     <>
       {!following && <RegionNotice room={room} viewer={me} compact />}
       {failed && (
-        <div className="ph-notice ph-bankrupt" role="status" data-testid="bankruptcy-notice">
+        <div className="ph-notice ph-bankrupt ko-insolvency" role="status" data-testid="bankruptcy-notice">
           {failed.id === me.id ? 'You went bankrupt' : failed.name + ' went bankrupt'}
-          {room.auction && ' · Properties at auction'}
+          {room.auction && ' · Plot ' + room.auction.lots[room.auction.index] + ' at auction · ' + (room.auction.index + 1) + '/' + room.auction.lots.length}
         </div>
       )}
       {watching && (
