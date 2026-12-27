@@ -13,7 +13,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import { drillingOdds, inactivityFee } from '@king/config'
+import { teamNumber, drillingOdds, inactivityFee } from '@king/config'
 import type { Seat } from '@king/protocol'
 import type { ScreenProps } from '../contract'
 import { Computer, Piece, difficulties, money, type Controls } from './shared'
@@ -133,7 +133,10 @@ export function Header({
           <strong>
             <Piece seat={person} />
             {person.mark && <CompanyLogo size={17} mark={person.mark} />}
-            <span>{person.name}</span>
+            <span>
+              {teamNumber(room, person.id) > 0 && 'T' + teamNumber(room, person.id) + ' · '}
+              {person.name}
+            </span>
           </strong>
         </button>
         <div
@@ -164,6 +167,7 @@ export function Header({
               <b>
                 <Piece seat={s} />
                 {room.seats.length > 4 && i + 1 + ' · '}
+                {teamNumber(room, s.id) > 0 && 'T' + teamNumber(room, s.id) + ' · '}
                 {s.name}
                 {s.id === me.id && ' (you)'}
                 {s.company && ' · ' + s.company}

@@ -10,7 +10,7 @@ import {
   preferences,
   settings,
   standard,
-  tipLibrary,
+  activeTips,
   type HelpPrefs,
 } from './assistance'
 import './help.css'
@@ -98,7 +98,7 @@ export function HelpPanel({
     return (
       <>
         <h3>Strategic tips</h3>
-        {tipLibrary.map((t) => (
+        {activeTips(room).map((t) => (
           <button key={t.text} className="ko-topic" onClick={() => open(t.page)}>
             {t.text}
           </button>
@@ -216,7 +216,8 @@ export function Hints({ room, seatId }: { room: Snapshot; seatId: string }) {
   const expanded = prefs.walkthroughs && (first || initial === appearance)
   if (!next) {
     if (!prefs.tips || !room.turn || room.active === seatId || room.auction || room.hold) return null
-    const t = tipLibrary[room.turn % tipLibrary.length]
+    const tips = activeTips(room)
+    const t = tips[room.turn % tips.length]
     return (
       <aside className="ko-hint">
         <button onClick={() => openHelp(t.page)}>Tip · {t.text}</button>

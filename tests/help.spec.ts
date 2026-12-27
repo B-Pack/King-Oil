@@ -63,6 +63,14 @@ test('new and experienced players can read help across layouts without changing 
       }
       await book.getByText('Drilling', { exact: true }).click()
       await expect(book.getByRole('heading', { name: 'Drilling for oil' })).toBeVisible()
+      await book.getByRole('searchbox').fill('rebate')
+      await book.getByRole('button', { name: /· Tax rebate/ }).click()
+      await expect(book.locator('article')).toContainText('Drawing company')
+      await expect(book.locator('article')).toContainText('unpaid balance')
+      if (process.env.CAPTURE_DIR)
+        await p.screenshot({
+          path: process.env.CAPTURE_DIR + '/rebate-' + (i ? 'desktop' : 'phone') + '.png',
+        })
       await book.getByText('Assistance', { exact: true }).click()
       await book.getByRole('button', { name: 'Experienced' }).click()
       await book.getByRole('button', { name: 'Close', exact: true }).click()

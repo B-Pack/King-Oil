@@ -346,6 +346,7 @@ const headings: Record<Hold['kind'], string> = {
   fire: 'Well fire',
   payment: 'Pipeline payment',
   pipe: 'New pipeline',
+  gift: 'Team transfer',
   agreement: 'Pipeline agreement',
   refinery: 'Refinery built',
   sale: 'Property sold',
@@ -569,7 +570,8 @@ export function GamePanel({
   const winners = seats.filter((s) => room.report?.winners.includes(s.id))
   const heading = animation ? 'Drilling' : hold ? headings[hold.kind] : phases[phase]
   const title = ended
-    ? winners.map((s) => s.name).join(' & ') + (winners.length > 1 ? ' tie' : ' wins')
+    ? winners.map((s) => s.name).join(' & ') +
+      (room.report?.teams ? ' · winning team members' : winners.length > 1 ? ' tie' : ' wins')
     : auction
       ? 'Plot ' + auction.lots[auction.index]
       : drawing

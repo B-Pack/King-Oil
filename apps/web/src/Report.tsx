@@ -213,11 +213,19 @@ export function Report({ room }: { room: Snapshot }) {
   return (
     <div className="report">
       <p className="report-kicker">
-        {reasonLabels[report.reason]} · {room.turn} {room.turn === 1 ? 'turn' : 'turns'}
+        {report.teams && report.reason === 'solvent' ? 'Last solvent team' : reasonLabels[report.reason]} ·{' '}
+        {room.turn} {room.turn === 1 ? 'turn' : 'turns'}
       </p>
       <h3>
-        {names(report.winners)} {report.winners.length === 1 ? 'wins' : 'tie'}
+        {names(report.winners)}{' '}
+        {report.teams ? ' · winning team members' : report.winners.length === 1 ? 'wins' : 'tie'}
       </h3>
+      {report.teams?.map((t, i) => (
+        <p key={i}>
+          {ordinal(t.place)} · Team {i + 1} · {names(t.members)} · ${t.worth.toLocaleString('en-US')} ·{' '}
+          {t.producing} wells
+        </p>
+      ))}
       <div className="report-actions">
         <button
           className="cta end-lobby"

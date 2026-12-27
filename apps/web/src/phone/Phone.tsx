@@ -1,4 +1,6 @@
 import { TableStatus } from '../TableStatus'
+import { teamNumber, teamSizes } from '@king/config'
+import { Team, PlanningClock } from './Team'
 import { PrivatePlans, PlannedAction, Queue } from './Planning'
 import type { Intent } from './planning'
 import { TableSummary } from '../GameOptions'
@@ -55,6 +57,7 @@ const tabs = [
 ] as const
 
 function turnTab(room: Snapshot): Tab {
+  if (room.planUntil) return 'Company'
   if (room.hold) {
     switch (room.hold.kind) {
       case 'card':
@@ -179,6 +182,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
             )}
           </div>
         )}
+        {room.planUntil && <PlanningClock room={room} now={props.now} />}
         {room.idleDeadline !== undefined && <IdleTimer room={room} now={props.now} />}
         <TableStatus room={room} />
         <Hints room={room} seatId={me.id} />
@@ -218,6 +222,7 @@ function Game(props: GameProps) {
   const [chosen, setChosen] = useState<{ tab: Tab; step?: string }>()
   const step = [
     room.turn,
+    room.planUntil,
     room.active,
     room.phase,
     room.hold?.kind,
@@ -232,10 +237,16 @@ function Game(props: GameProps) {
   const finished = room.phase === 'finished'
   const following = !browsing && !reviewing
   const bidding = room.auction && !room.hold
-  const alert = mine || !!room.offer || !!bidding || finished
-  const prompt = room.hold ? 'Review result' : room.offer ? 'Private offer' : prompts[room.phase]
+  const alert = !!room.planUntil || mine || !!room.offer || !!bidding || finished
+  const prompt = room.planUntil
+    ? 'Private planning'
+    : room.hold
+      ? 'Review result'
+      : room.offer
+        ? 'Private offer'
+        : prompts[room.phase]
   const reveal = following && !room.skipping && room.hold?.kind === 'drill' && animation
-  const watching = !mine && active && !room.offer && !bidding
+  const watching = !room.planUntil && !mine && active && !room.offer && !bidding
   const bankrupt =
     room.auction?.bankrupt ??
     room.activity?.findLast((row) => row.kind === 'bankruptcy' && row.turn >= room.turn - 1)?.seatId
@@ -256,6 +267,7 @@ function Game(props: GameProps) {
   }
   function act(action: Action) {
     if (
+      action.type === 'gift' ||
       action.type === 'pipe' ||
       action.type === 'offer' ||
       action.type === 'refine' ||
@@ -331,7 +343,7 @@ function Game(props: GameProps) {
             {(following || (!reviewing && tab === 'Company')) && <PlannedAction {...props} follow={follow} />}
             <Page
               {...props}
-              disabled={disabled || reviewing}
+              disabled={disabled || reviewing || !!room.planUntil}
               act={act}
               navigate={navigate}
               tab={tab}
@@ -426,7 +438,10 @@ function Purchase(props: Table) {
 
 function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disabled'>) {
   const humans = room.seats.filter((s) => !s.bot)
-  const complete = room.seats.length >= 2 && humans.every((s) => s.ready && s.connected)
+  const complete =
+    (!room.config?.teamSize || teamSizes(room.seats.length).includes(room.config.teamSize)) &&
+    room.seats.length >= 2 &&
+    humans.every((s) => s.ready && s.connected)
   const first = humans[0]?.id === me.id
   return (
     <section className="ph-section ph-lobby">
@@ -443,6 +458,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
             <b>
               <Piece seat={s} />
               {room.seats.length > 4 && room.seats.indexOf(s) + 1 + ' · '}
+              {teamNumber(room, s.id) > 0 && 'T' + teamNumber(room, s.id) + ' · '}
               {s.name}
               {s.id === me.id && ' (you)'}
               {s.company && ' · ' + s.company}
@@ -527,7 +543,11 @@ function Company(props: Table) {
       </Intro>
       {final && (
         <>
-          {places?.[me.id] && <h2 data-testid="final-placement">You finished {ordinal(places[me.id])}</h2>}
+          {places?.[me.id] && (
+            <h2 data-testid="final-placement">
+              {room.config?.teamSize ? 'Your team' : 'You'} finished {ordinal(places[me.id])}
+            </h2>
+          )}
           <button className="ph-action" data-testid="back-to-lobby" onClick={exit}>
             Back to Lobby
           </button>
@@ -537,6 +557,7 @@ function Company(props: Table) {
         </>
       )}
       <Queue {...props} />
+      <Team {...props} />
       {seats.map((s) => (
         <article key={s.id}>
           <div className="ph-row">

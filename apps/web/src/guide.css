@@ -29,6 +29,9 @@
   min-height: 42px;
 }
 .book .chapters {
+  max-height: min(22vh, 190px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   gap: 5px;
   flex-wrap: wrap;
