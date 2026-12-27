@@ -346,6 +346,8 @@ const headings: Record<Hold['kind'], string> = {
   fire: 'Well fire',
   payment: 'Pipeline payment',
   pipe: 'New pipeline',
+  agreement: 'Pipeline agreement',
+  refinery: 'Refinery built',
   sale: 'Property sold',
   lot: 'Auction won',
   retire: 'Property closed',

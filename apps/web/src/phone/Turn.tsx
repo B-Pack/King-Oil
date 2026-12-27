@@ -44,6 +44,8 @@ const captions: Record<Hold['kind'], string> = {
   fire: 'Oilfield fire',
   payment: 'Pipeline payment',
   pipe: 'Pipeline installed',
+  agreement: 'Pipeline agreement',
+  refinery: 'Refinery built',
   sale: 'Property sold',
   lot: 'Lot sold',
   retire: 'Property closed',

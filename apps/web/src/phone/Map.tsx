@@ -57,7 +57,7 @@ function button(label: string, selected: boolean, onClick: () => void) {
 }
 
 interface MapProps {
-  room: Pick<Snapshot, 'pipes' | 'closed' | 'plotCount'> & {
+  room: Pick<Snapshot, 'plants' | 'pipes' | 'closed' | 'plotCount'> & {
     seats: (Pick<Seat, 'id' | 'colour' | 'plots'> & Partial<Pick<Seat, 'name'>>)[]
     strikes: NonNullable<BoardChange['strikes']>
   }
@@ -353,6 +353,13 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                   >
                     {closed ? '×' : p.id}
                   </text>
+                  {room.plants?.includes(p.id) && (
+                    <g transform="translate(-26 -26)" pointerEvents="none">
+                      <title>Refinery on plot {p.id}</title>
+                      <circle r="19" fill="#14433e" stroke="#ffcf60" strokeWidth="3" />
+                      <path fill="#ffcf60" d="M-12 10V-3L-4 1V-4L3 0V-11H9V10Z" />
+                    </g>
+                  )}
                   {expanded && holder && !closed && (
                     <g transform="translate(65 0)" pointerEvents="none">
                       <circle r={23} fill="#fff4d6" stroke="#302e20" strokeWidth="3" />

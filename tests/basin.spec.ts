@@ -2,7 +2,7 @@ import { once } from 'node:events'
 import { mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test, expect } from '@playwright/test'
-import { presetConfig } from '../packages/config/src/index'
+import { presetConfig, boardFor } from '../packages/config/src/index'
 import { Store } from '../apps/server/src/store'
 import { createGameServer } from '../apps/server/src/server'
 
@@ -19,7 +19,13 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     publicCash: false,
     bots: Array(11).fill('medium'),
     setup: {
-      config: { ...presetConfig('tycoon'), portfolios: true, assistance: 'experienced' },
+      config: {
+        ...presetConfig('tycoon'),
+        portfolios: true,
+        agreements: true,
+        refineries: true,
+        assistance: 'experienced',
+      },
       seed: 'summit',
     },
   })
@@ -35,6 +41,25 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
   game.hold = null
   game.seats.forEach((s, i) => (s.plots = [1 + i * 4]))
   game.seats[1].plots.push(6)
+  const map = boardFor(game)
+  const to = map.edges.find((e) => e.a === 1 && e.b <= 18 && ![5, 6].includes(e.b))!.b
+  const partner = game.seats.find((s) => s.plots.includes(to)) ?? game.seats[2]
+  if (!partner.plots.includes(to)) partner.plots.push(to)
+  game.pipes.push({ id: 'demo', from: 1, to })
+  for (const plot of [1, to]) {
+    game.strikes.push(
+      ...map.sites
+        .filter((s) => s.plot === plot)
+        .slice(0, plot === 1 ? 4 : 2)
+        .map((s) => ({
+          siteId: s.id,
+          seatId: plot === 1 ? actor : partner.id,
+          at: 1,
+          cost: 2000,
+          outcome: 'shallow' as const,
+        })),
+    )
+  }
   const db = new DatabaseSync(path)
   db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), code)
   db.close()
@@ -77,6 +102,22 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await capture('wildcat-phone')
     await page.getByTestId('continue').tap()
     await expect(page.getByTestId('end')).toBeEnabled()
+    await page.getByTestId('phone-pipelines').tap()
+    await page
+      .getByText(/Standard .*well/)
+      .first()
+      .tap()
+    await page.getByLabel('Upfront fee in dollars').fill('1000')
+    await capture('rate-phone')
+    await page.getByTestId('send-rate').tap()
+    await expect(page.getByText(/agreed at/).first()).toBeVisible()
+    await page.getByTestId('continue').tap()
+    await page.getByTestId('phone-pipelines').tap()
+    await page.getByTestId('refine').scrollIntoViewIfNeeded()
+    await capture('refinery-phone')
+    await page.getByTestId('refine').tap()
+    await expect(page.getByText(/built a refinery/).first()).toBeVisible()
+    await page.getByTestId('continue').tap()
     await page.getByTestId('phone-properties').tap()
     await page.getByTestId('trade-buy').tap()
     await page.getByTestId('trade-plot').selectOption('0')

@@ -65,6 +65,8 @@ function turnTab(room: Snapshot): Tab {
       case 'payment':
       case 'fee':
         return 'Bank'
+      case 'refinery':
+      case 'agreement':
       case 'pipe':
         return 'Pipelines'
       default:
@@ -253,7 +255,13 @@ function Game(props: GameProps) {
     )
   }
   function act(action: Action) {
-    if (action.type === 'pipe' || action.type === 'offer') follow()
+    if (
+      action.type === 'pipe' ||
+      action.type === 'offer' ||
+      action.type === 'refine' ||
+      action.type === 'proposeRate'
+    )
+      follow()
     props.act(action)
   }
   return (

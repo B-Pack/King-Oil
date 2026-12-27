@@ -360,6 +360,33 @@ export function BoardEvents({
       {!reduced && !room.skipping && deed && hold && buyer && (
         <Deed plot={deed} at={hold.at} now={now} colour={colours[buyer.colour]} />
       )}
+      {room.plants?.map((id) => {
+        const [x, y] = plots[id - 1].label
+        return (
+          <group
+            key={'refinery-' + id}
+            position={table(x + 34, y - 9, 1)}
+            scale={room.plotCount && room.plotCount !== 18 ? 1 : 0.68}
+          >
+            <mesh position={[0, 3, 0]} castShadow>
+              <boxGeometry args={[24, 6, 16]} />
+              <meshStandardMaterial color="#174541" />
+            </mesh>
+            {[-7, 0, 7].map((offset, i) => (
+              <group key={i} position={[offset, 6, 0]}>
+                <mesh position={[0, 7 + i * 2, 0]} castShadow>
+                  <cylinderGeometry args={[2.6, 3.2, 14 + i * 4, 10]} />
+                  <meshStandardMaterial color="#e6b447" metalness={0.25} />
+                </mesh>
+                <mesh position={[0, 13 + i * 4, 0]}>
+                  <cylinderGeometry args={[2.9, 2.9, 3, 10]} />
+                  <meshStandardMaterial color="#903727" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        )
+      })}
       {room.closed.map((id) => (
         <Closed
           key={id}
