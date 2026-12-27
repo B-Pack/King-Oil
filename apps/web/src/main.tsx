@@ -1,3 +1,4 @@
+import { Versions } from './Versions'
 import { useExpansion } from './useExpansion'
 import type { HelpPage } from './Help'
 import { useV5 } from './useV5'
@@ -141,7 +142,7 @@ function App() {
   const [login, setLogin] = useState(accountToken)
   // Pages and the game server release separately. The older API rejects
   // unknown fields, including company logos, even for an ordinary solo game.
-  // Its account router supports CORS, while /version is for operators.
+  // Probe capabilities independently of the display versions in Settings.
   const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
   useEffect(() => {
     if (local || !online) return
@@ -497,6 +498,7 @@ function App() {
                     </button>
                   ),
               )}
+              <Versions />
               <InstallApp />
               {!room?.passPlay && (
                 <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>

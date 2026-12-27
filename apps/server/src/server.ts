@@ -39,7 +39,10 @@ export function createGameServer(path: string, options = socketConfig({})) {
     res.set('X-Content-Type-Options', 'nosniff')
     next()
   })
-  app.get('/version', (_, res) => {
+  app.get('/version', (req, res) => {
+    const origin = req.get('Origin')
+    res.vary('Origin')
+    if (origin && origins.includes(origin)) res.set('Access-Control-Allow-Origin', origin)
     res.set('Cache-Control', 'no-store').json({ version: manifest.version })
   })
   app.get('/health', (req, res) => {
