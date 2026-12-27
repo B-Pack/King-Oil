@@ -11,7 +11,6 @@ type Team = readonly string[]
 
 export interface FutureRules {
   agreements: { pipelineId: string; parties: readonly [string, string]; royalty: number }
-  acquisition: { seller: string; buyer: string; plots: readonly number[]; price: number }
   refineries: { region: number; connectedPlots: readonly number[]; owner: string }
   teams: {
     companies: readonly Team[]

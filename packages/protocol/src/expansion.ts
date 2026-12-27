@@ -44,6 +44,7 @@ export interface GameConfig {
   expansion: boolean
   events: Partial<Record<EventId, { enabled: boolean; quantity: number; value: number }>>
   market: boolean
+  portfolios?: boolean
   surveys: boolean
   surveyPrice: number
   turnSeconds: number

@@ -678,3 +678,55 @@ it('rejects a survey before sampling when the company lacks funds or has fewer t
   expect(f.game.privateSurveys).toBeUndefined()
   expect(f.game.seats[0].cash).toBe(2500)
 })
+
+const allLand = {
+  type: 'offer',
+  portfolio: true,
+  buyer: 'blue',
+  seller: 'red',
+  plot: 1,
+  price: 10000,
+} as const
+it('settles a restored whole portfolio once and recalculates idle lines', () => {
+  const f = table(2, { preset: 'sandbox', portfolios: true })
+  f.setup()
+  f.game.seats[0].plots.push(3)
+  f.addOil(1, 4)
+  f.addOil(2, 1)
+  f.game.pipes.push({ id: 'pipeline', from: 1, to: 2 })
+  const before = f.game.seats.map((s) => s.cash)
+  f.act(allLand)
+  expect(f.game.offer?.plots).toEqual([1, 3])
+  f.reload()
+  expect(() => f.play('blue', { type: 'accept' })).toThrow()
+  expect(() => f.play('blue', { type: 'counter', price: 9000 })).toThrow()
+  f.play('blue', { type: 'counter', portfolio: true, price: 9000 })
+  const postings = f.act({ type: 'acceptPortfolio' })
+  expect(postings.map((p) => p.amount)).toEqual([-9000, 9000])
+  expect(f.game.seats.map((s) => s.cash)).toEqual([before[0] + 9000, before[1] - 9000])
+  expect(f.game.seats.map((s) => s.plots)).toEqual([[], [2, 1, 3]])
+  expect(routes(f.game)[0]).toMatchObject({ idle: true, amount: 0 })
+  expect(f.game.strikes).toHaveLength(5)
+  expect(f.game.pipes).toHaveLength(1)
+  expect(f.game.offer).toBeNull()
+  expect(() => f.act({ type: 'acceptPortfolio' })).toThrow()
+})
+it('rejects disabled, unfunded, stale and drill-blocking portfolio deals', () => {
+  const normal = table()
+  normal.setup()
+  normal.game.seats[0].plots.push(3)
+  expect(() => normal.act(allLand)).toThrow(/disabled/)
+  const f = table(2, { preset: 'sandbox', portfolios: true })
+  f.setup()
+  expect(() => f.act(allLand)).toThrow()
+  f.game.seats[0].plots.push(3)
+  f.game.remaining = 1
+  expect(() => f.act(allLand)).toThrow(/drills/)
+  f.game.remaining = 0
+  f.cutCash('blue', 500)
+  f.act(allLand)
+  expect(() => f.play('blue', { type: 'acceptPortfolio' })).toThrow()
+  expect(f.game.seats[0].plots).toEqual([1, 3])
+  f.game.seats[0].plots.push(4)
+  expect(() => f.play('blue', { type: 'acceptPortfolio' })).toThrow(/changed/)
+})

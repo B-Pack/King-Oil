@@ -87,3 +87,16 @@ it('starts Tycoon with one of each Wildcat event and leaves Classic and Expanded
   for (const preset of ['classic', 'expanded', 'sandbox'] as const)
     expect(gamePlan(presetConfig(preset), 4).cards.some((c) => c.kind === 'event')).toBe(false)
 })
+
+it('limits whole portfolios to explicit experimental setups and preserves older imports', () => {
+  for (const preset of ['classic', 'expanded', 'tycoon', 'sandbox'] as const) {
+    const config = presetConfig(preset)
+    expect(config.portfolios).toBeFalsy()
+    delete config.portfolios
+    expect(validateSetup({ config }).config.portfolios).toBeFalsy()
+    config.portfolios = true
+    if (preset === 'tycoon' || preset === 'sandbox') {
+      expect(validateSetup({ config }).config.portfolios).toBe(true)
+    } else expect(() => validateSetup({ config })).toThrow(/Tycoon/)
+  }
+})

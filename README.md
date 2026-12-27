@@ -1,10 +1,14 @@
-# King Oil · v0.6.2 local review
+# King Oil · v0.6.3 local review
 
 Use **Game options** before creating a table. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
 - Select **Rules** for the introduction, current settings, quick reference, assistance preferences and searchable rulebook. The turn clock keeps running while help is open.
 - Use owner filters and numbered plots to navigate a large field. Prepare orders while waiting when planning is enabled. Confirm each eligible order on your turn.
 - The same server runs every mode. SQLite saves private state, disc positions, transactions and pending decisions. See the [configuration and inventory](docs/EXPANSION.md), [expanded rules](docs/EXPANDED_ENGINE.md), [balance tests](docs/BALANCE.md) and [status](DEVELOPMENT_STATUS.md).
+
+## Trading a whole portfolio
+
+Choose **Oil Tycoon** or **Custom Sandbox** and turn on **Experimental modules → Portfolio acquisitions** before starting. Open **Properties → Private trade**, pick a buyer or seller and choose **All properties**. Review the wells and projected pipeline payments before setting one total price. The seller remains in the game with no land.
 
 ## Playing together
 

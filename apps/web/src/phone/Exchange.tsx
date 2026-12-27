@@ -32,12 +32,44 @@ function Parcel({ room, plot }: { room: Panel['room']; plot: number }) {
   )
 }
 
-function Projection({ room, me, plot, buyer }: Panel & { plot: number; buyer: string }) {
+function Holdings({ room, plots }: { room: Panel['room']; plots: number[] }) {
+  const total = plots.reduce((sum, id) => sum + plotOf(id, room).price, 0)
+  return (
+    <div className="ph-stack">
+      <b>
+        All {plots.length} plots · {money(total)} printed land value
+      </b>
+      <span>
+        {plots.reduce((sum, id) => sum + counts(room, id).producing, 0)} producing wells ·{' '}
+        {room.pipes.filter((p) => plots.includes(p.from)).length} outgoing pipelines
+      </span>
+      <details>
+        <summary>Review properties</summary>
+        {plots.map((id) => (
+          <div key={id}>
+            <b>Plot {id}</b>
+            <Parcel room={room} plot={id} />
+          </div>
+        ))}
+      </details>
+      <small className="ph-loss">
+        One total price. The seller stays in play with no land and may owe a no-site fine.
+      </small>
+    </div>
+  )
+}
+function Projection({
+  room,
+  me,
+  plot,
+  buyer,
+  plots,
+}: Panel & { plot: number; buyer: string; plots?: number[] }) {
   if (!room.pipes.length) return null
   return (
     <div className="ph-stack">
       <b>Your pipeline totals after the sale</b>
-      <FlowSummary room={room} me={me} transfer={{ plot, buyer }} />
+      <FlowSummary room={room} me={me} transfer={{ plot, buyer, plots }} />
     </div>
   )
 }
@@ -90,9 +122,17 @@ export function Trade({ room, me, act, disabled }: Controls) {
   const seller = buying ? other : me
   const buyer = buying ? me : other
   const plot = seller?.plots.find((p) => p === chosen) ?? seller?.plots[0]
-  const price = value ?? (plot ? String(plotOf(plot, room).price) : '')
+  const portfolio =
+    room.config?.portfolios && chosen === 0 && seller?.plots.length > 1 ? seller.plots : undefined
+  const price =
+    value ??
+    (portfolio
+      ? String(portfolio.reduce((sum, id) => sum + plotOf(id, room).price, 0))
+      : plot
+        ? String(plotOf(plot, room).price)
+        : '')
   const emergency = room.phase === 'debt'
-  const remaining = openSites(room, me.id).filter((s) => s.plot !== plot).length
+  const remaining = openSites(room, me.id).filter((s) => !portfolio && s.plot !== plot).length
   const blocked = !buying && !emergency && remaining < room.remaining
   const problem = blocked
     ? 'Keep enough open sites to finish your committed drills.'
@@ -150,13 +190,16 @@ export function Trade({ room, me, act, disabled }: Controls) {
             <label>
               Property
               <select
-                value={plot}
+                value={portfolio ? 0 : plot}
                 data-testid="trade-plot"
                 onChange={(e) => {
                   setChosen(Number(e.target.value))
                   setValue(undefined)
                 }}
               >
+                {room.config?.portfolios && seller.plots.length > 1 && (
+                  <option value={0}>All properties ({seller.plots.length})</option>
+                )}
                 {seller.plots.map((id) => (
                   <option key={id} value={id}>
                     Plot {id}
@@ -165,13 +208,13 @@ export function Trade({ room, me, act, disabled }: Controls) {
               </select>
             </label>
           </div>
-          <Parcel room={room} plot={plot} />
+          {portfolio ? <Holdings room={room} plots={portfolio} /> : <Parcel room={room} plot={plot} />}
           {emergency && remaining < room.remaining && (
             <small>
               This emergency sale leaves {remaining} of your {room.remaining} committed drills available.
             </small>
           )}
-          <Projection {...{ room, me, plot }} buyer={buyer.id} />
+          <Projection {...{ room, me, plot }} buyer={buyer.id} plots={portfolio} />
           <Price room={room} price={price} setPrice={setValue} />
           <small className={problem ? 'ph-loss' : ''}>
             {problem ?? 'Use ' + money(bidStep) + ' steps. Only ' + other.name + ' can see your offer.'}
@@ -183,6 +226,7 @@ export function Trade({ room, me, act, disabled }: Controls) {
             onClick={() =>
               act({
                 type: 'offer',
+                ...(portfolio && { portfolio: true as const }),
                 seller: seller.id,
                 buyer: buyer.id,
                 plot,
@@ -190,7 +234,8 @@ export function Trade({ room, me, act, disabled }: Controls) {
               })
             }
           >
-            Offer to {buying ? 'buy' : 'sell'} plot {plot}
+            Offer to {buying ? 'buy' : 'sell'}{' '}
+            {portfolio ? 'all ' + portfolio.length + ' plots' : 'plot ' + plot}
           </button>
         </>
       )}
@@ -199,7 +244,7 @@ export function Trade({ room, me, act, disabled }: Controls) {
 }
 
 export function Offer({ room, me, act, disabled }: Controls) {
-  const { seller, buyer, plot, price, by } = room.offer!
+  const { seller, buyer, plot, price, by, plots } = room.offer!
   const [value, setValue] = useState(String(price))
   const buying = buyer === me.id
   const mine = by === me.id
@@ -214,7 +259,7 @@ export function Offer({ room, me, act, disabled }: Controls) {
             <LockKeyhole size={16} /> Private offer
           </>
         }
-        title={(buying ? 'Buy' : 'Sell') + ' plot ' + plot}
+        title={(buying ? 'Buy' : 'Sell') + (plots ? ' all ' + plots.length + ' plots' : ' plot ' + plot)}
       >
         <p>
           {buying ? 'From ' : 'To '}
@@ -222,8 +267,8 @@ export function Offer({ room, me, act, disabled }: Controls) {
         </p>
         {other.bot && <Computer bot={other.bot} />}
       </Intro>
-      <Parcel room={room} plot={plot} />
-      <Projection {...{ room, me, plot, buyer }} />
+      {plots ? <Holdings room={room} plots={plots} /> : <Parcel room={room} plot={plot} />}
+      <Projection {...{ room, me, plot, buyer, plots }} />
       {mine ? (
         <p>
           Waiting for {other.name} to respond{other.bot || other.connected ? '.' : ' · Offline'}
@@ -235,7 +280,7 @@ export function Offer({ room, me, act, disabled }: Controls) {
               className="ph-action"
               data-testid="accept"
               disabled={disabled || !canPay}
-              onClick={() => act({ type: 'accept' })}
+              onClick={() => act({ type: plots ? 'acceptPortfolio' : 'accept' })}
             >
               Accept for {money(price)}
             </button>
@@ -252,7 +297,9 @@ export function Offer({ room, me, act, disabled }: Controls) {
               className="ph-secondary"
               data-testid="counter"
               disabled={disabled || !!problem || Number(value) === price}
-              onClick={() => act({ type: 'counter', price: Number(value) })}
+              onClick={() =>
+                act({ type: 'counter', ...(plots && { portfolio: true as const }), price: Number(value) })
+              }
             >
               Send counteroffer
             </button>

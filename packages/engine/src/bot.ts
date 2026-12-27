@@ -139,14 +139,38 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (offer) {
     const { buyer, seller, price, plot, by } = offer
     if (by === seatId || (buyer !== seatId && seller !== seatId)) return null
-    const value = valuation(plot, buyer)
-    if (buyer === seatId ? price <= value : price >= value) return { type: 'accept' }
+    let value = valuation(plot, buyer)
+    if (offer.plots) {
+      // Count each asset once and price the net pipeline change on the whole transfer.
+      const after = routes(room, offer)
+      const change = income(after) - income(lines) - bills(after) + bills(lines)
+      const assets = offer.plots.reduce(
+        (sum, id) =>
+          sum +
+          plots[id - 1].price +
+          wells(room, id) * wellValue +
+          pipes.filter((p) => p.from === id).length * pipePrice,
+        0,
+      )
+      const buying = buyer === seatId
+      const adjustment = easy ? 0 : (buying ? change : -change) * (hard ? 3 : 1)
+      const limit = buying
+        ? Math.min(assets + adjustment, cash - reserve(after))
+        : Math.max(bidStep, assets + adjustment + noSiteFee)
+      value = Math.floor(limit / bidStep) * bidStep
+    }
+    if (buyer === seatId ? price <= value : price >= value)
+      return { type: offer.plots ? 'acceptPortfolio' : 'accept' }
     // Walk away from lowball offers. On close calls, counter at the
     // reservation price and leave a margin on larger disagreements.
     const gap = Math.abs(price - value)
     if (!easy && value >= bidStep && gap <= value * (hard ? 0.4 : 0.5)) {
       const margin = hard ? Math.floor(gap / (bidStep * 4)) * bidStep : 0
-      return { type: 'counter', price: buyer === seatId ? value - margin : value + margin }
+      return {
+        type: 'counter',
+        ...(offer.plots && { portfolio: true as const }),
+        price: buyer === seatId ? value - margin : value + margin,
+      }
     }
     return { type: 'cancelOffer' }
   }
