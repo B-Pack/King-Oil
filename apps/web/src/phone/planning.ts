@@ -20,6 +20,7 @@ export function options(room: Snapshot, me: Seat): Intent[] {
 // current projection first. The server must still accept the exact command.
 export function available(room: Snapshot, me: Seat, action: Intent) {
   if (
+    room.planUntil !== undefined ||
     !room.config?.planning ||
     room.active !== me.id ||
     me.eliminated ||

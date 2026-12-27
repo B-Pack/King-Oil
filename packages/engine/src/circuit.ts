@@ -1,3 +1,4 @@
+import { teamResults } from './extensions'
 import { auctionMs, inactivityMs } from '@king/config'
 import { check, finish, frame, type Game, type Move } from './state'
 
@@ -56,6 +57,15 @@ export function checkTarget(game: Game) {
   )
     return
   const standings = frame(game, '').players
+  if (rule.teamSize) {
+    if (
+      teamResults(game, standings, rule.victory === 'production').some(
+        (t) => (rule.victory === 'production' ? t.producing : t.worth) >= rule.target,
+      )
+    )
+      finish(game, rule.victory)
+    return
+  }
   if (
     standings.some(
       (s) =>
@@ -82,6 +92,7 @@ export function updateClocks(game: Game, input: Game, actor: string, move: Move,
   const changed =
     input.active !== game.active || input.turn !== game.turn || !!input.auction !== !!game.auction
   if (
+    game.planUntil ||
     (!game.inactivity && !seconds) ||
     !active ||
     active.bot ||

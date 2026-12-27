@@ -1,41 +1,24 @@
-// Design contracts only. No v1 command or setup can activate these modules.
-// Keep intents, agreements, transfers and team aggregates outside public snapshots.
-import type { plannedMechanics } from '@king/config'
-import type { Action, Standing } from '@king/protocol'
-import { check } from './state'
-
-type FutureModule = (typeof plannedMechanics)[number]['id']
-type Intention = Extract<Action, { type: 'pipe' | 'buy' | 'drill' }>
-type PrivateOrders = ReadonlyMap<string, readonly Intention[]>
+import { rosterTeams, teamSizes } from '@king/config'
+import type { Standing } from '@king/protocol'
+import { check, type Game } from './state'
+export { teamSizes }
 type Team = readonly string[]
-
-export interface FutureRules {
-  teams: {
-    companies: readonly Team[]
-    voluntaryTransfers: boolean
-    goal: { type: 'combinedWorth' | 'combinedProduction'; target: number }
-  }
-  simultaneous: {
-    phase: 'planning' | 'conflicts' | 'execution' | 'settlement' | 'advance'
-    orders: PrivateOrders
-  }
-}
-
-// A proposal has no authority to mutate a balance or open a turn. Future
-// handlers must validate consent, use the engine's postings and recheck any
-// resolved intent under the acting seat immediately before execution.
-export interface ProposedChange<K extends FutureModule> {
-  module: K
-  revision: number
-  requestedBy: string
-  terms: Readonly<FutureRules[K]>
-}
-
-export function teamSizes(players: number) {
-  if (!Number.isInteger(players) || players < 4 || players > 12) return []
-  return Array.from({ length: Math.floor(players / 2) - 1 }, (_, i) => i + 2).filter(
-    (size) => players % size === 0,
+export function teamResults(game: Game, players: Standing[], production: boolean) {
+  const teams = rosterTeams(game.seats, game.config?.teamSize)
+  if (!teams.length) return []
+  const totals = teamTotals(players, teams)
+  const scores = totals.map((row, i) =>
+    players.some((p) => teams[i].includes(p.seatId) && !p.eliminated)
+      ? production
+        ? row.producing
+        : row.worth
+      : -1,
   )
+  return totals.map((row, i) => ({
+    ...row,
+    members: teams[i],
+    place: 1 + scores.filter((n) => n > scores[i]).length,
+  }))
 }
 
 // Calculate settlement projections without pooling any company cash.

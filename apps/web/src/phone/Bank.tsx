@@ -8,6 +8,7 @@ import { FieldMap } from './Map'
 const labels: Record<Category, string> = {
   opening: 'Opening balance',
   event: 'Wildcat event',
+  gift: 'Team transfer',
   contract: 'Pipeline agreement',
   refinery: 'Refinery construction',
   survey: 'Geological survey',

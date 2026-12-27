@@ -28,7 +28,7 @@ export function nextDeadline(game: Game) {
   if (game.paused || game.phase === 'finished' || game.phase === 'lobby') return
   if (game.phase === 'auction' && !game.hold)
     return game.passPlay?.locked ? undefined : game.auction?.deadline
-  return game.idleDeadline
+  return game.planUntil ?? game.idleDeadline
 }
 
 function context(
@@ -197,7 +197,7 @@ export class Store {
     return this.db
       .prepare(
         `SELECT code FROM rooms WHERE simulation = ? AND map_revision = ?
-                AND (json_extract(snapshot, '$.phase') = 'auction' OR json_extract(snapshot, '$.idleDeadline') IS NOT NULL)`,
+                AND (json_extract(snapshot, '$.phase') = 'auction' OR json_extract(snapshot, '$.planUntil') IS NOT NULL OR json_extract(snapshot, '$.idleDeadline') IS NOT NULL)`,
       )
       .all(discs.version, String(mapRevision))
       .map((row) => String(row.code))

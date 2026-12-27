@@ -17,6 +17,12 @@ export function Queue({ room, me }: Table) {
   return (
     <article className="ph-plan" data-testid="plan">
       <h2>Private plans</h2>
+      {room.planUntil && (
+        <p>
+          Everyone plans now. Earlier turns take priority. Nothing is reserved or spent. Confirm eligible
+          actions on your turn.
+        </p>
+      )}
       <p>
         Prepare up to six actions here. Confirm each on your turn. Reloading, leaving or passing the device
         clears the list.

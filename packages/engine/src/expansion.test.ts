@@ -835,3 +835,62 @@ it('rejects experimental actions by default and protects region boundaries', () 
   g.game.pipes.push({ id: 'external', from: 1, to: 19 })
   expect(() => g.act({ type: 'refine', plot: 1 })).toThrow()
 })
+
+const teams = {
+  preset: 'sandbox',
+  teamSize: 2,
+  teamGifts: true,
+  planning: true,
+  planSeconds: 20,
+  turnSeconds: 30,
+} as const
+it('restores a paused planning window and settles only after its deadline, once each round', () => {
+  const f = table(4, teams)
+  f.setup()
+  expect(f.game.planUntil).toBe(f.ctx.at + 20000)
+  expect(f.game.idleDeadline).toBeUndefined()
+  expect(() => f.act({ type: 'draw' })).toThrow(/planning/)
+  expect(() => f.play('system', { type: 'timeout' })).toThrow(/planning/)
+  f.play(host, { type: 'pause', paused: true })
+  f.ctx.at += 5000
+  f.reload()
+  f.play(host, { type: 'pause', paused: false })
+  expect(f.game.planUntil).toBe(f.ctx.at + 20000)
+  f.ctx.at = f.game.planUntil!
+  const balances = f.game.seats.map((s) => s.cash)
+  f.play('system', { type: 'timeout' })
+  expect(f.game.seats.map((s) => s.cash)).toEqual(balances)
+  expect(f.game.idleDeadline).toBe(f.ctx.at + 30000)
+  expect(() => f.play('system', { type: 'timeout' })).toThrow()
+  for (let i = 0; i < 4; i++) {
+    expect(f.game.planUntil).toBeUndefined()
+    f.emptyTurn()
+  }
+  expect(f.game.planUntil).toBe(f.ctx.at + 20000)
+})
+it('limits transfers to a single funded payment to a teammate on the active turn', () => {
+  const f = table(4, { ...teams, planSeconds: undefined })
+  f.setup()
+  const [a, b, c] = f.game.seats
+  const gift = { type: 'gift', recipient: c.id, amount: 500 } as const
+  expect(() => f.play(b.id, gift)).toThrow()
+  expect(() => f.act({ ...gift, recipient: b.id })).toThrow()
+  expect(() => f.act({ ...gift, amount: 1000000 })).toThrow()
+  expect(() => f.act({ ...gift, amount: 250 })).toThrow()
+  f.act(gift)
+  expect(f.game.seats[0].cash).toBe(a.cash - 500)
+  expect(f.game.seats[2].cash).toBe(c.cash + 500)
+  f.ack()
+  expect(() => f.act(gift)).toThrow()
+})
+it('scores the oil target collectively and skips shared planning on one device', () => {
+  const f = table(4, { ...teams, victory: 'production', target: 2 }, true)
+  f.setup()
+  expect(f.game.planUntil).toBeUndefined()
+  if (f.game.passPlay?.locked) f.accept()
+  f.addOil(1, 1)
+  f.addOil(3, 1)
+  f.draw(royalty)
+  if (f.game.hold) f.ack()
+  expect(f.game.report?.winners).toEqual([f.game.seats[0].id, f.game.seats[2].id])
+})

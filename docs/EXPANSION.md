@@ -61,8 +61,16 @@ Oil Tycoon and Sandbox allow the optional v1 setting `portfolios`. It defaults t
 
 The optional v1 booleans `agreements` and `refineries` are independent of events and each other. Only Oil Tycoon and Sandbox accept enabled values. Missing values leave the features disabled for existing saves and imports. See [pipeline terms and regional coverage](EXPANDED_ENGINE.md#pipeline-agreements-and-regional-refineries).
 
-## Planned modules
+## Teams and planning in v1
 
-The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
+Oil Tycoon and Custom Sandbox support three optional fields. Omitting them preserves individual, sequential play.
 
-[Server-only proposals](../packages/engine/src/extensions.ts) define separate terms for these changes and the five simultaneous phases. The equal-team layout and combined score helpers are for offline design checks only. Neither they nor the type definitions authorize a command or expose aggregate balances to a browser. Tests reject every planned flag and team victory in v1.
+| Field | Accepted values | Dependency |
+| --- | --- | --- |
+| teamSize | Integer 2–6 | Both capacity and seated count must split into at least two equal teams |
+| teamGifts | Boolean | Enabling requires teamSize |
+| planSeconds | Integer 10–90 | Requires planning enabled. Skipped on Pass & Play |
+
+The host sets the existing victory option and target. Team play changes how the engine aggregates scores. See [settlement and privacy](EXPANDED_ENGINE.md#teams-and-private-round-planning).
+
+Each enabled expansion event has a dedicated searchable chapter and a strategy entry. The event registry and constructed deck supply scope, duration, effective quantity and configured value. The field guide also covers enabled mechanics, including trading portfolios, pipeline terms, refineries, team finance and planning. Assistance uses the public room snapshot and the same visible information as the controller.

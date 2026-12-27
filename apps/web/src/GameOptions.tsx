@@ -11,7 +11,8 @@ import {
   victoryLabel,
   cardRegistry,
   eventRegistry,
-  plannedMechanics,
+  teamSizes,
+  rosterTeams,
   contractDiscount,
   refineryPrice,
   refiningBonus,
@@ -193,6 +194,12 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
       {config.agreements && <p>Negotiated pipeline rates enabled</p>}
       {config.refineries && <p>Regional refineries enabled</p>}
       {config.portfolios && <p>Whole portfolios · one negotiated price for all holdings</p>}
+      {config.teamSize && (
+        <p>
+          Teams of {config.teamSize} · Transfers {config.teamGifts ? 'on' : 'off'}
+        </p>
+      )}
+      {config.planSeconds && <p>Shared planning · {config.planSeconds}s per round on separate devices</p>}
       {config.planning && <p>Private planning enabled. Each action needs confirmation.</p>}
       {config.surveys && <p>Private surveys · {money(config.surveyPrice)} per property</p>}
       <p>{victoryLabel(config)}</p>
@@ -229,6 +236,15 @@ export function TableSummary({ room }: { room: Snapshot }) {
       </summary>
       {room.seats.length < 2 && <small>Preview for the minimum two players</small>}
       <Summary {...{ config, players, plan }} />
+      {rosterTeams(room.seats, config.teamSize).map((ids, i) => (
+        <p key={i}>
+          Team {i + 1} ·{' '}
+          {room.seats
+            .filter((s) => ids.includes(s.id))
+            .map((s) => s.name)
+            .join(' & ')}
+        </p>
+      ))}
       {!!room.inactivity && <p>Five-minute inactivity penalty enabled.</p>}
       <CardStats plan={plan} />
     </details>
@@ -407,6 +423,51 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
           Spend {money(refineryPrice)} to add {money(refiningBonus)} per producing well on royalty cards for
           the hub and directly connected plots in its region, including competitors’ plots.
         </p>
+      )}
+      <label>
+        Companies per team
+        <select
+          value={c.teamSize ?? 0}
+          onChange={(e) => set({ teamSize: Number(e.target.value) || undefined, teamGifts: false })}
+        >
+          <option value={0}>Individual play</option>
+          {teamSizes(c.maxPlayers).map((n) => (
+            <option value={n} key={n}>
+              {n} per team
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>
+        Use a capacity divisible into equal teams. Players join teams in rotation. The final roster must fill
+        at least two teams.
+      </small>
+      {c.teamSize && (
+        <Toggle
+          label="Voluntary teammate transfers"
+          checked={!!c.teamGifts}
+          onChange={(teamGifts) => set({ teamGifts })}
+        />
+      )}
+      <Toggle
+        label="Simultaneous round planning"
+        checked={!!c.planSeconds}
+        onChange={(on) => set(on ? { planSeconds: 30, planning: true } : { planSeconds: undefined })}
+      />
+      {c.planSeconds && (
+        <>
+          <Numeric
+            label="Planning seconds"
+            n={c.planSeconds}
+            min={10}
+            max={90}
+            set={(planSeconds) => set({ planSeconds })}
+          />
+          <p>
+            Everyone plans privately before each round. Confirm actions in turn order. Shared-device games
+            skip this window.
+          </p>
+        </>
       )}
       <Toggle label="Dynamic market events" checked={c.market} onChange={(v) => feature('market', v)} />
       <Toggle label="Geological surveys" checked={c.surveys} onChange={(v) => feature('surveys', v)} />
@@ -589,7 +650,7 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
       <Toggle
         label="Private off-turn planning"
         checked={c.planning}
-        onChange={(planning) => set({ planning })}
+        onChange={(planning) => set({ planning, ...(!planning && { planSeconds: undefined }) })}
       />
       <label>
         Victory
@@ -623,7 +684,6 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
         />
       )}
       <p>{victoryLabel(c)}. Bank insolvency and a sole surviving company can end play early.</p>
-      <p>Planned · {plannedMechanics.map((m) => m.name).join(', ')}.</p>
     </>
   )
 }

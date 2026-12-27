@@ -167,7 +167,9 @@ export class Accounts {
         company: seat.company,
         place,
         players: game.seats.length,
-        tied: !!place && Object.values(report.places ?? {}).filter((n) => n === place).length > 1,
+        tied: report.teams
+          ? report.teams.filter((t) => t.place === place).length > 1
+          : !!place && Object.values(report.places ?? {}).filter((n) => n === place).length > 1,
         turns: game.turn,
         solo: !!game.solo,
         drilling: game.drilling ?? 'hard',

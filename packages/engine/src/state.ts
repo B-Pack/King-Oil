@@ -1,3 +1,4 @@
+import { teamResults } from './extensions'
 import { places } from './activity'
 import {
   boardFor,
@@ -205,10 +206,14 @@ export function frame(game: Game, event: string, drills: Game['strikes'] = []): 
   return result
 }
 export function finish(game: Game, reason: Report['reason']) {
-  const final = frame(game, 'Final standings').players.filter((s) => !s.eliminated)
+  const players = frame(game, 'Final standings').players
+  const teams = teamResults(game, players, reason === 'production')
+  const final = players.filter((s) => !s.eliminated)
   const score = (s: Standing) => (reason === 'production' ? s.wells : s.cash + s.unpaid + s.assets)
   const best = Math.max(...final.map(score))
-  const winners = final.filter((s) => score(s) === best).map((s) => s.seatId)
+  const winners = teams.length
+    ? teams.filter((t) => t.place === 1).flatMap((t) => t.members)
+    : final.filter((s) => score(s) === best).map((s) => s.seatId)
   game.phase = 'finished'
   game.active = null
   game.remaining = 0
@@ -221,8 +226,8 @@ export function finish(game: Game, reason: Report['reason']) {
     worth: 'The net worth target was reached.',
     production: 'The production target was reached. Compare producing wells.',
   }
-  game.events.push(message[reason])
-  game.report = { reason, winners, history: game.history }
+  game.events.push(teams.length && reason === 'solvent' ? 'Only one team remains.' : message[reason])
+  game.report = { reason, winners, ...(teams.length && { teams }), history: game.history }
 }
 
 export function changeOwner(game: Game, plot: number, buyer?: Player) {

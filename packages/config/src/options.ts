@@ -151,24 +151,20 @@ export const eventRegistry = [
     'circuit',
   ),
 ]
-export const plannedMechanics = [
-  {
-    id: 'teams',
-    name: 'Team play and combined scoring',
-    requires: ['teams', 'shared objectives', 'voluntary transfers'],
-  },
-  {
-    id: 'simultaneous',
-    name: 'Simultaneous rounds',
-    requires: [
-      'private plans',
-      'conflict resolution',
-      'execution',
-      'financial settlement',
-      'round advancement',
-    ],
-  },
-] as const
+export function teamSizes(players: number) {
+  if (!Number.isInteger(players) || players < 4 || players > 12) return []
+  return Array.from({ length: Math.floor(players / 2) - 1 }, (_, i) => i + 2).filter(
+    (size) => players % size === 0,
+  )
+}
+export function rosterTeams(seats: readonly { id: string }[], size?: number) {
+  if (!size || !teamSizes(seats.length).includes(size)) return []
+  const n = seats.length / size
+  return Array.from({ length: n }, (_, i) => seats.filter((_, j) => j % n === i).map((s) => s.id))
+}
+export function teamNumber(room: { seats: readonly { id: string }[]; config?: GameConfig }, id: string) {
+  return rosterTeams(room.seats, room.config?.teamSize).findIndex((t) => t.includes(id)) + 1
+}
 export function presetConfig(preset: Preset): GameConfig {
   const classic = preset === 'classic'
   const tycoon = preset === 'tycoon'
@@ -236,6 +232,9 @@ const schema = z.strictObject({
   turnSeconds: z.union([z.literal(0), int(10, 3600)]),
   auctionSeconds: int(5, 120),
   autoBid: bool,
+  teamSize: int(2, 6).optional(),
+  teamGifts: bool.optional(),
+  planSeconds: int(10, 90).optional(),
   planning: bool,
   victory: z.enum(['classic', 'solvent', 'minutes', 'rounds', 'worth', 'production']),
   target: int(1, 10000000),
@@ -304,6 +303,10 @@ export function gamePlan(c: GameConfig, players: number) {
   const cards = baseDeck(c, players)
   const errors: string[] = [],
     warnings: string[] = []
+  if (c.teamSize && !teamSizes(players).includes(c.teamSize))
+    errors.push('Fill at least two equal teams of ' + c.teamSize + ' before starting.')
+  if (c.teamGifts && !c.teamSize) errors.push('Transfers require teams.')
+  if (c.planSeconds && !c.planning) errors.push('Enable private planning first.')
   if (players < 2 || players > c.maxPlayers) errors.push('Choose a roster within the table capacity.')
   if (
     classic &&
@@ -325,7 +328,14 @@ export function gamePlan(c: GameConfig, players: number) {
     errors.push('These settings require an expanded table.')
   if (
     (classic || c.preset === 'expanded') &&
-    (c.agreements || c.refineries || c.portfolios || c.market || c.surveys || c.expansion)
+    (c.teamSize ||
+      c.planSeconds ||
+      c.agreements ||
+      c.refineries ||
+      c.portfolios ||
+      c.market ||
+      c.surveys ||
+      c.expansion)
   )
     errors.push('Use Oil Tycoon or Sandbox for experimental cards and mechanics.')
   if (plotCount < players) errors.push('Each company needs at least one property.')
@@ -361,6 +371,20 @@ export function gamePlan(c: GameConfig, players: number) {
   return { plotCount, supply: funds, reserve, cards, warnings, errors }
 }
 export function victoryLabel(c: GameConfig) {
+  if (c.teamSize)
+    return (
+      'Teams of ' +
+      c.teamSize +
+      ' · ' +
+      {
+        classic: 'Last team standing or highest combined worth when the bank empties',
+        solvent: 'Last team standing or highest combined worth when the bank empties',
+        rounds: 'Highest combined worth after ' + c.target + ' rounds',
+        minutes: 'Highest combined worth after the round at ' + c.target + ' minutes',
+        worth: 'First team to ' + dollars(c.target) + ' combined worth',
+        production: 'First team to ' + c.target + ' producing wells',
+      }[c.victory]
+    )
   return {
     classic: 'Last solvent company or highest score when the bank empties',
     solvent: 'Last solvent company (bank exhaustion still ends play)',

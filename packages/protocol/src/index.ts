@@ -67,6 +67,7 @@ export interface Hold {
     | 'fire'
     | 'payment'
     | 'pipe'
+    | 'gift'
     | 'refinery'
     | 'agreement'
     | 'sale'
@@ -101,6 +102,7 @@ export interface Offer {
 }
 export type Category =
   | 'event'
+  | 'gift'
   | 'contract'
   | 'refinery'
   | 'survey'
@@ -183,6 +185,7 @@ export interface Frame {
 export interface Report {
   places?: Record<string, number>
   reason: 'bank' | 'solvent' | 'rounds' | 'minutes' | 'worth' | 'production'
+  teams?: { members: string[]; worth: number; producing: number; place: number }[]
   winners: string[]
   history: Frame[]
 }
@@ -201,6 +204,9 @@ export interface Snapshot {
   config?: GameConfig
   plotCount?: number
   terrain?: number
+  planUntil?: number
+  planPausedAt?: number
+  giftTurn?: number
   round?: number
   endsAt?: number
   modifiers?: Modifier[]
@@ -245,6 +251,7 @@ export interface Snapshot {
 }
 export type Action =
   | { type: 'maxBid'; amount: number }
+  | { type: 'gift'; recipient: string; amount: number }
   | { type: 'refine'; plot: number }
   | { type: 'proposeRate'; from: number; to: number; price: number }
   | { type: 'counterRate'; price: number }
