@@ -34,9 +34,12 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
   store.close()
   const code = game.code
   // Reorder only this disposable save, keeping the complete real deck.
-  const i = game.deck.findIndex((card) => card.event === 'boom')
-  expect(i).toBeGreaterThanOrEqual(0)
-  ;[game.deck[0], game.deck[i]] = [game.deck[i], game.deck[0]]
+  const sequence = ['boom', 'crash', 'shortage', 'moratorium', 'rebate']
+  sequence.forEach((id, index) => {
+    const i = game.deck.findIndex((card) => card.event === id)
+    expect(i).toBeGreaterThanOrEqual(0)
+    ;[game.deck[index], game.deck[i]] = [game.deck[i], game.deck[index]]
+  })
   game.turn = 1
   game.active = actor
   game.phase = 'draw'
@@ -102,6 +105,16 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await page.reload()
     await expect(card).toContainText('Oil boom')
     await capture('wildcat-phone')
+    for (const id of sequence.slice(0, -1)) {
+      await expect(card).toHaveAttribute('data-event', id)
+      await expect(card).toContainText('Draw again')
+      if (process.env.CAPTURE_DIR)
+        await card.screenshot({ path: process.env.CAPTURE_DIR + '/' + id + '.png' })
+      await page.getByTestId('continue').tap()
+      await page.getByTestId('draw').tap()
+    }
+    await expect(card).toContainText('Tax rebate')
+    await expect(card).not.toContainText('Draw again')
     await page.getByTestId('continue').tap()
     await expect(page.getByTestId('end')).toBeEnabled()
     await page.getByTestId('phone-company').tap()

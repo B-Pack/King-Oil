@@ -38,7 +38,9 @@ With maximum bidding enabled, the current bidder can authorize a private limit f
 
 ## Experimental events
 
-Events replace the normal card sequence and grant no land purchase. Hosts choose the enabled cards and their values in Oil Tycoon or Sandbox. A circuit lasts the next number of turns equal to the solvent seat count when the card is drawn. Drawing a duplicate effect on the same target refreshes it.
+Oil boom, oil market crash, regional oil shortage and drilling moratorium apply immediately. After the active player presses Continue, that player draws another Wildcat. These shared effects can chain. The same turn, fixed deadline and obligations remain in force. The next ordinary card determines drilling and purchase permissions. Company events and Fire still replace the regular draw, even when a particular company owes nothing.
+
+A circuit includes the current turn and one turn per other solvent company at draw time. In a four-company game, a boom drawn on turn 5 applies through turn 8. A duplicate effect on the same target refreshes it. Existing effects in saved games keep their recorded expiry.
 
 | Event | Settlement |
 | --- | --- |

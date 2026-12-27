@@ -1,5 +1,6 @@
 import { handoff, takeSeat } from './handoff'
 import {
+  drawsAgain,
   rosterTeams,
   teamNumber,
   boardFor,
@@ -313,7 +314,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   function afterCard(p: Player) {
     if (!game.bank) return finish(game, 'bank')
     if (game.card?.kind === 'event') {
-      game.phase = game.debt ? 'debt' : 'end'
+      if (game.debt) game.phase = 'debt'
+      else if (drawsAgain(game.card.event)) {
+        game.card = null
+        game.phase = 'draw'
+        say(p.name + ' draws again this turn.')
+      } else game.phase = 'end'
     } else if (game.card?.kind === 'fire') {
       if (production(game, p)) game.phase = 'fire'
       else {

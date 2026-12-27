@@ -176,7 +176,7 @@ function chapters(room: Snapshot | null) {
     )
   if (events.length)
     current[4].text.push(
-      'Experimental events replace the ordinary turn. Check the stated duration and target. Resolve any debt before ending your turn.',
+      'Global and regional events marked Draw again take effect immediately. Press Continue and draw another Wildcat this turn. Company events replace your normal draw. Settle any debt before ending your turn.',
       ...events,
     )
   current[7].text.unshift(

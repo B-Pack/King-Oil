@@ -6,6 +6,7 @@ import {
   boardFor,
   canPipe,
   drillPrice,
+  drawsAgain,
   eventRegistry,
   gamePlan,
   noSiteFee,
@@ -155,9 +156,11 @@ export function lessons(room: Snapshot | null): Lesson[] {
       text: [
         scope + ' · ' + copies.length + ' of ' + cards.length + ' cards' + (amount ? ' · ' + amount : ''),
         e.description + ' ' + duration,
-        'Review the result and press Continue. Settle any debt. This card allows no drilling or land purchase.',
+        drawsAgain(e.id)
+          ? 'Press Continue, then draw another Wildcat on this turn. The effect starts now. Another shared event grants another draw.'
+          : 'Review the result and press Continue. Settle any debt. This card allows no drilling or land purchase.',
       ],
-      tip: eventAdvice[e.id],
+      tip: (drawsAgain(e.id) ? 'Draw again after Continue. ' : '') + eventAdvice[e.id],
     })
   }
   const add = (id: string, title: string, rule: string, tip: string) =>
@@ -291,7 +294,8 @@ export function guideData(room: Snapshot | null) {
           ? ' · ' + (e.unit.startsWith('$') ? money(v.value) + e.unit.slice(1) : v.value + e.unit)
           : '') +
         '. ' +
-        e.description
+        e.description +
+        (drawsAgain(e.id) ? ' Draw again this turn.' : '')
       )
     })
   const { sites, plots } = boardFor(plan)
@@ -432,7 +436,7 @@ export function guideData(room: Snapshot | null) {
       'Pay bills → draw → collect → declare → drill' +
         (land ? ' → optional land.' : '.') +
         (cards.some((c) => c.kind === 'fire') ? ' Fire replaces the normal sequence.' : '') +
-        (events.length ? ' Events replace the normal sequence.' : ''),
+        (events.length ? ' Follow each event’s instructions. Cards marked Draw again keep your turn.' : ''),
     ],
     [
       1,
