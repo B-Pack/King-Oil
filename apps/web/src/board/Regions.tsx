@@ -10,7 +10,7 @@ function subscribe(fn: () => void) {
   return () => { listeners.delete(fn) }
 }
 export function useRegions() {
-  return useSyncExternalStore(subscribe, () => visible)
+  return useSyncExternalStore(subscribe, () => visible, () => false)
 }
 export const regionInk = (plot: number) =>
   ['#134d49', '#8c3622', '#3f3677', '#174684', '#6c3810'][regionOf(plot) % 5]

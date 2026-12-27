@@ -1,3 +1,4 @@
+import { lineForecast } from './forecast'
 import { Infrastructure } from './Infrastructure'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -108,24 +109,17 @@ export function Commitments({ room, me }: Panel) {
 
 export function LinePreview({ room, me, from, to }: Panel & { from: number; to: number }) {
   const [extra, setExtra] = useState(0)
-  const before = routes(room)
-  const after = routes({ ...room, pipes: [...room.pipes, { id: 'preview', from, to }] })
-  const old = before.find(r => r.from === from && r.to === to)
-  const line = after.find(r => r.from === from && r.to === to)
-  if (!line) return null
-  const unused = boardFor(room).sites.filter(s => s.plot === to && !room.strikes.some(hit => hit.siteId === s.id)).length
-  const gain = line.amount - (old?.amount ?? 0)
-  const projected = gain + extra * (line.rate - (old?.rate ?? 0))
-  const income = after.reduce((sum,r) => sum + (r.source === me.id ? r.amount : 0), 0)
-  const bills = after.reduce((sum,r) => sum + (r.target === me.id ? r.amount : 0), 0)
+  const forecast = lineForecast(room, me.id, from, to, extra)
+  if (!forecast) return null
+  const { old, unused, projected, income, bills, added } = forecast
   return (
     <div className="ko-forecast" data-testid="line-preview">
       <b>After building · all your routes</b>
       <div>Receive {money(income)} · Pay {money(bills)} · Net {signed(income-bills)}</div>
       <small>Per cycle at current production. Each company pays on its own turn.</small>
       {old?.contracted && <strong>Adding a line cancels the current rate agreement.</strong>}
-      {unused > 0 && <label>What if plot {to} adds {extra} producing wells?
-        <input type="range" min={0} max={unused} step={1} value={extra}
+      {unused > 0 && <label>What if plot {to} adds {added} producing {added === 1 ? 'well' : 'wells'}?
+        <input type="range" min={0} max={unused} step={1} value={added}
           aria-label="Extra producing wells" onChange={e => setExtra(Number(e.target.value))} />
       </label>}
       <div data-testid="line-impact">Extra per payment · {signed(projected)}</div>
