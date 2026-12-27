@@ -57,8 +57,12 @@ When planning is enabled, a player can queue up to six proposed purchases, drill
 
 Oil Tycoon and Sandbox allow the optional v1 setting `portfolios`. It defaults to off, including for imports without this field. Enabling it adds **All properties** to private trades when the seller owns two or more plots. The toggle is independent of the experimental deck. See [settlement rules](EXPANDED_ENGINE.md).
 
+## Experimental infrastructure
+
+The optional v1 booleans `agreements` and `refineries` are independent of events and each other. Only Oil Tycoon and Sandbox accept enabled values. Missing values leave the features disabled for existing saves and imports. See [pipeline terms and regional coverage](EXPANDED_ENGINE.md#pipeline-agreements-and-regional-refineries).
+
 ## Planned modules
 
-The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Negotiated royalties need accepted bilateral terms and settlement on ownership change. Refineries need regional assets and rules for connected benefits. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
+The planned feature registry lists dependencies separately from the accepted settings. A v1 import cannot enable them. Teams require individual ledgers, voluntary paired transfers, shared objectives and combined valuation. Simultaneous turns need private plans, conflict resolution, execution, financial settlement and round advancement. None of these features is available for play.
 
 [Server-only proposals](../packages/engine/src/extensions.ts) define separate terms for these changes and the five simultaneous phases. The equal-team layout and combined score helpers are for offline design checks only. Neither they nor the type definitions authorize a command or expose aggregate balances to a browser. Tests reject every planned flag and team victory in v1.

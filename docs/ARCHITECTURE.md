@@ -95,3 +95,9 @@ The existing SQLite database keeps social data separate from gameplay. Authentic
 **Installation and offline use.** Vite generates a versioned service worker with an exact list of static assets and a cache namespace per app scope. HTML uses the network first. The fallback marks the document so the public site can display the rulebook on a disconnected network. Requests with credentials in authorization headers, API data, query strings, and sockets are outside the asset list. The separate offline package runs the same game server on loopback port 3074. Only the web build is served. The Node bundle and database stay outside its static root.
 
 **Staged upgrades.** The existing provider capability response advertises shared play. A client pointed at a separate API waits for that flag before exposing the new game type or sending personality fields. A bundled same-origin client expects its accompanying server.
+
+## Experimental infrastructure
+
+The v0.6.4 server reuses the private offer channel, including shared-device handoff, for a proposed source plot, destination plot and fee. Explicit rate reply commands prevent an old single-plot acceptance from settling the wrong type of offer. The accepted route and line count become public. Existing charge snapshots keep their original amounts. Ownership changes, line count changes and insolvency invalidate affected terms.
+
+Refinery sites persist as plot IDs. Shared map functions compute service areas from actual pipeline connections. The server adds the non-stacking bonus to the existing royalty award before the finite bank settles it. Clients project coverage using the same public board data. Replay deltas carry the refinery list when plants open or close.
