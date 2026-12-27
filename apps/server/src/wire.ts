@@ -156,6 +156,7 @@ export function snapshot(
     round: game.round,
     planUntil: game.planUntil,
     planPausedAt: game.planPausedAt,
+    waivedTurn: game.waivedTurn,
     giftTurn: game.giftTurn,
     endsAt: game.endsAt,
     modifiers: game.modifiers,

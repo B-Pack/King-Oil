@@ -1,5 +1,5 @@
 import { Highlands } from '../board/Highlands'
-import { colours, normalize, owner, pipeSegment, boardFor, type Point } from '@king/config'
+import { suspended, colours, normalize, owner, pipeSegment, boardFor, type Point } from '@king/config'
 import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
 import { useId, type KeyboardEvent } from 'react'
 import { marks, inkOn } from '../PlayerKey'
@@ -57,7 +57,7 @@ function button(label: string, selected: boolean, onClick: () => void) {
 }
 
 interface MapProps {
-  room: Pick<Snapshot, 'plants' | 'pipes' | 'closed' | 'plotCount'> & {
+  room: Pick<Snapshot, 'modifiers' | 'plants' | 'pipes' | 'closed' | 'plotCount'> & {
     seats: (Pick<Seat, 'id' | 'colour' | 'plots'> & Partial<Pick<Seat, 'name'>>)[]
     strikes: NonNullable<BoardChange['strikes']>
   }
@@ -103,6 +103,13 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
   const strikes = new Map(room.strikes.map((s) => [s.siteId, s]))
   return (
     <>
+      {holes.some(
+        (s) => suspended(room, s.region) && !strikes.has(s.id) && !room.closed.includes(s.plot),
+      ) && (
+        <small>
+          ⊘ Drilling suspended · If all your unused sites are blocked, skip drilling without a fine.
+        </small>
+      )}
       {finder && <Finder room={room} search={search} change={change} plan={plan} />}
       <svg
         className="ph-map"
@@ -245,6 +252,21 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
           )}
           {holes.map((s, i) => {
             const strike = strikes.get(s.id)
+            if (!strike && suspended(room, s.region) && !room.closed.includes(s.plot))
+              return (
+                <g
+                  key={s.id}
+                  data-testid={'suspended-' + s.id}
+                  transform={`translate(${s.x},${s.y}) scale(${close ? 1 : 0.68})`}
+                  pointerEvents="none"
+                >
+                  <title>
+                    Site {s.id} · Drilling suspended in region {(s.region ?? 0) + 1}
+                  </title>
+                  <circle r="12" fill="#923519" stroke="#fff0cc" strokeWidth="2" />
+                  <path d="M-7 7L7 -7" stroke="#fff0cc" strokeWidth="3" />
+                </g>
+              )
             const active = target?.siteId === s.id || !!highlight?.includes(s.id)
             const holder = strike && owner(room, s.plot)
             const color = holder ? colours[holder.colour] : '#204132'

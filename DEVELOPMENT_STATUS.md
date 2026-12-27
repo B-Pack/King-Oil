@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.8 · Regional suspensions and team decisions
+
+Verified the existing moratorium waiver on both regular turns and fixed timeouts. Affected players retain their normal purchase permission until turn expiry. Added explicit waiver status, card text, map markers and separate suspended-site counts. Team bots pass behind teammates at auctions, avoid charging teammates with new lines and may provide limited support when transfers and public balances are enabled.
+
+Verified 241 tests, lint, type checking, build, two Chromium scenarios, map calibration, disc simulation and ten seeded twelve-company games. The browser check covered phone markers on a twelve-company table. Follow up with physical 3D device review and human team balance testing. See [team decisions](docs/BALANCE.md#team-decisions--v068).
+
 ## v0.6.7 · Shared Wildcat redraws
 
 Built on the merged v0.6.6 map settings release. Oil boom, oil market crash, regional oil shortage and drilling moratorium keep the active company on the same turn. Continue releases each reveal, then the player draws again. Shared effects can chain and the fixed turn timer does not restart. A circuit includes this turn so the drawing company gets one opportunity under the effect. Previously saved modifier deadlines remain intact. Company-only events and Fire retain their previous rules.

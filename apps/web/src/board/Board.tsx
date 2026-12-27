@@ -1,7 +1,7 @@
 import { Highlands } from './Highlands'
 import { useMemo, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { boardFor, owner, colours } from '@king/config'
+import { suspended, boardFor, owner, colours } from '@king/config'
 import { Finder, overview, matches, useSearch, type Search } from './Finder'
 import { Expansion, FieldGuide } from './Expansion'
 import { inkOn, marks } from '../PlayerKey'
@@ -115,9 +115,17 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
           onClick={() => pick(plot)}
         />
       ))}
-      {sites.map(({ id, plot, x, y }) => {
+      {sites.map(({ id, plot, x, y, region }) => {
         if (room?.closed.includes(plot)) return null
         const piece = marked.get(id)
+        if (room && !piece && suspended(room, region))
+          return (
+            <g key={id} transform={`translate(${x} ${y})`} onClick={() => pick(plot)}>
+              <title>Drilling suspended</title>
+              <circle r="9" fill="#923519" stroke="#fff0cc" strokeWidth="2" />
+              <path d="M-5 5L5 -5" stroke="#fff0cc" strokeWidth="3" />
+            </g>
+          )
         const fire = room?.hold?.kind === 'fire' && room.hold.sites?.includes(id)
         return (
           <g key={id} transform={`translate(${x} ${y})`} onClick={() => pick(plot, id)}>
@@ -213,7 +221,9 @@ export default function Board(props: BoardProps) {
               <DiscWindow started={started} reduced={props.reduced || !lobby} />
             </>
           )}
-          {props.room && expanded && <FieldGuide room={props.room} search={search} focus={target?.plot} />}
+          {props.room && (expanded || props.room.modifiers?.some((m) => m.id === 'moratorium')) && (
+            <FieldGuide room={props.room} search={search} focus={target?.plot} />
+          )}
           {props.room && (
             <Pieces
               room={props.room}

@@ -1,4 +1,5 @@
 import {
+  teamNumber,
   bidStep,
   contractDiscount,
   refineryPrice,
@@ -62,6 +63,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     !me?.bot ||
     me.eliminated ||
     me.cash === null ||
+    room.planUntil ||
     room.paused ||
     phase === 'lobby' ||
     phase === 'finished'
@@ -74,6 +76,8 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   const { plots } = board
   const neighbors = bordersOf(board)
   const { cash, plots: owned } = me
+  const team = teamNumber(room, seatId)
+  const teammate = (id?: string | null) => !!team && !!id && id !== seatId && teamNumber(room, id) === team
   const easy = me.bot === 'easy'
   const hard = me.bot === 'hard'
   const aggressive = me.personality === 'aggressive'
@@ -193,6 +197,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (auction) {
     if (auction.bidder && auction.bidder !== seatId) return null
     if (auction.pausedAt !== null || auction.leader === seatId || auction.passed.includes(seatId)) return null
+    if (teammate(auction.leader)) return { type: 'pass' }
     const amount = auction.bid + bidStep
     const limit = valuation(auction.lots[auction.index], seatId)
     return amount <= (easy ? limit / 2 : limit) ? { type: 'bid', amount } : { type: 'pass' }
@@ -200,7 +205,30 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
 
   if (phase === 'fine') return { type: 'payFine' }
   if (phase === 'debt' && room.debt) return cash >= room.debt.amount ? { type: 'pay' } : { type: 'bankrupt' }
-  if (phase === 'draw') return { type: 'draw' }
+  if (phase === 'draw') {
+    // Only react to visible shortfalls. Preserve two worst-case drills and all known bills.
+    if (team && room.config?.teamGifts && room.publicCash && room.giftTurn !== room.turn) {
+      const spare = cash - Math.max(reserve(), 2 * maxBill + bills(lines))
+      let need = 0
+      let recipient = ''
+      for (const seat of room.seats) {
+        if (!teammate(seat.id) || seat.eliminated || seat.cash === null) continue
+        const due = lines.reduce((sum, r) => sum + (r.target === seat.id ? r.amount : 0), 0)
+        const shortfall = due + maxBill - seat.cash
+        if (shortfall > need) {
+          need = shortfall
+          recipient = seat.id
+        }
+      }
+      const amount = Math.min(
+        maxBill,
+        Math.ceil(need / bidStep) * bidStep,
+        Math.floor(spare / bidStep) * bidStep,
+      )
+      if (recipient && amount > 0) return { type: 'gift', recipient, amount }
+    }
+    return { type: 'draw' }
+  }
 
   const perWell = (plot: number) => lines.reduce((n, r) => n + (r.to === plot ? r.rate : 0), 0)
   if (phase === 'fire') {
@@ -326,7 +354,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     if (cash >= pipePrice + reserve() + (hard ? maxBill * 2 : 0)) {
       const options = owned.flatMap((from) =>
         neighbors[from - 1]
-          .filter((to) => canPipe(room, from, to) && wells(room, to) > 0)
+          .filter((to) => canPipe(room, from, to) && wells(room, to) > 0 && !teammate(owner(room, to)?.id))
           .map((to) => ({ from, to })),
       )
       if (options.length) {

@@ -354,3 +354,60 @@ it('values the entire portfolio while protecting the computer cash reserve', () 
   room.seats[0].cash = 9000
   expect(choose(room)).toEqual({ type: 'cancelOffer' })
 })
+
+function teammates() {
+  const room = table('draw')
+  room.config = { ...presetConfig('tycoon'), teamSize: 2, teamGifts: true }
+  room.seats.push(
+    { ...room.seats[1], id: 'mate', colour: 'yellow', plots: [4] },
+    { ...room.seats[1], id: 'rival', colour: 'white', plots: [5] },
+  )
+  return room
+}
+
+it('offers limited aid from surplus once, only for public teammate shortfalls', () => {
+  const room = teammates()
+  expect(choose(room)).toEqual({ type: 'draw' })
+  room.publicCash = true
+  room.seats[2].cash = 2250
+  expect(choose(room)).toEqual({ type: 'gift', recipient: 'mate', amount: 4000 })
+  room.seats[0].cash = 13000
+  expect(choose(room)).toEqual({ type: 'gift', recipient: 'mate', amount: 1000 })
+  room.seats[0].cash = 12000
+  expect(choose(room)).toEqual({ type: 'draw' })
+  room.seats[0].cash = 68000
+  room.giftTurn = room.turn
+  expect(choose(room)).toEqual({ type: 'draw' })
+  delete room.giftTurn
+  room.config!.teamGifts = false
+  expect(choose(room)).toEqual({ type: 'draw' })
+  room.planUntil = 100
+  expect(choose(room)).toBeNull()
+})
+it('passes when a teammate leads the auction and competes against rivals', () => {
+  const room = teammates()
+  room.phase = 'auction'
+  room.auction = {
+    lots: [3],
+    index: 0,
+    bid: 500,
+    leader: 'mate',
+    deadline: 30000,
+    pausedAt: null,
+    passed: [],
+  }
+  expect(choose(room)).toEqual({ type: 'pass' })
+  room.auction.leader = 'rival'
+  expect(choose(room)).toEqual({ type: 'bid', amount: 1000 })
+})
+
+it('avoids charging a teammate even when the route would pay', () => {
+  const room = teammates()
+  room.phase = 'end'
+  produce(room, 1, 5)
+  produce(room, 2, 3)
+  expect(choose(room)).toEqual({ type: 'pipe', from: 1, to: 2 })
+  room.seats[1].plots = []
+  room.seats[2].plots.push(2)
+  expect(choose(room)).toEqual({ type: 'end' })
+})

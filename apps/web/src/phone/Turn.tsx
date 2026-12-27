@@ -399,7 +399,11 @@ export function Selector({ room, me, act, preview, disabled, trade, in3D }: Tabl
               <small>
                 {buying
                   ? selected
-                    ? counts(room, selected.plot).open + ' sites · ' + money(price)
+                    ? (counts(room, selected.plot).blocked
+                        ? 'Drilling suspended'
+                        : counts(room, selected.plot).open + ' sites') +
+                      ' · ' +
+                      money(price)
                     : optional
                       ? 'One property allowed'
                       : 'Highest unique price goes first'
