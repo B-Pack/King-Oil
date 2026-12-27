@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 · Solo game closure
+
+- Choose Settings → End solo game and confirm to discard an unfinished solo save on every connected device without scoring it. Back to home still saves progress.
+- Call server deployment directly after publishing the verified image and check the public version as well as health.
+
 ## 0.6.1 · Mountain fields
 
 - New 12-company tables gain irregular properties and a raised green perimeter, with matching 2D maps and replay support.

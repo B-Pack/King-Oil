@@ -148,6 +148,27 @@ socket.on('transferred', () => {
   leave()
   warn('Your seat was moved to another device.')
 })
+socket.on('soloEnded', (code) => {
+  if (state().room?.code !== code) return
+  if (saved()?.code === code) localStorage.removeItem(savedKey)
+  leave()
+})
+export async function endSolo() {
+  const room = state().room
+  if (!room?.solo || !socket.connected) return warn('Reconnect to your solo game first.')
+  if (
+    !window.confirm(
+      'End this solo game permanently? Your save will be deleted. No win or loss will be recorded.',
+    )
+  )
+    return
+  try {
+    const result = await socket.timeout(5000).emitWithAck('endSolo', room.code)
+    if (!result.ok) warn(result.error)
+  } catch {
+    warn('Unable to confirm the game ended. Check your connection.')
+  }
+}
 socket.on('removed', () => {
   if (watching) {
     leave()

@@ -1,5 +1,11 @@
 # Development status
 
+## Solo closure and release automation · v0.6.2
+
+Verified v0.6.1 on Pages and the live API. The manual VPS deployment succeeded but its runner health probe failed. Version bumps now dispatch tag checks and call deployment directly after manifest verification. The VPS can independently verify the same public endpoints. Test this path on the next merged release and publish Pages separately.
+
+Settings offers permanent deletion only for unfinished solo games. The server checks the authenticated seat, removes the room and dependent credentials, cancels pending work and evicts all tabs. No standings are recorded. Browser coverage checks cancellation, confirmation and local save removal. Server tests cover a second connection and rejected host requests.
+
 ## Twelve-player mountain board · v0.6.1 local review
 
 Branch `twelve-player-fields` follows `07b3886`. No deployment, tag or infrastructure changes. The cap stays at 12. New tables with exactly 12 seated humans and computers combined use the [mountain layout](docs/EXPANDED_BOARD.md), except a manual 18-plot game. Older saves retain their routes. The public terrain number travels with snapshots and replays. Hidden geology stays on the server.

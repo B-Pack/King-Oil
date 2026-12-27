@@ -104,6 +104,22 @@ export class Store {
     this.db.close()
   }
 
+  endSolo(code: string, actor: string) {
+    return this.transaction(() => {
+      const { game } = this.load(code)
+      if (
+        !game.solo ||
+        game.passPlay ||
+        game.report ||
+        game.phase === 'finished' ||
+        !game.seats.some((seat) => seat.id === actor && !seat.bot)
+      )
+        throw new RuleError('Only the solo player can end an unfinished solo game.')
+      this.db.prepare('DELETE FROM rooms WHERE code = ?').run(code)
+      return game.revision
+    })
+  }
+
   expire() {
     return this.db
       .prepare('DELETE FROM rooms WHERE touched < ? RETURNING code')

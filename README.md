@@ -1,4 +1,4 @@
-# King Oil · v0.6.1 local review
+# King Oil · v0.6.2 local review
 
 Use **Game options** before creating a table. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -7,6 +7,8 @@ Use **Game options** before creating a table. **Classic** keeps the original 2�
 - The same server runs every mode. SQLite saves private state, disc positions, transactions and pending decisions. See the [configuration and inventory](docs/EXPANSION.md), [expanded rules](docs/EXPANDED_ENGINE.md), [balance tests](docs/BALANCE.md) and [status](DEVELOPMENT_STATUS.md).
 
 ## Playing together
+
+In solo play, **Settings → Back to home** keeps your save. **Settings → End solo game** asks for confirmation and permanently discards the unfinished game without recording a result.
 
 - **Pass & play** starts a guest game for two people up to the configured capacity on one device. Hand it to the person named on the screen. Only that seat’s balance, ledger and private offers are revealed after **I’m ready**. The auction timer starts on acceptance.
 - Choose each computer’s **personality** independently from its difficulty, in solo setup or in a hosted lobby. Classic keeps the familiar behavior, Aggressive drills more and bids higher, Conservative protects cash and Strategic looks for pipeline opportunities.

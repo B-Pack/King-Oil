@@ -1418,3 +1418,17 @@ it('honors a solo pause in flight across a fast computer action only', async () 
   expect((await human.command('older-pause', revision, pause)).ok).toBe(false)
   expect(human.room.paused).toBe(false)
 })
+
+it('ends an unfinished solo save across devices without closing a hosted table', async () => {
+  const player = await enter(solo)
+  const code = player.room.code
+  const resume = { type: 'resume', code, token: player.token } as const
+  const other = await enter(resume)
+  const host = await enter({ type: 'create', publicCash: false })
+  expect((await host.socket.emitWithAck('endSolo', code)).ok).toBe(false)
+  expect((await host.socket.emitWithAck('endSolo', host.room.code)).ok).toBe(false)
+  const ended = new Promise<string>((resolve) => other.socket.once('soloEnded', resolve))
+  expect((await player.socket.emitWithAck('endSolo', code)).ok).toBe(true)
+  expect(await ended).toBe(code)
+  expect((await client().emitWithAck('access', resume)).ok).toBe(false)
+})

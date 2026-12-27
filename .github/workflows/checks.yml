@@ -28,32 +28,33 @@ jobs:
         env:
           KING_OIL_VERSION: 0.0.0-review
 
-  # One release only. Never move a tag or publish an unmerged PR head.
-  release-061:
+  # Only release a changed, matching server version after main passes.
+  release-version:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'B-Pack/King-Oil'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
-      pull-requests: read
       actions: write
     steps:
-      - name: Tag the tested merge of PR 10 and start its server build
+      - name: Tag tested main version bumps and start the server build
         env:
+          BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          merged=$(gh api "$repo/pulls/10" --jq 'select(.merged and .base.ref == "main") | .merge_commit_sha')
-          if [[ "$merged" != "$GITHUB_SHA" ]]; then
-            echo "Skipping unrelated main commit"
-            exit 0
-          fi
-          version=$(gh api "$repo/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
-          [[ "$version" == 0.6.1 ]]
-          tag=server-v0.6.1
-          existing=$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[] | select(.ref == "refs/tags/server-v0.6.1") | .object.sha')
+          version_at() {
+            gh api "$repo/contents/$1?ref=$2" --jq .content | base64 -d | jq -er .version
+          }
+          version=$(version_at package.json "$GITHUB_SHA")
+          previous=$(version_at package.json "$BEFORE")
+          if [[ "$previous" == "$version" ]]; then exit 0; fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+          [[ "$(version_at apps/server/package.json "$GITHUB_SHA")" == "$version" ]]
+          tag="server-v$version"
+          existing=$(gh api "$repo/git/matching-refs/tags/$tag" | jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .object.sha')
           if [[ -z "$existing" ]]; then
             gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
           fi
@@ -128,3 +129,11 @@ jobs:
           docker buildx imagetools inspect "$ref" --raw | jq -e '
             [.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
           docker buildx imagetools inspect "$ref" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy-release:
+    needs: manifest
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets:
+      COBBLE_CODEX_SSH_KEY: ${{ secrets.COBBLE_CODEX_SSH_KEY }}
