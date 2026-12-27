@@ -73,10 +73,12 @@ export function costPrompt(room: Snapshot, action: Action, seat: string) {
       return 'Bid ' + money(action.amount) + ' on this property?'
     case 'survey':
       return cost('Survey plot ' + action.plot, room.config?.surveyPrice ?? 0)
+    case 'acceptPortfolio':
     case 'accept':
       if (room.offer)
         return cost(
-          (room.offer.buyer === seat ? 'Buy' : 'Sell') + ' plot ' + room.offer.plot,
+          (room.offer.buyer === seat ? 'Buy' : 'Sell') +
+            (room.offer.plots ? ' all ' + room.offer.plots.length + ' plots' : ' plot ' + room.offer.plot),
           room.offer.price,
         )
   }
@@ -133,6 +135,9 @@ export function guideData(room: Snapshot | null) {
       : '',
     c.market && cards.some((v) => v.event === 'boom' || v.event === 'crash' || v.event === 'shortage')
       ? 'Market events change production royalties. Regional changes apply to wells in that region only.'
+      : '',
+    c.portfolios
+      ? 'In Private trade choose All properties to buy or sell the entire portfolio for one price. Wells and outgoing lines follow the land. Lines between plots with the same owner go idle. The seller stays in play and may face the no-site fine. Counteroffers change only the total price.'
       : '',
     c.planning
       ? 'Prepare private actions on your device while waiting. Confirm each action on your turn. The server checks the current card, ownership and funds.'

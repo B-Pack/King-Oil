@@ -187,6 +187,7 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
+      {config.portfolios && <p>Whole portfolios · one negotiated price for all holdings</p>}
       {config.planning && <p>Private planning enabled. Each action needs confirmation.</p>}
       {config.surveys && <p>Private surveys · {money(config.surveyPrice)} per property</p>}
       <p>{victoryLabel(config)}</p>
@@ -369,6 +370,17 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
   }
   return (
     <>
+      <Toggle
+        label="Portfolio acquisitions"
+        checked={!!c.portfolios}
+        onChange={(portfolios) => set({ portfolios })}
+      />
+      {c.portfolios && (
+        <p>
+          Private trades can include every plot, well and outgoing pipeline. Selling all land leaves the
+          company in play without drilling sites.
+        </p>
+      )}
       <Toggle label="Dynamic market events" checked={c.market} onChange={(v) => feature('market', v)} />
       <Toggle label="Geological surveys" checked={c.surveys} onChange={(v) => feature('surveys', v)} />
       {c.surveys && (

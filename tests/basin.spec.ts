@@ -18,7 +18,10 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     colour: 'red',
     publicCash: false,
     bots: Array(11).fill('medium'),
-    setup: { config: { ...presetConfig('tycoon'), assistance: 'experienced' }, seed: 'summit' },
+    setup: {
+      config: { ...presetConfig('tycoon'), portfolios: true, assistance: 'experienced' },
+      seed: 'summit',
+    },
   })
   store.close()
   const code = game.code
@@ -31,6 +34,7 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
   game.phase = 'draw'
   game.hold = null
   game.seats.forEach((s, i) => (s.plots = [1 + i * 4]))
+  game.seats[1].plots.push(6)
   const db = new DatabaseSync(path)
   db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), code)
   db.close()
@@ -73,6 +77,15 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await capture('wildcat-phone')
     await page.getByTestId('continue').tap()
     await expect(page.getByTestId('end')).toBeEnabled()
+    await page.getByTestId('phone-properties').tap()
+    await page.getByTestId('trade-buy').tap()
+    await page.getByTestId('trade-plot').selectOption('0')
+    await expect(page.getByTestId('offer')).toContainText('all 2 plots')
+    await page.getByTestId('trade-price').fill('60000')
+    await capture('portfolio-phone')
+    await page.getByTestId('offer').tap()
+    await expect(page.getByText(/bought the portfolio of plots 5, 6/).first()).toBeVisible()
+    await page.getByTestId('continue').tap()
     await page.getByLabel('Settings', { exact: true }).first().tap()
     page.once('dialog', (dialog) => dialog.dismiss())
     await page.getByTestId('end-solo').tap()

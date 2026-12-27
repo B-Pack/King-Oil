@@ -37,7 +37,11 @@ export function Calculation({
   )
 }
 
-export function FlowSummary({ room, me, transfer }: Panel & { transfer?: { plot: number; buyer: string } }) {
+export function FlowSummary({
+  room,
+  me,
+  transfer,
+}: Panel & { transfer?: { plot: number; plots?: number[]; buyer: string } }) {
   const lines = routes(room, transfer).filter((r) => r.source === me.id || r.target === me.id)
   const income = lines.reduce((sum, r) => sum + (r.source === me.id ? r.amount : 0), 0)
   const expenses = lines.reduce((sum, r) => sum + (r.target === me.id ? r.amount : 0), 0)
