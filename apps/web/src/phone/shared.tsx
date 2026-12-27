@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Bot } from 'lucide-react'
-import { suspended, bands, colours, fireLoss, boardFor, plotOfSite, wells } from '@king/config'
+import { regionalDraw, suspended, bands, colours, fireLoss, boardFor, plotOfSite, wells } from '@king/config'
 import type { Action, Auction, Difficulty, Seat, Snapshot, Strike } from '@king/protocol'
 import type { ScreenProps } from '../contract'
 import { marks as symbols } from '../PlayerKey'
@@ -43,6 +43,7 @@ export const watchingPhase: Record<Snapshot['phase'], string> = {
 }
 // A fire card addresses its owner directly. Other seats see who must act.
 export function watchingEvent(room: Snapshot, active: Seat) {
+  if (regionalDraw(room)) return active.name + ' drew a regional Wildcat.'
   if (room.card?.kind === 'fire' && (room.hold?.kind === 'card' || (!room.hold && room.phase === 'fire'))) {
     const loss = fireLoss(wellCount(room, active))
     if (loss) return active.name + ' must cap ' + loss + (loss === 1 ? ' well.' : ' wells.')

@@ -32,3 +32,28 @@
 .tv-panel .table-status {
   margin: 0.4em 0;
 }
+
+.region-notice {
+  display: grid;
+  gap: 4px;
+  background: #faf0d3;
+  color: #173e32;
+  border-left: 4px solid #ac6922;
+  padding: 10px 12px;
+  text-align: left;
+  font:
+    500 14px/1.32 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.region-notice strong {
+  color: #824212;
+}
+.region-brief {
+  flex: none;
+  font-size: 12px;
+  gap: 1px;
+  padding: 5px 12px;
+  max-height: 18dvh;
+  overflow: auto;
+}

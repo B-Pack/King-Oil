@@ -1,5 +1,11 @@
 # Development status
 
+## Regional Wildcat explanations · local review
+
+Built on the merged v0.6.8 release. Added a shared description for shortage and moratorium, targeted notices for affected owners, activity history and shading based on numbered regions. The draw notice clears on Continue. Board shading clears when the modifier expires. No changes to settlement, duration, stacking or the version number.
+
+Verified 246 tests, lint, strict TypeScript, production web build and unchanged map calibration. All 20 existing Playwright scenarios passed, plus the new three-controller scenario run separately. The new test covers a 12-company game with plot 27 as the first holding and verifies the affected player's Bank tab stays open. Screenshots are outside the repository. Next, review readability on physical phones. No publication or deployment.
+
 ## v0.6.8 · Regional suspensions and team decisions
 
 Verified the existing moratorium waiver on both regular turns and fixed timeouts. Affected players retain their normal purchase permission until turn expiry. Added explicit waiver status, card text, map markers and separate suspended-site counts. Team bots pass behind teammates at auctions, avoid charging teammates with new lines and may provide limited support when transfers and public balances are enabled.

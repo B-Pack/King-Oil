@@ -1,8 +1,7 @@
-import { drawsAgain, eventRegistry, openSites, plots, wells } from '@king/config'
+import { drawsAgain, eventRegistry, openSites, regionOf, regionalText, wells } from '@king/config'
 import type { Card, Debt, Modifier } from '@king/protocol'
 import { bank, check, money, type Context, type Game, type Player } from './state'
 
-const regionOf = (plot: number) => Math.floor((plot - 1) / plots.length)
 const market = ['boom', 'crash', 'shortage']
 
 // Apply percentages by field so that regional and global events can coexist.
@@ -101,7 +100,10 @@ export function resolveEvent(
   )
   game.modifiers.push(effect)
   if (id === 'technology') return label + p.name + ' saves up to ' + money(value) + ' on the next drill.'
-  const region = effect.region === undefined ? 'All regions' : 'Region ' + (effect.region + 1)
+  const notice = regionalText(effect, game.plotCount, p)
+  if (notice)
+    return [notice.headline + '.', notice.range + '.', notice.why, notice.scope, notice.duration].join(' ')
+  const region = 'All regions'
   const change =
     id === 'moratorium'
       ? 'drilling suspended'

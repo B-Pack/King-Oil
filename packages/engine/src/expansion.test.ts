@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { regionalTint } from '@king/config'
 import { boardFor, gamePlan, openSites, owner, presetConfig, routes, supply } from '@king/config'
 import { playerColours, type Card, type EventId, type GameConfig } from '@king/protocol'
 import { apply, host, openRoom, upgrade, validatePreview, type Context, type Game, type Move } from './index'
@@ -966,4 +967,15 @@ it('waives the fine at a timed reveal but retains it for a genuinely exhausted c
   const before = f.game.seats[1].cash
   f.act({ type: 'payFine' })
   expect(f.game.seats[1].cash).toBe(before - 10000)
+})
+
+it.each(['shortage', 'moratorium'] as const)('clears %s shading after the last turn in a circuit', (id) => {
+  const f = experiment(id)
+  f.drawEvent(id)
+  f.ack()
+  expect(regionalTint(f.game, 1)).toBeTruthy()
+  f.emptyTurn()
+  expect(regionalTint(f.game, 1)).toBeTruthy()
+  f.emptyTurn()
+  expect(regionalTint(f.game, 1)).toBeUndefined()
 })

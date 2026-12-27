@@ -1,7 +1,7 @@
 import { Highlands } from './Highlands'
 import { useMemo, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { suspended, boardFor, owner, colours } from '@king/config'
+import { regionalTint, suspended, boardFor, owner, colours } from '@king/config'
 import { Finder, overview, matches, useSearch, type Search } from './Finder'
 import { Expansion, FieldGuide } from './Expansion'
 import { inkOn, marks } from '../PlayerKey'
@@ -43,6 +43,7 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
       {map.highlands && <Highlands map={map} />}
       {plots.map(({ id, label, polygon }) => {
         const closed = room?.closed.includes(id)
+        const tint = room && !closed && regionalTint(room, id)
         const holder = room && expanded && owner(room, id)
         return (
           <g key={id} opacity={room && !matches(room, id, search.filter) ? 0.35 : 1} onClick={() => pick(id)}>
@@ -60,6 +61,9 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
               strokeWidth="6"
               points={polygon.map((p) => p.join(',')).join(' ')}
             />
+            {tint && (
+              <polygon points={polygon.map((p) => p.join(',')).join(' ')} fill={tint} pointerEvents="none" />
+            )}
             {destinations.has(id) && (
               <polygon
                 points={polygon.map((p) => p.join(',')).join(' ')}
@@ -221,7 +225,7 @@ export default function Board(props: BoardProps) {
               <DiscWindow started={started} reduced={props.reduced || !lobby} />
             </>
           )}
-          {props.room && (expanded || props.room.modifiers?.some((m) => m.id === 'moratorium')) && (
+          {props.room && (expanded || props.room.modifiers?.some((m) => m.region !== undefined)) && (
             <FieldGuide room={props.room} search={search} focus={target?.plot} />
           )}
           {props.room && (

@@ -1,3 +1,5 @@
+import { RegionNotice } from '../RegionNotice'
+import { regionalDraw } from '@king/config'
 import { technology } from './planning'
 import { useState, useEffect, useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, Flame, X } from 'lucide-react'
@@ -67,6 +69,7 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
       : hold.kind === 'pipe'
         ? room.pipes.at(-1)
         : undefined
+  const regional = regionalDraw(room)
   const canContinue = !awaitingDraw && !animation
   return (
     <section className="ph-section ph-hold">
@@ -97,17 +100,21 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
               )}
             </>
           )}
-          <div role="status" className="ph-stack">
-            {siteId && last && !animation && <Result room={room} strike={last} />}
-            <b>
-              {siteId && !room.debt
-                ? 'Site ' + siteId + ' · ' + (last?.outcome === 'dry' ? 'Capped' : 'Producing')
-                : !mine && active
-                  ? watchingEvent(room, active)
-                  : hold.message}
-            </b>
-            {room.remaining > 0 && <small>{remainingText(room)} committed</small>}
-          </div>
+          {regional ? (
+            <RegionNotice room={room} viewer={me} />
+          ) : (
+            <div role="status" className="ph-stack">
+              {siteId && last && !animation && <Result room={room} strike={last} />}
+              <b>
+                {siteId && !room.debt
+                  ? 'Site ' + siteId + ' · ' + (last?.outcome === 'dry' ? 'Capped' : 'Producing')
+                  : !mine && active
+                    ? watchingEvent(room, active)
+                    : hold.message}
+              </b>
+              {room.remaining > 0 && <small>{remainingText(room)} committed</small>}
+            </div>
+          )}
         </>
       )}
       {canContinue &&

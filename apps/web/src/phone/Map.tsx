@@ -1,5 +1,14 @@
 import { Highlands } from '../board/Highlands'
-import { suspended, colours, normalize, owner, pipeSegment, boardFor, type Point } from '@king/config'
+import {
+  regionalTint,
+  suspended,
+  colours,
+  normalize,
+  owner,
+  pipeSegment,
+  boardFor,
+  type Point,
+} from '@king/config'
 import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
 import { useId, type KeyboardEvent } from 'react'
 import { marks, inkOn } from '../PlayerKey'
@@ -250,6 +259,24 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
               </text>
             </g>
           )}
+          {room.modifiers?.length
+            ? plots.map((p) => {
+                const tint = regionalTint(room, p.id)
+                return (
+                  tint &&
+                  !room.closed.includes(p.id) &&
+                  (!close || p.id === close.id) && (
+                    <polygon
+                      key={p.id}
+                      data-region-plot={p.id}
+                      points={outline(p.polygon)}
+                      fill={tint}
+                      pointerEvents="none"
+                    />
+                  )
+                )
+              })
+            : null}
           {holes.map((s, i) => {
             const strike = strikes.get(s.id)
             if (!strike && suspended(room, s.region) && !room.closed.includes(s.plot))
