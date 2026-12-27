@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.7 · Shared Wildcat redraws
+
+Built on the merged v0.6.6 map settings release. Oil boom, oil market crash, regional oil shortage and drilling moratorium keep the active company on the same turn. Continue releases each reveal, then the player draws again. Shared effects can chain and the fixed turn timer does not restart. A circuit includes this turn so the drawing company gets one opportunity under the effect. Previously saved modifier deadlines remain intact. Company-only events and Fire retain their previous rules.
+
+Updated card footers, in-game tips and rulebook. Verified 235 tests, lint, type checking, production build, disc simulation and map calibration. Chromium covered desktop reveal, phone reload and four successive shared events followed by a company card. The help scenario also passed. The [simulation smoke check](docs/BALANCE.md#shared-wildcat-redraws--v067) covers 36 games. Review extended balance runs before changing draw frequencies.
+
 ## v0.6.5 · Teams, round planning and Wildcat help
 
 Oil Tycoon and Sandbox now support equal teams, independent finances, shared objectives and optional voluntary transfers. Shared planning is a timed preparation window with sequential confirmation and settlement. Intentions stay on the device. Pass & Play skips the shared countdown. Bots do not coordinate or initiate gifts. See [implementation decisions](docs/EXPANDED_ENGINE.md#teams-and-private-round-planning).

@@ -57,3 +57,7 @@ The [runner](../tools/simulate.ts) calls the same engine transitions as the serv
 For a separate ten-seed run, export a twelve-seat Tycoon configuration with teams of three, transfers, private planning, a 20-second planning window, agreements, refineries and portfolio trades. Leave the remaining settings at defaults. Run `node --import tsx tools/simulate.ts .local/team65.json 10 .local/team65-out` using that export.
 
 All ten games finished, averaging 288.4 turns and 44.4 rounds. There were zero rejected moves, stalls, invalid boards, money errors or deck errors. These bots make individual decisions and do not coordinate gifts. Compare human teams with and without the planning interval before choosing a default. At this round count, twenty seconds per round adds roughly fifteen minutes to a session.
+
+## Shared Wildcat redraws · v0.6.7
+
+The original event comparison above predates same-turn redraws. A separate smoke run with `pnpm simulate events 3 .local/ev67` completed 36 six-company games across 12 scenarios without stalls, rejected actions, money errors, deck errors or invalid boards. Rerun the larger event comparison before making economic adjustments.
