@@ -1,3 +1,4 @@
+import { LivePrices } from './OfferHistory'
 import { Finance } from './Finance'
 import { Lots, PipelineStatement } from '../Settlement'
 import { RateReply } from './Infrastructure'
@@ -292,6 +293,7 @@ function PropertyOffer({ room, me, act, disabled }: Controls) {
           <p>
             Your cash · {money(me.cash)} → {money((me.cash ?? 0) + (buying ? -price : price))}
           </p>
+          <LivePrices room={room} />
           <small>Only an accepted offer changes ownership. The timer covers all counters.</small>
         </div>
       )}

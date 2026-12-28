@@ -92,6 +92,20 @@ export interface Auction {
   deadline: number
   pausedAt: number | null
 }
+export interface OfferPrice {
+  step: 'opening' | 'counter' | 'final'
+  amount: number
+}
+export interface OfferReceipt {
+  round: number
+  turn: number
+  computer: string
+  kind: 'buy' | 'sell' | 'discount'
+  plot: number
+  routeTo?: number
+  prices: OfferPrice[]
+  result: 'agreed' | 'declined' | 'refused' | 'withdrawn' | 'expired'
+}
 export interface Offer {
   // Only computer-initiated negotiations have a separate reply window.
   replyBy?: number
@@ -226,6 +240,8 @@ export interface Activity {
 export interface Snapshot {
   /** Only the acting computer receives its eligible recipients. */
   computerContacts?: string[]
+  // Only the receiving player gets their own preferences and closed offers.
+  offerInbox?: { muted: boolean; receipts: OfferReceipt[]; prices?: OfferPrice[] }
   loans?: Loan[]
   loanOffers?: Loan[]
   recoveryRolls?: Record<string, { round: number; roll: number }>
@@ -359,6 +375,7 @@ export type Ack = (reply: Reply) => void
 export interface ClientEvents {
   resumable: (request: Extract<Access, { type: 'resume' }>, ack: (active: boolean) => void) => void
   access: (request: Access, ack: Ack) => void
+  muteOffers: (code: string, muted: boolean, ack: Ack) => void
   endSolo: (code: string, ack: Ack) => void
   command: (command: Command, ack: Ack) => void
   preview: (target: Preview) => void

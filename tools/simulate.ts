@@ -7,6 +7,7 @@ import {
   boardFor,
   gamePlan,
   originalPurchase,
+  offerLimits,
   presetConfig,
   validateSetup,
   owner,
@@ -407,6 +408,14 @@ export function scenarios(group: string): Scenario[] {
     return rates.map((purchasePercent, i) => experiment(12, { purchasePercent }, 'ABCD'[i]))
   if (group === 'spacious')
     return [experiment(12, { purchasePercent: Number(process.argv[5] ?? 30), density: 'spacious' }, 'E')]
+  if (group === 'offer-pacing')
+    return Array.from({ length: offerLimits.maxInterval }, (_, i) =>
+      experiment(
+        12,
+        { ...presetConfig('sandbox'), computerOffers: true, agreements: true, offerInterval: i + 1 },
+        'interval-' + (i + 1),
+      ),
+    )
   if (group === 'negotiators')
     return [2, 6, 12].map((n) =>
       experiment(

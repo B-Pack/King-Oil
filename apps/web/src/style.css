@@ -749,3 +749,19 @@ a svg {
   display: block;
   margin-top: 10px;
 }
+.ko-offer-pref {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 10px;
+}
+.ko-offer-pref .toggle {
+  border: 0;
+  gap: 8px;
+  text-align: left;
+}
+.ko-offer-pref .toggle span {
+  flex: none;
+}
+.ko-offer-pref small {
+  display: block;
+  line-height: 1.4;
+}

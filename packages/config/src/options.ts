@@ -7,7 +7,7 @@ import {
   type EventId,
   type Preset,
 } from '@king/protocol'
-import { inventory } from './rules'
+import { inventory, offerLimits } from './rules'
 import { startingCash, supply } from './index'
 
 export const originalPurchase = (100 * inventory.filter((c) => c.purchase).length) / inventory.length
@@ -230,6 +230,8 @@ const schema = z.strictObject({
   ),
   market: bool,
   computerOffers: bool.optional(),
+  offerSeconds: int(offerLimits.minSeconds, offerLimits.maxSeconds).optional(),
+  offerInterval: int(1, offerLimits.maxInterval).optional(),
   agreements: bool.optional(),
   refineries: bool.optional(),
   portfolios: bool.optional(),
@@ -320,6 +322,8 @@ export function gamePlan(c: GameConfig, players: number) {
   if (c.teamSize && !teamSizes(players).includes(c.teamSize))
     errors.push('Fill at least two equal teams of ' + c.teamSize + ' before starting.')
   if (c.teamGifts && !c.teamSize) errors.push('Transfers require teams.')
+  if (!c.computerOffers && (c.offerSeconds !== undefined || c.offerInterval !== undefined))
+    errors.push('Enable computer offers before changing their pace.')
   if (c.planSeconds && !c.planning) errors.push('Enable private planning first.')
   if (players < 2 || players > c.maxPlayers) errors.push('Choose a roster within the table capacity.')
   if (

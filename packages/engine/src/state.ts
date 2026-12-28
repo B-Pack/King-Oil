@@ -19,6 +19,7 @@ import type {
   Debt,
   Frame,
   GameConfig,
+  OfferReceipt,
   Outcome,
   Report,
   Seat,
@@ -34,7 +35,13 @@ export function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new RuleError(message)
 }
 export type Player = Omit<Seat, 'connected' | 'cash'> & { cash: number }
-export type Game = Omit<Snapshot, 'seats' | 'ledger' | 'surveys' | 'maxBid' | 'computerContacts'> & {
+export type Game = Omit<
+  Snapshot,
+  'seats' | 'ledger' | 'surveys' | 'maxBid' | 'computerContacts' | 'offerInbox'
+> & {
+  mutedOffers?: string[]
+  negotiationPrices?: OfferReceipt['prices']
+  privateReceipts?: Record<string, OfferReceipt[]>
   approaches?: { turn: number; round: number; from: string; to: string }[]
   lobbyTerrain?: number
   seats: Player[]

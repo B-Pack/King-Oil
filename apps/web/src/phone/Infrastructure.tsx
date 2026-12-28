@@ -1,3 +1,4 @@
+import { LivePrices } from './OfferHistory'
 import { refineryForecast } from './forecast'
 import { Refinery } from '../board/Refinery'
 import { useState } from 'react'
@@ -110,6 +111,7 @@ export function RateReply(props: Controls) {
           The computer wants a lower rate. The timer covers all counters. Expiry cancels the deal.
         </small>
       )}
+      <LivePrices room={room} />
       {line && <Terms {...props} line={line} reply key={room.revision} />}
     </section>
   )

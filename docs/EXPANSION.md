@@ -74,3 +74,7 @@ Oil Tycoon and Custom Sandbox support three optional fields. Omitting them prese
 The host sets the existing victory option and target. Team play changes how the engine aggregates scores. See [settlement and privacy](EXPANDED_ENGINE.md#teams-and-private-round-planning).
 
 Each enabled expansion event has a dedicated searchable chapter and a strategy entry. The event registry and constructed deck supply scope, duration, effective quantity and configured value. The field guide also covers enabled mechanics, including trading portfolios, pipeline terms, refineries, team finance and planning. Assistance uses the public room snapshot and the same visible information as the controller.
+
+## Computer negotiations in v1
+
+The optional `computerOffers` flag defaults to false and requires an expanded preset. When enabled, `offerSeconds` accepts an integer from 15 to 120 (default 45) and `offerInterval` accepts an integer from 1 to 4 (default 1). Disabling offers clears these optional overrides. JSON imports reject overrides without the flag. These fields apply to new computer proposals only. Personal preferences and offer receipts are private room data and never exported in a preset. See [computer offers](EXPANDED_ENGINE.md#computer-offers).

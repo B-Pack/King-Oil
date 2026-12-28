@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, it, vi } from 'vitest'
 import { presetConfig, sites, computerOfferSeconds, validateSetup } from '@king/config'
-import { apply, chooseBotAction, host, openRoom, type Context, type Move } from '@king/engine'
+import { setOfferMute, apply, chooseBotAction, host, openRoom, type Context, type Move } from '@king/engine'
 import { nextDeadline, Store, viewer } from './store'
 import { snapshot } from './wire'
 import { nextComputer } from './computers'
@@ -196,6 +196,12 @@ it('proposes a funded two-bill pipeline discount only for eligible routes', () =
   f.play('human', { type: 'counterRate', price: 4000 })
   expect(f.bot()).toEqual({ type: 'acceptRate' })
   f.play('bot', f.bot()!)
+  expect(f.view('human').offerInbox!.receipts[0]).toMatchObject({
+    kind: 'discount',
+    routeTo: 1,
+    prices: [{ amount: 3000 }, { amount: 4000 }],
+    result: 'agreed',
+  })
   expect(f.game.contracts).toEqual([{ from: 2, to: 1, count: 1 }])
 })
 
@@ -228,8 +234,12 @@ it('finds pending offers on SQLite restart and expires them exactly once without
       { id: 'pitch', revision: game.revision, action: { ...bid, buyer: bot, seller: actor } },
       connected,
     )
+    const muted = store.muteOffers({ actor, code: game.code }, true)
+    expect(muted.revision).toBe(pending.revision)
+    expect(nextDeadline(muted)).toBe(pending.offer!.replyBy)
     store.close()
     store = new Store(path)
+    expect(store.read(game.code).mutedOffers).toEqual([actor])
     expect(store.timedRooms()).toContain(game.code)
     const at = pending.offer!.replyBy!
     const clock = vi.spyOn(Date, 'now').mockReturnValue(at - 1)
@@ -245,6 +255,7 @@ it('finds pending offers on SQLite restart and expires them exactly once without
     const result = store.settleDeadline(game.code, connected)
     expect(result.settled).toBe(true)
     expect(result.game.offer).toBeNull()
+    expect(store.read(game.code).privateReceipts?.[actor][0].result).toBe('expired')
     expect(result.game.seats).toEqual(game.seats)
     expect(nextComputer(result.game)).toBe(bot)
     expect(store.settleDeadline(game.code, connected).settled).toBe(false)
@@ -253,4 +264,98 @@ it('finds pending offers on SQLite restart and expires them exactly once without
     store.close()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+it('validates host timing and enforces one interval across different computer opponents', () => {
+  for (const values of [
+    { offerSeconds: 14 },
+    { offerSeconds: 121 },
+    { offerSeconds: 15.5 },
+    { offerInterval: 0 },
+    { offerInterval: 5 },
+    { computerOffers: false, offerSeconds: 30 },
+  ]) {
+    expect(() => validateSetup({ config: { ...config, ...values } })).toThrow()
+  }
+  const f = fixture()
+  f.game.config = validateSetup({ config: { ...config, offerSeconds: 75, offerInterval: 4 } }).config
+  f.play('bot', bid)
+  const deadline = f.ctx.at + 75000
+  expect(nextDeadline(f.game)).toBe(deadline)
+  f.ctx.at += 8000
+  f.play('human', { type: 'counter', price: 22000 })
+  expect(nextDeadline(f.game)).toBe(deadline)
+  f.play('bot', { type: 'cancelOffer' })
+  expect(f.view('human').offerInbox?.receipts[0].result).toBe('refused')
+  f.game.turn++
+  f.game.seats[1].bot = 'hard'
+  for (const actor of ['bot', 'third']) {
+    f.game.active = actor
+    f.game.round = 7
+    expect(f.view(actor).computerContacts).toEqual([])
+    f.game.round = 8
+    expect(f.view(actor).computerContacts).toEqual(['human'])
+  }
+})
+
+it('lets only a human seat opt out and never changes a live negotiation or the cooldown', () => {
+  const f = fixture()
+  for (const id of ['stranger', 'bot', host, viewer]) expect(() => setOfferMute(f.game, id, true)).toThrow()
+  setOfferMute(f.game, 'human', true)
+  expect(f.view('bot').computerContacts).toEqual(['third'])
+  expect(() => f.play('bot', bid)).toThrow()
+  setOfferMute(f.game, 'human', false)
+  f.play('bot', bid)
+  const before = structuredClone(f.game.offer)
+  setOfferMute(f.game, 'human', true)
+  expect(f.game.offer).toEqual(before)
+  f.play('human', { type: 'cancelOffer' })
+  expect(f.view('human').offerInbox).toMatchObject({ muted: true, receipts: [{ result: 'declined' }] })
+  expect(f.view('third').offerInbox).toEqual({ muted: false, receipts: [] })
+  f.game.turn++
+  setOfferMute(f.game, 'human', false)
+  expect(f.view('bot').computerContacts).toEqual(['third'])
+  f.game.config = { ...config, computerOffers: false }
+  expect(() => setOfferMute(f.game, 'human', true)).toThrow()
+})
+
+it('projects the negotiation path to its recipient alone and retains only eight closed approaches', () => {
+  const f = fixture()
+  for (let i = 0; i < 9; i++) {
+    f.game.turn++
+    f.game.round = 4 + 3 * i
+    f.play('bot', bid)
+    f.play('human', { type: 'counter', price: 22500 })
+    expect(f.view('human').offerInbox?.prices).toEqual([
+      { step: 'opening', amount: 9000 },
+      { step: 'counter', amount: 22500 },
+    ])
+    f.play('human', { type: 'cancelOffer' })
+    expect(f.game.negotiationPrices).toBeUndefined()
+  }
+  const records = f.view('human').offerInbox!.receipts
+  expect(records).toHaveLength(8)
+  expect(records[0]).toMatchObject({ kind: 'sell', plot: 2, result: 'withdrawn', turn: 19 })
+  expect(records.at(-1)?.turn).toBe(12)
+  for (const id of [host, viewer, 'bot', 'third']) {
+    expect(JSON.stringify(f.view(id))).not.toContain('22500')
+    if (id !== 'third') expect(f.view(id).offerInbox).toBeUndefined()
+  }
+  expect(f.game.history).toEqual([])
+})
+
+it('keeps known prices from a saved v0.7.0 counter without inventing the opening price', () => {
+  const f = fixture()
+  f.play('bot', bid)
+  f.play('human', { type: 'counter', price: 22000 })
+  delete f.game.negotiationPrices
+  f.play('bot', { type: 'counter', price: 17000 })
+  f.play('human', { type: 'accept' })
+  expect(f.view('human').offerInbox!.receipts[0]).toMatchObject({
+    result: 'agreed',
+    prices: [
+      { step: 'counter', amount: 22000 },
+      { step: 'final', amount: 17000 },
+    ],
+  })
 })

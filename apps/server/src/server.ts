@@ -338,6 +338,22 @@ export function createGameServer(path: string, options = socketConfig({})) {
       }
     })
 
+    client.on('muteOffers', (code, muted, ack) => {
+      if (typeof ack !== 'function') return
+      const session = sessions.get(client)
+      if (!messages() || !session || session.code !== code || typeof muted !== 'boolean')
+        return ack({ ok: false, error: 'Reconnect to change computer offers.' })
+      try {
+        const game = store.muteOffers(session, muted)
+        const audience = presence(code)
+        for (const [peer, seat] of audience.clients)
+          if (seat.actor === session.actor) peer.emit('snapshot', view(game, seat, audience))
+        ack({ ok: true, revision: game.revision })
+      } catch (error) {
+        reject(ack, error)
+      }
+    })
+
     client.on('endSolo', (code, ack) => {
       if (typeof ack !== 'function') return
       const session = sessions.get(client)

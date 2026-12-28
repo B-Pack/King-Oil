@@ -234,6 +234,17 @@ export function snapshot(
         : undefined,
     offer: party ? offer : null,
     computerContacts: computerContacts(game, actor, connected),
+    offerInbox:
+      game.config?.computerOffers &&
+      !game.passPlay &&
+      phase !== 'lobby' &&
+      game.seats.some((s) => s.id === actor && !s.bot)
+        ? {
+            muted: game.mutedOffers?.includes(actor) ?? false,
+            receipts: game.privateReceipts?.[actor] ?? [],
+            prices: party && offer.replyBy !== undefined ? game.negotiationPrices : undefined,
+          }
+        : undefined,
     ledger,
     report: finished ? game.report : null,
     seats: game.seats.map(

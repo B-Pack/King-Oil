@@ -116,9 +116,17 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.7.1 private offer preferences and history
+
+`offerPacing` supplies host limits to the engine, setup summary and help. Eligibility checks both the most recent approach by any opponent and the most recent from this particular computer. Prune the contact list when a new offer opens, retaining enough rounds for both checks. The deadline freezes on table pause and never restarts on a counter.
+
+The authenticated `muteOffers` event accepts only the current room code and a boolean. The session determines the seat. The store checks eligibility and changes the muted seat list inside the SQLite write transaction. This preference creates no command revision, timer reset, preview clear, public notification or change to the strategy seed. Only sessions for that seat get a refreshed projection. An offer already committed remains binding on its existing terms.
+
+The server records opening, counter and final amounts as each step commits. Closing the offer stores a bounded receipt in the same transaction as settlement. Only the human recipient gets the corresponding `offerInbox` projection. These records never enter public replay frames or account history. An older pending offer contributes its last known step without reconstructing earlier amounts.
+
 ## v0.7.0 computer offers and version display
 
-The optional v1 field `computerOffers` defaults to off. The engine filters eligible contacts by seat type, connection, team, round, recent contacts and skip state. Only the acting computer receives its eligible IDs. It evaluates public assets, its own cash and publicly visible balances through the existing projection. The server verifies eligibility again when committing the ordinary offer or pipeline proposal. The private list of approaches is bounded by the last three rounds.
+The optional v1 field `computerOffers` defaults to off. The engine filters eligible contacts by seat type, connection, team, round, recent contacts and skip state. Only the acting computer receives its eligible IDs. It evaluates public assets, its own cash and publicly visible balances through the existing projection. The server verifies eligibility again when committing the ordinary offer or pipeline proposal. The default contact history window covers three rounds.
 
 Only a computer opening an offer starts `replyBy`. The server persists this timestamp with the existing private terms, keeps it across counters and shifts it by the duration of a table pause. The scheduler and SQLite startup scan include these deadlines. The system timeout drops the offer before the next computer decision. The engine rejects late responses and counters to a final price. Accepted transfers reuse ordinary settlement, postings and public activity. The host receives names only. Other seats and spectators receive no pending terms.
 

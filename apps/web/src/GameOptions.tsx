@@ -12,7 +12,8 @@ import {
   victoryLabel,
   cardRegistry,
   eventRegistry,
-  computerOfferSeconds,
+  offerPacing,
+  offerLimits,
   teamSizes,
   rosterTeams,
   contractDiscount,
@@ -171,6 +172,11 @@ function CardStats({ plan }: { plan: Plan }) {
   )
 }
 
+function offerFrequency(c: GameConfig) {
+  const { interval } = offerPacing(c)
+  return interval === 1 ? 'once per round' : 'once every ' + interval + ' rounds'
+}
+
 function Summary({ config, players, plan }: { config: GameConfig; players: number; plan: Plan }) {
   const { n, count, pct } = figures(plan)
   const available = eventRegistry.filter((e) => plan.cards.some((c) => c.event === e.id))
@@ -193,7 +199,12 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
-      {config.computerOffers && <p>Computer offers · {computerOfferSeconds}s to negotiate</p>}
+      {config.computerOffers && (
+        <p>
+          Computer offers · {offerPacing(config).seconds}s to negotiate · At most {offerFrequency(config)} per
+          player
+        </p>
+      )}
       {config.finance && <p>Loans, gifts and bankruptcy recovery enabled</p>}
       {config.agreements && <p>Negotiated pipeline rates enabled</p>}
       {config.refineries && <p>Regional refineries enabled</p>}
@@ -604,6 +615,7 @@ function Deck({ c, set, plan }: { c: GameConfig; set: Change; plan?: Plan }) {
 }
 
 function Pacing({ c, set }: { c: GameConfig; set: Change }) {
+  const pace = offerPacing(c)
   const times = [0, 30, 45, 60, 90]
   const [custom, setCustom] = useState(!times.includes(c.turnSeconds))
   const defaults = { classic: 1, solvent: 1, worth: 250000, production: 15, rounds: 12, minutes: 60 }
@@ -660,13 +672,37 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
       <Toggle
         label="Computer offers"
         checked={!!c.computerOffers}
-        onChange={(computerOffers) => set({ computerOffers })}
+        onChange={(computerOffers) =>
+          set({
+            computerOffers,
+            ...(!computerOffers && { offerSeconds: undefined, offerInterval: undefined }),
+          })
+        }
       />
       {c.computerOffers && (
-        <p>
-          Computers can approach you about land{c.agreements ? ' or pipeline rates' : ''} once per round. You
-          have {computerOfferSeconds} seconds to negotiate. Unanswered offers lapse without payment.
-        </p>
+        <div className="opt-offers">
+          <Numeric
+            label="Seconds to negotiate"
+            min={offerLimits.minSeconds}
+            max={offerLimits.maxSeconds}
+            n={pace.seconds}
+            set={(offerSeconds) => set({ offerSeconds })}
+          />
+          <label>
+            Limit per player
+            <select value={pace.interval} onChange={(e) => set({ offerInterval: Number(e.target.value) })}>
+              {Array.from({ length: offerLimits.maxInterval }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i ? 'Every ' + (i + 1) + ' rounds' : 'Once per round'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            All computers share this limit. The same opponent can approach you once every {pace.repeat}{' '}
+            rounds. One timer covers the offer and all counters. Expiry costs nothing.
+          </p>
+        </div>
       )}
       <Toggle
         label="Allow automatic maximum bids"

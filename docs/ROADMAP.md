@@ -4,6 +4,8 @@ The [nine expansion milestones](../DEVELOPMENT_STATUS.md) follow the seven origi
 
 The v0.7.0 review adds optional computer-initiated private trades and independent release numbers in Settings. Next, assess negotiation frequency with real players at large tables, including the 45-second shared reply window and the two-round waiting period between approaches by the same opponent.
 
+v0.7.1 adds host pacing, individual opt-out and private offer history. Compare the default with an interval of two rounds on a large human table. Check how often a negotiation interrupts another task and whether people can read and counter a proposal within the selected budget. Keep scripted timing separate from human feedback.
+
 1. **Local review complete.** Published the reviewed 3D table, two controllers, drill, recovery and survey as the separate [milestone-1 branch](https://github.com/B-Pack/King-Oil/tree/milestone-1).
 2. **Full local game implemented.** Two to four seats, animated first pick, active-player confirmation, Wildcat deck, finite cash, multi-property drilling, fire, trading, pipelines, auctions, bank history, rulebook and postgame report. The supplied simulator remains provisional pending measurements on a physical copy. See [design decisions](GAME_DESIGN.md) for the assumptions.
 3. **Solo play and mixed games.** The owner moved computer opponents forward. One person can play on one device with up to three computers. Hosted games can mix people and computers. Three levels use seat-visible information. Review on the matching web and server builds before release.

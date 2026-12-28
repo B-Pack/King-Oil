@@ -6,7 +6,17 @@ import { Accounts } from './accounts'
 import { digest } from './accountAuth'
 import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from './regions'
 import { mapRevision } from '@king/config'
-import { apply, host, openRoom, RuleError, upgrade, type Game, type Move, type Posting } from '@king/engine'
+import {
+  apply,
+  setOfferMute,
+  host,
+  openRoom,
+  RuleError,
+  upgrade,
+  type Game,
+  type Move,
+  type Posting,
+} from '@king/engine'
 import type { Access, Category, Command, LedgerRow } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
@@ -105,6 +115,18 @@ export class Store {
 
   close() {
     this.db.close()
+  }
+
+  muteOffers({ code, actor }: Session, muted: boolean) {
+    return this.transaction(() => {
+      const game = this.read(code)
+      setOfferMute(game, actor, muted)
+      // Update only the preference. Preserve deadlines, revision and command IDs.
+      this.db
+        .prepare("UPDATE rooms SET snapshot=json_set(snapshot, '$.mutedOffers', json(?)) WHERE code=?")
+        .run(JSON.stringify(game.mutedOffers), code)
+      return game
+    })
   }
 
   endSolo(code: string, actor: string) {
