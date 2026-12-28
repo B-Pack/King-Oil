@@ -2,7 +2,7 @@ import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
 import { fieldPlan, bidStep, setupSchema } from '@king/config'
-import { host, type Game } from '@king/engine'
+import { computerContacts, host, type Game } from '@king/engine'
 import { companyMarks, personalities, playerColours, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
@@ -233,6 +233,7 @@ export function snapshot(
         ? { from: offer.by, to: offer.by === offer.seller ? offer.buyer : offer.seller }
         : undefined,
     offer: party ? offer : null,
+    computerContacts: computerContacts(game, actor, connected),
     ledger,
     report: finished ? game.report : null,
     seats: game.seats.map(

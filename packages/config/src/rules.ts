@@ -106,6 +106,8 @@ export function openSites(
   )
 }
 
+export const computerOfferSeconds = 45
+
 export function routes(room: Board, transfer?: { plot: number; plots?: number[]; buyer: string }) {
   const who = (plot: number) =>
     transfer?.plot === plot || transfer?.plots?.includes(plot) ? transfer.buyer : owner(room, plot)?.id

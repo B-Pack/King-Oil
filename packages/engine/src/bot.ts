@@ -154,6 +154,29 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     return Math.max(bidStep, rounded)
   }
 
+  // Never promise future receipts to cover a current debt. Include the full
+  // unpaid tail of a pipeline statement, even when a sale would idle a line.
+  function cashNeeded() {
+    const due = room.debt
+    if (!due) return 0
+    const bills = room.pipelineBills ?? []
+    const index = bills.findIndex((b) => b.fromPlot === due.fromPlot && b.plot === due.plot)
+    const amount = index < 0 ? due.amount : bills.slice(index).reduce((sum, b) => sum + b.amount, 0)
+    return Math.ceil(Math.max(0, amount - cash) / bidStep) * bidStep
+  }
+  const contacts =
+    room.config?.computerOffers && !room.skipping
+      ? room.seats.filter(
+          (s) => room.computerContacts?.includes(s.id) && s.connected && !s.eliminated && !s.bot,
+        )
+      : []
+  const book = (plot: number) =>
+    plots[plot - 1].price +
+    wells(room, plot) * wellValue +
+    pipes.filter((p) => p.from === plot).length * pipePrice
+  const rounded = (amount: number) => Math.round(amount / bidStep) * bidStep
+  const rescueFloor = (plot: number) => Math.max(cashNeeded(), rounded(book(plot) * 0.7))
+
   if (offer) {
     const { buyer, seller, price, plot, by } = offer
     if (by === seatId || (buyer !== seatId && seller !== seatId)) return null
@@ -164,9 +187,14 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
         ? Math.min(payment * 3, Math.floor((cash - reserve()) / bidStep) * bidStep)
         : Math.max(bidStep, payment * 4)
       if (paying ? price <= target : price >= target) return { type: 'acceptRate' }
-      if (target >= bidStep && Math.abs(price - target) <= target)
+      if (!offer.final && target >= bidStep && Math.abs(price - target) <= target)
         return { type: 'counterRate', price: target }
       return { type: 'cancelOffer' }
+    }
+    if (offer.replyBy && phase === 'debt' && seller === seatId) {
+      const floor = rescueFloor(plot)
+      if (price >= floor) return { type: 'accept' }
+      return !easy && price >= floor * 0.7 ? { type: 'counter', price: floor } : { type: 'cancelOffer' }
     }
     let value = valuation(plot, buyer)
     if (offer.plots) {
@@ -193,7 +221,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     // Walk away from lowball offers. On close calls, counter at the
     // reservation price and leave a margin on larger disagreements.
     const gap = Math.abs(price - value)
-    if (!easy && value >= bidStep && gap <= value * (hard ? 0.4 : 0.5)) {
+    if (!offer.final && !easy && value >= bidStep && gap <= value * (hard ? 0.4 : 0.5)) {
       const margin = hard ? Math.floor(gap / (bidStep * 4)) * bidStep : 0
       return {
         type: 'counter',
@@ -213,7 +241,26 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   }
 
   if (phase === 'fine') return { type: 'payFine' }
-  if (phase === 'debt' && room.debt) return cash >= room.debt.amount ? { type: 'pay' } : { type: 'bankrupt' }
+  if (phase === 'debt' && room.debt) {
+    if (cash >= room.debt.amount) return { type: 'pay' }
+    if (!contacts.length) return { type: 'bankrupt' }
+    // Prefer selling a less valuable asset. Only consider a plausible price
+    // that can actually avert bankruptcy. Private balances remain unknown.
+    for (const plot of [...owned].sort((a, b) => book(a) - book(b))) {
+      const price = Math.max(rescueFloor(plot), rounded(book(plot) * 0.85))
+      if (price > book(plot)) continue
+      const buyers = contacts.filter((s) => s.cash === null || s.cash >= price)
+      if (buyers.length) {
+        const buyer = best(
+          buyers,
+          (s) => s.plots.filter((id) => neighbors[plot - 1].includes(id)).length,
+          random,
+        )
+        return { type: 'offer', seller: seatId, buyer: buyer.id, price, plot }
+      }
+    }
+    return { type: 'bankrupt' }
+  }
   if (phase === 'draw') {
     // Only react to visible shortfalls. Preserve two worst-case drills and all known bills.
     if (team && room.config?.teamGifts && room.publicCash && room.giftTurn !== room.turn) {
@@ -379,6 +426,49 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
           random,
         )
         return { type: 'pipe', ...chosen }
+      }
+    }
+    if (contacts.length) {
+      // A discount pays back in two bills at current production. Prefer
+      // the largest real saving and keep a reserve for the undiscounted bill.
+      if (room.config?.agreements && !easy) {
+        const line = lines
+          .filter(
+            (r) =>
+              r.target === seatId &&
+              !r.idle &&
+              !r.contracted &&
+              r.wells > 0 &&
+              contacts.some((s) => s.id === r.source) &&
+              cash >= reserve() + r.wells * contractDiscount * 2,
+          )
+          .sort((a, b) => b.wells - a.wells)[0]
+        if (line)
+          return {
+            type: 'proposeRate',
+            from: line.from,
+            to: line.to,
+            price: line.wells * contractDiscount * 2,
+          }
+      }
+      // Seek drilling room only when running low. Leave each seller a plot.
+      if (open.length <= (aggressive ? 4 : conservative ? 0 : 2)) {
+        const available = contacts.flatMap((s) => {
+          if (s.plots.length < 2) return []
+          const sites = openSites(room, s.id)
+          return s.plots.flatMap((plot) => {
+            const count = sites.filter((site) => site.plot === plot).length
+            if (count < 3) return []
+            const limit = valuation(plot, seatId)
+            const price = Math.min(limit, rounded(book(plot) * (aggressive ? 1.2 : 1.1)))
+            if (price < book(plot)) return []
+            return [{ plot, price, seller: s.id, score: limit - price + count * bidStep }]
+          })
+        })
+        if (available.length) {
+          const { plot, price, seller } = best(available, (c) => c.score, random)
+          return { type: 'offer', buyer: seatId, seller, plot, price }
+        }
       }
     }
     return { type: 'end' }

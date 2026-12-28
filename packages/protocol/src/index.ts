@@ -93,6 +93,10 @@ export interface Auction {
   pausedAt: number | null
 }
 export interface Offer {
+  // Only computer-initiated negotiations have a separate reply window.
+  replyBy?: number
+  pausedAt?: number
+  final?: boolean
   routeTo?: number
   plots?: number[]
   seller: string
@@ -220,6 +224,8 @@ export interface Activity {
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
 export interface Snapshot {
+  /** Only the acting computer receives its eligible recipients. */
+  computerContacts?: string[]
   loans?: Loan[]
   loanOffers?: Loan[]
   recoveryRolls?: Record<string, { round: number; roll: number }>

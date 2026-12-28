@@ -1,3 +1,5 @@
+import { computerContacts, startNegotiation } from './negotiation'
+export { computerContacts }
 import { finance, insolvency } from './finance'
 import { handoff, takeSeat } from './handoff'
 import {
@@ -558,6 +560,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
 
   check(phase !== 'finished', 'The game is over.')
+  if (!game.paused && game.offer?.replyBy !== undefined && move.type !== 'timeout')
+    check(ctx.at < game.offer.replyBy, 'This offer has expired.')
   if (
     !game.paused &&
     game.idlePausedAt === undefined &&
@@ -621,6 +625,13 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         auction.pausedAt = null
       }
     }
+    if (game.offer?.replyBy !== undefined) {
+      if (move.paused) game.offer.pausedAt = ctx.at
+      else {
+        game.offer.replyBy += ctx.at - (game.offer.pausedAt ?? ctx.at)
+        delete game.offer.pausedAt
+      }
+    }
     if (game.planUntil) {
       if (move.paused) game.planPausedAt = ctx.at
       else {
@@ -638,6 +649,9 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       )
       delete game.planUntil
       settle(seats.find((s) => s.id === game.active)!)
+    } else if (move.type === 'timeout' && game.offer?.replyBy !== undefined) {
+      check(actor === 'system' && ctx.at >= game.offer.replyBy, 'The offer is still open.')
+      game.offer = null
     } else if (move.type === 'timeout') {
       const p = seats.find((s) => s.id === game.active)
       check(
@@ -680,6 +694,10 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       if (move.type === 'cancelOffer') game.offer = null
       else {
         check(actor !== offer.by, 'Wait for the other party.')
+        if (move.type === 'counter' || move.type === 'counterRate') {
+          check(!offer.final, 'Accept or decline the final offer.')
+          if (offer.replyBy !== undefined && me?.bot) offer.final = true
+        }
         if (offer.routeTo) {
           const line = rateRoute(game, offer.plot, offer.routeTo)
           check(line.source === offer.seller && line.target === offer.buyer, 'The owners have changed.')
@@ -1174,6 +1192,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     }
   }
+  if (!input.offer && game.offer && me?.bot) startNegotiation(game, me.id, game.offer, ctx)
   if (game.contracts?.length)
     game.contracts = game.contracts.filter(
       (c) => game.pipes.filter((p) => p.from === c.from && p.to === c.to).length === c.count,
