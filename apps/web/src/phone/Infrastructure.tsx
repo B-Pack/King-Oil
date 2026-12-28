@@ -54,7 +54,7 @@ function Terms({ line, me, room, act, disabled, reply = false }: Controls & { li
           Accept for {money(offer.price)}
         </button>
       )}
-      {!mine && (
+      {!mine && !offer?.final && (
         <>
           <label>
             Upfront fee in dollars
@@ -104,7 +104,12 @@ export function RateReply(props: Controls) {
   const line = routes(room).find((r) => r.from === room.offer?.plot && r.to === room.offer?.routeTo)
   return (
     <section className="ph-section ph-details">
-      <h2>Private pipeline agreement</h2>
+      <h2>{room.offer?.final ? 'Final pipeline offer' : 'Private pipeline agreement'}</h2>
+      {room.offer?.replyBy && (
+        <small>
+          The computer wants a lower rate. The timer covers all counters. Expiry cancels the deal.
+        </small>
+      )}
       {line && <Terms {...props} line={line} reply key={room.revision} />}
     </section>
   )

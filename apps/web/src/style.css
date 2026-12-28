@@ -725,3 +725,27 @@ a svg {
     inset: 0;
   }
 }
+
+.sheet .ko-versions {
+  background: #efe4c3;
+  border-block: 1px solid var(--rule);
+  padding: 12px 8px;
+  margin-block: 14px;
+  text-align: center;
+}
+.ko-versions > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.ko-versions > div small + small {
+  border-inline-start: 1px solid var(--rule);
+}
+.ko-versions b {
+  display: block;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.ko-versions > small {
+  display: block;
+  margin-top: 10px;
+}

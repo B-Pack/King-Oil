@@ -12,6 +12,7 @@ import {
   victoryLabel,
   cardRegistry,
   eventRegistry,
+  computerOfferSeconds,
   teamSizes,
   rosterTeams,
   contractDiscount,
@@ -192,6 +193,7 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
+      {config.computerOffers && <p>Computer offers · {computerOfferSeconds}s to negotiate</p>}
       {config.finance && <p>Loans, gifts and bankruptcy recovery enabled</p>}
       {config.agreements && <p>Negotiated pipeline rates enabled</p>}
       {config.refineries && <p>Regional refineries enabled</p>}
@@ -653,6 +655,17 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
         <p>
           Use Bank for credit and transfers. Interest is due before drawing. Bankrupt players can return while
           the game continues.
+        </p>
+      )}
+      <Toggle
+        label="Computer offers"
+        checked={!!c.computerOffers}
+        onChange={(computerOffers) => set({ computerOffers })}
+      />
+      {c.computerOffers && (
+        <p>
+          Computers can approach you about land{c.agreements ? ' or pipeline rates' : ''} once per round. You
+          have {computerOfferSeconds} seconds to negotiate. Unanswered offers lapse without payment.
         </p>
       )}
       <Toggle

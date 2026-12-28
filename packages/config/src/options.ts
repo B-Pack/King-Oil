@@ -229,6 +229,7 @@ const schema = z.strictObject({
     z.strictObject({ enabled: bool, quantity: int(1, 20), value: int(0, 100000) }),
   ),
   market: bool,
+  computerOffers: bool.optional(),
   agreements: bool.optional(),
   refineries: bool.optional(),
   portfolios: bool.optional(),
@@ -335,6 +336,7 @@ export function gamePlan(c: GameConfig, players: number) {
       c.victory !== 'classic' ||
       c.turnSeconds ||
       c.auctionSeconds !== 15 ||
+      c.computerOffers ||
       c.finance ||
       c.autoBid ||
       c.planning)

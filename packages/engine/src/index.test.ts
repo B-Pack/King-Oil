@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import {
+  presetConfig,
   billCounts,
   fireLoss,
   inventory,
@@ -641,11 +642,15 @@ it('lets a host or seated human skip successive computer turns and stops for an 
   f.play('a', { type: 'pause', paused: true })
   expect(() => f.play('d', skip)).toThrow()
   f.play('d', { type: 'pause', paused: false })
-  f.play('d', skip)
-  f.turn({ type: 'offer', buyer: 'b', seller: 'a', plot: 1, price: 10000 })
+  f.game.config = { ...presetConfig('expanded'), properties: 18, computerOffers: true }
+  const proposal = { type: 'offer', buyer: 'b', seller: 'a', plot: 1, price: 10000 } as const
+  f.turn(proposal)
   expect(f.game.skipping).toBeFalsy()
   expect(() => f.play('a', skip)).toThrow()
   f.play('a', { type: 'cancelOffer' })
+  f.play('d', skip)
+  expect(() => f.turn(proposal)).toThrow()
+  expect(f.game.skipping).toBe(true)
   f.play(host, skip)
   f.game.phase = 'end'
   f.turn({ type: 'end' })

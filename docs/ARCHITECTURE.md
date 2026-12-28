@@ -116,6 +116,14 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.7.0 computer offers and version display
+
+The optional v1 field `computerOffers` defaults to off. The engine filters eligible contacts by seat type, connection, team, round, recent contacts and skip state. Only the acting computer receives its eligible IDs. It evaluates public assets, its own cash and publicly visible balances through the existing projection. The server verifies eligibility again when committing the ordinary offer or pipeline proposal. The private list of approaches is bounded by the last three rounds.
+
+Only a computer opening an offer starts `replyBy`. The server persists this timestamp with the existing private terms, keeps it across counters and shifts it by the duration of a table pause. The scheduler and SQLite startup scan include these deadlines. The system timeout drops the offer before the next computer decision. The engine rejects late responses and counters to a final price. Accepted transfers reuse ordinary settlement, postings and public activity. The host receives names only. Other seats and spectators receive no pending terms.
+
+Settings reads the loaded HTML metadata locally and checks `GET /version` at the configured game server. The endpoint returns only the running server package version with caching disabled and the configured origin allowlist. This check uses no account or seat credentials. Closing Settings cancels the request. Unavailable and mismatched releases offer a manual retry. Health checks, service worker updates and deployment triggers are unchanged.
+
 ## v0.6.11 private surveys
 
 Only the recipient gets the report in the existing role-filtered surveys array. A new report carries either the paid price or the timestamp of the discovery hold. The active seat can match the current card on reload without placing its result in shared card data, activity or replay. Existing reports without those fields remain readable in Properties. The purchase selector uses the same public eligibility function and server command as Properties. Only the server samples the field. A purchase requires a separate confirmation.

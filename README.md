@@ -1,4 +1,4 @@
-# King Oil · v0.6.11 local review
+# King Oil · v0.7.0 local review
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -8,6 +8,12 @@ Use **Game options** before creating a table or **Edit game settings** above the
 - The same server runs every mode. SQLite saves private state, disc positions, transactions and pending decisions. See the [configuration and inventory](docs/EXPANSION.md), [expanded rules](docs/EXPANDED_ENGINE.md), [balance tests](docs/BALANCE.md) and [status](DEVELOPMENT_STATUS.md).
 
 For v0.6.10, all expansion events except Pipeline inspection allow another draw after resolution. Enable **Loans, gifts and bankruptcy recovery** under **Game options → Gameplay** on an expanded table to try the proposed [credit rules](docs/EXPANDED_ENGINE.md#finance-and-recovery--experimental). Open **Bank** for transfers and borrowing.
+
+## Computer offers and version checks
+
+In Expanded, Oil Tycoon or Sandbox, open **Game options → Gameplay → Computer offers**. This optional rule lets computer opponents privately approach you about drilling land, a sale to pay a bill, or a discount if **Pipeline agreements** is enabled. You have 45 seconds for the whole negotiation. An accepted counteroffer is binding. Letting an offer expire leaves your property and money alone. See the [computer trading rules](docs/EXPANDED_ENGINE.md#computer-offers).
+
+Open **Settings** to compare the frontend loaded on your device with the live server. If the server cannot be reached or the versions differ, use **Check server again**. A refresh can wait until after your game.
 
 ## Geological surveys
 

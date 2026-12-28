@@ -1491,3 +1491,15 @@
 .ph-survey-offer select {
   width: 100%;
 }
+
+.ph-section.ph-offer {
+  gap: 14px;
+  padding-block: 16px;
+}
+.ph-offer .ph-confirm .ph-secondary {
+  flex: 0 0 30%;
+}
+.ph-offer-impact p {
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}

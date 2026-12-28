@@ -398,6 +398,13 @@ it('checks explicit origins on a custom production socket path behind a proxy', 
   })
   await start(settings)
   expect(await (await fetch(url + '/health')).json()).toEqual({ ok: true })
+  for (const origin of ['https://play.example.org', 'https://other.example.org']) {
+    const version = await fetch(url + '/version', { headers: { Origin: origin } })
+    expect(version.headers.get('access-control-allow-origin')).toBe(
+      origin === 'https://play.example.org' ? origin : null,
+    )
+    expect(version.headers.get('vary')).toContain('Origin')
+  }
   const route = '/games/socket.io/'
   for (const origin of [undefined, url, 'https://other.example.org']) {
     const denied = client(origin, route)

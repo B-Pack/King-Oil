@@ -75,3 +75,15 @@ Repeated the ten-seed v0.6.5 team check with the new event rules and team-aware 
 The headless runner now gives a pending Geological discovery to the normal computer decision function. The computer prefers one of its eligible properties and otherwise surveys eligible vacant land. Pipeline invoices remain separate ledger entries even though one acknowledgement covers the whole statement. These changes can alter random draws and action counts relative to earlier simulations.
 
 `pnpm simulate events 3 .local/add22-discovery` completed 36 games across 12 six-company scenarios with no stalls, rejected actions, invalid boards, money discrepancies or deck errors. This small run checks execution only. It does not revise the historical balancing recommendations above.
+
+### v0.7.0 mixed negotiations
+
+Run `pnpm simulate negotiators 20 .local/v070-mixed` for seeds 0–19. The Sandbox scenarios enable computer offers and pipeline agreements. Alternating seats are actual computer opponents and scripted human players. Both decide from their own filtered view using the existing rotating strategy mix. The script budgets five simulated seconds per action.
+
+| Companies | Games | Sales to cover debt | Land bids | Rate proposals | Accepted deals of all kinds |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 20 | 9 | 3 | 2 | 5 |
+| 6 | 20 | 42 | 50 | 63 | 47 |
+| 12 | 20 | 126 | 129 | 125 | 112 |
+
+All 60 games completed. No actions were rejected and no invalid boards, deck errors or cash discrepancies were recorded. Scripted players accepted 164 of 549 approaches. These results establish that the mixed games progressed. They cannot predict how often people will want offers or how much time they need. Test the one-approach-per-round limit with people before increasing frequency. A separate slow-response regression checks expiry.

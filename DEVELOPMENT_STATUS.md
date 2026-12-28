@@ -1,5 +1,13 @@
 # Development status
 
+## v0.7.0 · Computer negotiations and release numbers
+
+Resumed `v0.7.0-negotiators` from 96eb45a and merged main at 673459a after PR #22. Settings shows the loaded frontend and live server independently. The game remains usable during a version check. If they differ or the server version is unavailable, retry from Settings.
+
+**Game options → Gameplay → Computer offers** is off by default on Expanded, Tycoon and Sandbox tables. It allows an opponent to seek land, offer a plot to cover a bill, or propose a pipeline discount when agreements are enabled. The 45-second reply limit, one contact per recipient per round and two quiet rounds for the same pair are initial pacing choices. Keep them under review on larger live tables. Computers use only eligible contacts and projected seat data. Classic, older settings, player-initiated negotiations and scoring retain their original behaviour. See [rules](docs/EXPANDED_ENGINE.md#computer-offers), [architecture](docs/ARCHITECTURE.md) and [mixed simulations](docs/BALANCE.md#v070-mixed-negotiations).
+
+Verification passed lint, strict TypeScript, 278 unit and integration tests, the production web build, supplied disc simulation, map audit with unchanged calibration, Compose validation and 60 mixed simulations. All 26 browser cases in the full run passed. A focused run passed the land negotiation again plus two additional scenarios covering a 360px emergency sale and a desktop pipeline discount, for 28 distinct cases. Check the pull request workflow before merging. The existing main-release workflow owns tagging, publication and deployment.
+
 ## v0.6.11 · Geological surveys
 
 Branched from 1790002 after PR #21 merged. The Geological discovery Wildcat shows the free result privately on the recipient’s device. The optional land purchase screen offers a survey for the selected eligible plot, warns about shortfalls, and reuses saved readings without a second charge. The configured price, opening pick restriction, sampling formula and redraw rules are unchanged. See docs/EXPANDED_ENGINE.md for eligibility. Previous reports are still available in Properties without source labels.
