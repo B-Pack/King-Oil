@@ -196,7 +196,14 @@ export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
             className="ph-action"
             data-testid="pipe"
             disabled={!allowed || disabled || !canAfford}
-            onClick={() => act({ type: 'pipe', from, to })}
+            onClick={() => {
+              if (
+                window.confirm(
+                  'Buy a pipeline from Plot ' + from + ' to Plot ' + to + ' for ' + money(pipePrice) + '?',
+                )
+              )
+                act({ type: 'pipe', from, to })
+            }}
           >
             Buy line for {money(pipePrice)}
           </button>
