@@ -265,7 +265,10 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(tv.room.seats.map((s) => s.cash)).toEqual([null, null])
   expect(tv.room.ledger).toEqual([])
   expect(b.room.ledger.map((r) => r.category)).toEqual(['land', 'allocation'])
-  expect(a.room.ledger[0]).toMatchObject({ category: 'drill', revision: revision + 1, turn: 1, plot: 1 })
+  expect(a.room.seats[0].cash).toBe(68000)
+  expect(a.room.ledger.some((r) => r.category === 'drill')).toBe(false)
+  await expect.poll(() => a.room.ledger[0]?.category, { timeout: 7500 }).toBe('drill')
+  expect(a.room.ledger[0]).toMatchObject({ category: 'drill', revision: revision + 2, turn: 1, plot: 1 })
   a.socket.disconnect()
   await expect.poll(() => tv.room.seats[0].connected).toBe(false)
   await server.close()
@@ -311,7 +314,7 @@ it('keeps cash private and commits exactly one correct drill across retries, dis
   expect(check.prepare('SELECT settings FROM rooms').get()?.settings).toBe(row.settings)
   expect(check.prepare('SELECT COUNT(*) as n FROM ledger').get()?.n).toBe(ledger.length)
   check.close()
-})
+}, 15000)
 
 it('rolls back a late ledger failure so the same purchase can be retried once', async () => {
   const { tv, a, b } = await lobby(true)
@@ -656,13 +659,17 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
     count: 2,
     wells: 3,
   }
-  expect(payer.room.ledger[0]).toMatchObject({
+  expect(payer.room.pipelineBills).toMatchObject([
+    { amount: 9000, fromPlot: 1 },
+    { amount: 3000, fromPlot: 3 },
+  ])
+  expect(payer.room.ledger[1]).toMatchObject({
     ...first,
     counterparty: a.seatId,
     amount: -9000,
     balance: 63000,
   })
-  expect(firstBill.ledger[0]).toMatchObject({
+  expect(firstBill.ledger[1]).toMatchObject({
     ...first,
     counterparty: b.seatId,
     amount: 9000,
@@ -678,7 +685,9 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
   const phone = await enter({ type: 'resume', code, token: b.token })
   const owner = await enter({ type: 'resume', code, token: a.token })
   expect(await phone.command('advance', revision, action)).toEqual(receipt)
-  expect(phone.room.hold).toMatchObject({ kind: 'payment', fromPlot: 3, plot: 2 })
+  expect(phone.room.hold).toBeNull()
+  expect(phone.room.pipelineBills).toBeUndefined()
+  expect(phone.room.ledger.filter((e) => e.category === 'payment')).toHaveLength(2)
   const second = { category: 'payment', turn: 2, plot: 2, fromPlot: 3, rate: 1000, count: 1, wells: 3 }
   expect(phone.room.ledger[0]).toMatchObject({
     ...second,
@@ -692,7 +701,7 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
     amount: 3000,
     balance: 30000,
   })
-  expect((await move(phone, action)).phase).toBe('draw')
+  expect(phone.room.phase).toBe('draw')
   await move(phone, { type: 'offer', buyer: a.seatId!, seller: b.seatId!, plot: 2, price: 500 })
   const sold = await move(owner, { type: 'accept' })
   expect(routes(sold).map((r) => [r.idle, r.amount])).toEqual([
@@ -1079,6 +1088,30 @@ it('bids on behalf of one solvent computer, settles once after a human pass and 
   ).toEqual([{ amount: -500 }])
 })
 
+it('suspends only the turn timer from another seat and restores the balance after a restart', async () => {
+  const { tv, a, b, code } = await lobby()
+  await move(tv, { type: 'options', drilling: 'medium', inactivity: true })
+  await buyLand(tv, [a, b])
+  const pause = { type: 'pauseTimer', paused: true } as const
+  const { revision } = await sync(a)
+  expect((await a.command(randomUUID(), revision, pause)).ok).toBe(false)
+  expect((await a.command(randomUUID(), revision, { type: 'pause', paused: true })).ok).toBe(false)
+  const suspended = await move(b, pause)
+  expect(suspended).toMatchObject({ paused: false, timerPausedBy: b.seatId, round: 1, turnInRound: 1 })
+  expect((await sync(tv)).idlePausedAt).toBe(suspended.idlePausedAt)
+  await server.close()
+  fixture(code, (g) => {
+    g.idlePausedAt = Date.now() - 300000
+    g.idleDeadline = g.idlePausedAt + 15000
+  })
+  await start()
+  const player = await enter({ type: 'resume', code, token: b.token })
+  expect(player.room).toMatchObject({ timerPausedBy: b.seatId, active: a.seatId })
+  const resumed = await move(player, { type: 'pauseTimer', paused: false })
+  expect(resumed.idleDeadline).toBeGreaterThan(Date.now() + 10000)
+  expect(resumed.idleDeadline).toBeLessThanOrEqual(Date.now() + 15000)
+})
+
 it('uses a persistent inactivity timer and records a forfeit on the correct turn, even across restart', async () => {
   const { tv, a, b, code } = await lobby()
   await move(tv, { type: 'options', drilling: 'medium', inactivity: true })
@@ -1312,8 +1345,12 @@ it('runs a 12-controller Frontier table through a private survey, restart, drill
   expect(
     (await client().emitWithAck('access', { type: 'join', colour: 'red', name: 'Extra', code })).ok,
   ).toBe(false)
+  const preview = await sync(tv)
+  expect(preview.plotCount).toBe(81)
+  expect(boardFor(preview).highlands).toBe(true)
   const first = await startPlay(humans[0], humans)
   let room = await move(first, { type: 'continue' })
+  expect(room.terrain).toEqual(preview.terrain)
   const secrets =
     /"(seed|key|deckOrder|settings|cursor|regions|masks|privateSurveys|maxBids|history|queue|roundRemaining)"|private-geology-529/
   expect(JSON.stringify(room)).not.toMatch(secrets)
@@ -1458,12 +1495,16 @@ it('keeps a portfolio private across reconnect and settles a single price for ev
     price: 12500,
   })
   for (const other of [tv, c]) expect((await sync(other)).offer).toBeNull()
+  for (const party of [tv, a, b])
+    expect((await sync(party)).tradeNotice).toEqual({ from: a.seatId, to: b.seatId })
+  expect((await sync(c)).tradeNotice).toBeUndefined()
   b.socket.disconnect()
   const resumed = await enter({ type: 'resume', code, token: b.token })
   expect(resumed.room.offer?.plots).toEqual([1, 4])
   const result = await move(resumed, { type: 'acceptPortfolio' })
   expect(result.seats.find((s) => s.id === b.seatId)?.plots).toEqual([2, 1, 4])
   expect(result.ledger[0]).toMatchObject({ category: 'trade', amount: -12500, plot: null })
+  expect((await sync(tv)).tradeNotice).toBeUndefined()
 })
 
 it('hides proposed pipeline fees, restores the private reply and publishes accepted terms', async () => {
@@ -1477,6 +1518,7 @@ it('hides proposed pipeline fees, restores the private reply and publishes accep
   })
   await move(a, { type: 'proposeRate', from: 1, to: 2, price: 13500 })
   const response = await move(b, { type: 'counterRate', price: 4500 })
+  expect((await sync(tv)).tradeNotice).toEqual({ from: b.seatId, to: a.seatId })
   expect((await c.command('intruder', response.revision, { type: 'acceptRate' })).ok).toBe(false)
   for (const client of [c, tv]) {
     const view = await sync(client)
@@ -1530,4 +1572,35 @@ it('resumes timed planning from SQLite and keeps teammates’ balances private a
   expect(gift.seats[2].cash).toBeNull()
   expect((await sync(mate)).seats[2].cash).toBe(cash + 500)
   expect(mate.room.seats[0].cash).toBeNull()
+})
+
+it('persists loan consent privately and validates both roles before posting cash', async () => {
+  const { presetConfig } = await import('@king/config')
+  const { tv, a, b, code } = await lobby(false)
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Cara' })
+  await buyLand(a, [a, b, c])
+  fixture(code, (game) => {
+    game.config = { ...presetConfig('sandbox'), finance: true, properties: 18, supply }
+    game.deck = [{ kind: 'fire', purchase: false, rate: 0, max: 0 }]
+    game.cursor = 0
+  })
+  const offer = await move(a, { type: 'transfer', recipient: b.seatId!, amount: 5000, loan: true })
+  expect(offer.loanOffers).toHaveLength(1)
+  for (const observer of [tv, c]) expect((await sync(observer)).loanOffers).toEqual([])
+  const accept = { type: 'loanReply', lender: a.seatId!, accept: true } as const
+  expect((await c.command(randomUUID(), offer.revision, accept)).ok).toBe(false)
+  await move(a, { type: 'draw' })
+  await move(a, { type: 'continue' })
+  await move(a, { type: 'end' })
+  const restored = await enter({ type: 'resume', code, token: b.token })
+  expect(restored.room.loanOffers).toEqual(offer.loanOffers)
+  const borrowed = await move(restored, accept)
+  expect(borrowed.loans).toEqual(offer.loanOffers)
+  expect(borrowed.ledger[0]).toMatchObject({ category: 'loan', amount: 5000 })
+  expect((await sync(tv)).loans).toEqual([])
+  expect((await sync(c)).loans).toEqual([])
+  expect((await restored.command(randomUUID(), borrowed.revision, accept)).ok).toBe(false)
+  const paid = await move(restored, { type: 'repay', lender: a.seatId!, amount: 5000 })
+  expect(paid.loans).toEqual([])
+  expect(paid.ledger[0]).toMatchObject({ category: 'repayment', amount: -5000 })
 })

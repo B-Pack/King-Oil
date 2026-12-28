@@ -1,6 +1,6 @@
 import type { Action, Seat, Snapshot } from '@king/protocol'
 import { boardFor, canPipe, openSites, owner, pipePrice, drillPrice } from '@king/config'
-export type Intent = Extract<Action, { type: 'buy' | 'pipe' | 'drill' }>
+export type Intent = Extract<Action, { type: 'buy' | 'pipe' | 'drill' }> | { type: 'drillPlot'; plot: number }
 
 export function options(room: Snapshot, me: Seat): Intent[] {
   const { plots } = boardFor(room)
@@ -8,7 +8,9 @@ export function options(room: Snapshot, me: Seat): Intent[] {
   for (const plot of plots) {
     if (!owner(room, plot.id) && !room.closed.includes(plot.id)) choices.push({ type: 'buy', plot: plot.id })
   }
-  for (const site of openSites(room, me.id)) choices.push({ type: 'drill', siteId: site.id })
+  const open = openSites(room, me.id)
+  for (const plot of new Set(open.map((s) => s.plot))) choices.push({ type: 'drillPlot', plot })
+  for (const site of open) choices.push({ type: 'drill', siteId: site.id })
   for (const from of me.plots) {
     for (const target of plots)
       if (canPipe(room, from, target.id)) choices.push({ type: 'pipe', from, to: target.id })
@@ -32,6 +34,12 @@ export function available(room: Snapshot, me: Seat, action: Intent) {
   )
     return false
   switch (action.type) {
+    case 'drillPlot':
+      return (
+        room.phase === 'drill' &&
+        room.remaining > 0 &&
+        openSites(room, me.id).some((s) => s.plot === action.plot)
+      )
     case 'drill':
       return (
         room.phase === 'drill' &&
@@ -67,6 +75,8 @@ export function describe(room: Snapshot, me: Seat, intent: Intent) {
   switch (intent.type) {
     case 'buy':
       return 'Buy plot ' + intent.plot + ' · ' + price(boardFor(room).plots[intent.plot - 1].price)
+    case 'drillPlot':
+      return 'Drill plot ' + intent.plot + ' · choose site later'
     case 'drill':
       return (
         'Drill ' + intent.siteId + ' · up to ' + price(Math.max(0, drillPrice.deep - technology(room, me)))

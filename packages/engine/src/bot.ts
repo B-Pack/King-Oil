@@ -1,5 +1,6 @@
 import {
   teamNumber,
+  surveyFields,
   bidStep,
   contractDiscount,
   refineryPrice,
@@ -69,7 +70,15 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     phase === 'finished'
   )
     return null
-  if (hold) return active === seatId ? { type: 'continue' } : null
+  if (hold) {
+    if (active !== seatId) return null
+    if (hold.freeSurvey) {
+      const eligible = surveyFields(room, seatId, room.surveys)
+      const plot = me.plots.find((id) => eligible.has(id)) ?? eligible.keys().next().value
+      if (plot) return { type: 'freeSurvey', plot }
+    }
+    return { type: 'continue' }
+  }
   if (!offer && !auction && active !== seatId) return null
 
   const board = boardFor(room)

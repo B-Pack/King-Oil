@@ -297,7 +297,7 @@ it('allows a standing bid to win on expiry, never a late maximum or an extra bid
   const f = table(3, { autoBid: true, auctionSeconds: 5, turnSeconds: 30 })
   f.setup()
   f.bankrupt()
-  expect(() => f.play('yellow', { type: 'maxBid', amount: 1000 })).toThrow(/wait/i)
+  expect(() => f.play('yellow', { type: 'bid', amount: 500 })).toThrow(/wait/i)
   f.play('blue', { type: 'maxBid', amount: 3000 })
   f.ctx.at += 3000
   f.play(host, { type: 'pause', paused: true })
@@ -475,7 +475,7 @@ it('scores a committed discovery on timeout before any new turn or optional spen
   f.ack()
   f.act({ type: 'declare', count: 2 })
   f.act({ type: 'drill', siteId: '1-05' })
-  expect(f.timeout()).toEqual([])
+  expect(f.timeout().map((entry) => entry.amount)).toEqual([-2000, 2000])
   expect(f.game).toMatchObject({
     turn: 1,
     remaining: 0,
@@ -568,7 +568,8 @@ it.each(['grant', 'rebate', 'failure', 'inspection'] as const)(
     expect(entries.map((s) => s.amount)).toEqual([-value, value])
     expect(entries[0].participant).toBe(['grant', 'rebate'].includes(id) ? 'bank' : 'red')
     f.ack()
-    expect(f.game.phase).toBe('end')
+    expect(f.game.phase).toBe(id === 'inspection' ? 'end' : 'draw')
+    expect(f.game.turn).toBe(1)
   },
 )
 
@@ -593,7 +594,7 @@ it('offers legal sales to settle an unaffordable event repair', () => {
   f.play('blue', { type: 'accept' })
   f.ack()
   f.act({ type: 'pay' })
-  expect(f.game.phase).toBe('end')
+  expect(f.game.phase).toBe('draw')
   expect(f.game.seats[0].cash).toBe(0)
 })
 
@@ -601,8 +602,7 @@ it('applies technology only to the next drill', () => {
   const f = experiment('technology')
   f.drawEvent('technology')
   f.ack()
-  f.act({ type: 'end' })
-  f.emptyTurn()
+  expect(f.game.phase).toBe('draw')
   f.draw(royalty)
   f.ack()
   f.act({ type: 'declare', count: 2 })
@@ -693,7 +693,14 @@ it('waives the no-sites fee only when unused sites are under a regional moratori
 
 it('stores only one imprecise private survey per owned field and blocks ineligible targets before sampling', () => {
   const f = experiment('discovery')
-  f.drawEvent('discovery')
+  expect(f.drawEvent('discovery')).toEqual([])
+  expect(f.game.hold?.freeSurvey).toBe(true)
+  expect(f.game.privateSurveys).toBeUndefined()
+  expect(() => f.play('blue', { type: 'freeSurvey', plot: 2 })).toThrow()
+  expect(() => f.act({ type: 'freeSurvey', plot: 2 })).toThrow()
+  expect(f.act({ type: 'freeSurvey', plot: 1 })).toEqual([])
+  expect(() => f.act({ type: 'freeSurvey', plot: 3 })).toThrow()
+  expect(f.game.privateSurveys?.red[0].discoveryAt).toBe(f.game.hold?.at)
   f.ack()
   expect(f.game.privateSurveys?.red).toMatchObject([{ plot: 1 }])
   expect(f.game.privateSurveys?.blue).toBeUndefined()
@@ -701,12 +708,16 @@ it('stores only one imprecise private survey per owned field and blocks ineligib
   expect(JSON.stringify(f.game.history)).not.toContain('signal')
   expect(() => f.act({ type: 'survey', plot: 1 })).toThrow()
   expect(() => f.act({ type: 'survey', plot: 2 })).toThrow()
-  f.act({ type: 'end' })
+  expect(f.game.phase).toBe('draw')
+  expect(f.act({ type: 'survey', plot: 3 }).map((e) => e.amount)).toEqual([-2500, 2500])
+  expect(() => f.act({ type: 'survey', plot: 3 })).toThrow()
+  f.emptyTurn()
   const entries = f.act({ type: 'survey', plot: 2 })
   expect(entries.map((e) => e.amount)).toEqual([-2500, 2500])
   expect(f.game.strikes).toHaveLength(0)
   f.reload()
-  expect(f.game.privateSurveys?.blue[0].message).toMatch(/uncertain/)
+  expect(f.game.privateSurveys?.blue[0].message).toMatch(/could still be dry|still possible/)
+  expect(f.game.privateSurveys?.blue[0].price).toBe(2500)
 })
 
 it('rejects a disabled survey or a corrupt event before changing money or sampling hidden wells', () => {
@@ -978,4 +989,232 @@ it.each(['shortage', 'moratorium'] as const)('clears %s shading after the last t
   expect(regionalTint(f.game, 1)).toBeTruthy()
   f.emptyTurn()
   expect(regionalTint(f.game, 1)).toBeUndefined()
+})
+
+it('shows one turn per company in each round and expires a circuit on turn nine', () => {
+  const f = table(8, { preset: 'tycoon' })
+  f.setup()
+  f.drawEvent('boom')
+  f.ack()
+  for (let turn = 1; turn <= 8; turn++) {
+    expect(f.game).toMatchObject({ turn, round: 1, turnInRound: turn, roundSize: 8 })
+    expect(f.game.modifiers?.[0]).toMatchObject({ id: 'boom', through: 8 })
+    f.emptyTurn()
+    f.reload()
+  }
+  expect(f.game).toMatchObject({ turn: 9, round: 2, turnInRound: 1, roundSize: 8, modifiers: [] })
+})
+
+it('lets only another player suspend a turn budget and combines pause reasons once across reload', () => {
+  const f = table(3, { turnSeconds: 30 })
+  f.setup()
+  const active = f.game.active!
+  const seller = f.game.seats.find((s) => s.id === active)!
+  const buyer = f.game.seats.find((s) => s.id !== active)!.id
+  const pause = { type: 'pauseTimer', paused: true } as const
+  expect(() => f.act(pause)).toThrow()
+  expect(() => f.play(host, pause)).toThrow()
+  expect(() => f.play('unseated', pause)).toThrow()
+  f.ctx.at += 20000
+  f.play(buyer, pause)
+  const boundary = f.ctx.at
+  expect(f.game).toMatchObject({ timerPausedBy: buyer, idlePausedAt: boundary, paused: false })
+  f.game.phase = 'debt'
+  f.game.debt = { category: 'drill', to: 'bank', plot: seller.plots[0], amount: 6000 }
+  f.cutCash(active, 500)
+  f.ctx.at += 40000
+  f.act({ type: 'offer', seller: active, buyer, plot: seller.plots[0], price: 8000 })
+  f.play(host, { type: 'pause', paused: true })
+  f.ctx.at += 15000
+  f.reload()
+  f.play(host, { type: 'pause', paused: false })
+  f.play(buyer, { type: 'pauseTimer', paused: false })
+  expect(f.game).toMatchObject({ salePending: true, idlePausedAt: boundary })
+  expect(() => f.play('system', { type: 'timeout' })).toThrow()
+  f.play(buyer, { type: 'accept' })
+  expect(f.game.idleDeadline).toBe(f.ctx.at + 10000)
+  expect(f.game.idlePausedAt).toBeUndefined()
+  expect(f.game.salePending).toBeUndefined()
+})
+
+it('reports wall time and each regular turn across a full pause and a restart', () => {
+  const f = table(2, { victory: 'rounds', target: 2 })
+  f.setup()
+  const a = f.game.active!
+  f.ctx.at += 2100
+  f.play(host, { type: 'pause', paused: true })
+  f.ctx.at += 3000
+  f.reload()
+  f.play(host, { type: 'pause', paused: false })
+  f.emptyTurn()
+  const b = f.game.active!
+  f.ctx.at += 1900
+  f.emptyTurn()
+  f.ctx.at += 4000
+  f.emptyTurn()
+  f.ctx.at += 5000
+  f.emptyTurn()
+  expect(f.game.report?.timing).toEqual({ gameMs: 16000, turnMs: { [a]: 6100, [b]: 6900 } })
+})
+
+it('holds off-turn maximums privately until the correct seat without moving the bid clock', () => {
+  const f = table(4, { autoBid: true })
+  f.setup()
+  f.bankrupt()
+  const before = structuredClone(f.game.auction)
+  expect(f.play('yellow', { type: 'maxBid', amount: 3000 })).toEqual([])
+  expect(f.game.auction).toEqual(before)
+  f.reload()
+  f.play('blue', { type: 'bid', amount: 500 })
+  expect(f.game.auction).toMatchObject({ bidder: 'white', leader: 'yellow', bid: 1000 })
+  f.play('yellow', { type: 'maxBid', amount: 2000 })
+  f.play('white', { type: 'pass' })
+  expect(() => f.play('white', { type: 'maxBid', amount: 2500 })).toThrow()
+  f.play('blue', { type: 'bid', amount: 1500 })
+  expect(f.game.auction).toMatchObject({ bidder: 'blue', leader: 'yellow', bid: 2000 })
+})
+
+it('does not enter purchase when every plot is owned or retired', () => {
+  const f = table()
+  f.setup()
+  f.game.closed = boardFor(f.game)
+    .plots.slice(2)
+    .map((p) => p.id)
+  f.draw({ ...royalty, purchase: true })
+  f.ack()
+  f.act({ type: 'declare', count: 1 })
+  f.act({ type: 'drill', siteId: '1-01' })
+  f.ack()
+  expect(f.game.phase).toBe('end')
+  expect(() => f.act({ type: 'buy', plot: 3 })).toThrow()
+})
+
+it('keeps credit optional and prices combined principal without manufacturing net worth', () => {
+  const off = table()
+  off.setup()
+  expect(() => off.act({ type: 'borrow', amount: 1000 })).toThrow(/disabled/)
+  const f = table(3, { finance: true })
+  f.setup()
+  const initial = f.game.bank
+  const worth = () => {
+    const s = f.game.history.at(-1)!.players[0]
+    return s.assets + s.cash
+  }
+  const start = worth()
+  expect(() => f.act({ type: 'borrow', amount: 101 })).toThrow()
+  expect(() => f.act({ type: 'borrow', amount: initial + 500 })).toThrow()
+  expect(() => f.play('blue', { type: 'borrow', amount: 500 })).toThrow()
+  f.act({ type: 'borrow', amount: 10000 })
+  f.act({ type: 'borrow', amount: 5000 })
+  expect(f.game.bank).toBe(initial - 15000)
+  expect(worth()).toBe(start)
+  f.reload()
+  for (let i = 0; i < 3; i++) f.emptyTurn()
+  expect(f.game.hold?.message).toContain('$1,650')
+  f.ack()
+  f.act({ type: 'repay', lender: 'bank', amount: 5000 })
+  expect(f.game.loans?.[0].principal).toBe(10000)
+  for (let i = 0; i < 3; i++) f.emptyTurn()
+  expect(f.game.hold?.message).toContain('$1,000')
+  f.ack()
+  f.act({ type: 'repay', lender: 'bank', amount: 10000 })
+  expect(f.game.bank).toBe(initial + 2650)
+  expect(f.game.loans).toEqual([])
+})
+
+it('requires consent and available cash for private loans and honours gifts during debt', () => {
+  const f = table(3, { finance: true })
+  f.setup()
+  const initial = f.game.seats[1].cash
+  const request = { type: 'transfer', loan: true, amount: 3000, recipient: 'blue' } as const
+  expect(f.act(request)).toEqual([])
+  const accept = { type: 'loanReply', lender: 'red', accept: true } as const
+  expect(() => f.play('yellow', accept)).toThrow()
+  f.emptyTurn()
+  f.cutCash('red', 500)
+  expect(() => f.act(accept)).toThrow()
+  f.cutCash('red', 3000)
+  f.act(accept)
+  expect(f.game.seats[1].cash).toBe(initial + 3000)
+  expect(() => f.act(accept)).toThrow()
+  f.act({ type: 'repay', lender: 'red', amount: 3000 })
+  expect(f.game.loans).toEqual([])
+  f.cutCash('blue', 0)
+  f.game.phase = 'debt'
+  f.game.debt = { to: 'bank', amount: 3000, plot: null, category: 'interest' }
+  f.play('red', { ...request, loan: false })
+  f.act({ type: 'pay' })
+  f.ack()
+  expect(f.game.phase).toBe('draw')
+  expect(f.game.debt).toBeNull()
+})
+
+function recovery() {
+  const f = table(3, { finance: true })
+  f.setup()
+  f.bankrupt()
+  expect(f.game.seats[0]).toMatchObject({ cash: 15000, eliminated: true })
+  f.play('blue', { type: 'pass' })
+  f.play('yellow', { type: 'pass' })
+  f.ack()
+  return f
+}
+
+it('persists one recovery roll per round and restores the seat without stealing another turn', () => {
+  const f = recovery()
+  const request = { type: 'borrow', amount: 10000 } as const
+  f.ctx.random = () => 9
+  f.play('red', request)
+  expect(f.game.recoveryRolls?.red.roll).toBe(10)
+  expect(f.game.seats[0].eliminated).toBe(true)
+  f.reload()
+  expect(() => f.play('red', request)).toThrow(/roll/)
+  f.emptyTurn()
+  f.emptyTurn()
+  f.ctx.random = () => 10
+  f.play('red', request)
+  expect(f.game.recoveryRolls?.red.roll).toBe(11)
+  expect(f.game.seats[0]).toMatchObject({ cash: 25000, eliminated: false })
+  expect(f.game.active).toBe('blue')
+  f.emptyTurn()
+  f.emptyTurn()
+  expect(f.game.active).toBe('red')
+  expect(f.game.hold?.message).toContain('interest')
+})
+
+it('recovers with a bailout or a single legal vacant purchase', () => {
+  const f = recovery()
+  f.act({ type: 'transfer', recipient: 'red', amount: 500, loan: false })
+  expect(f.game.seats[0]).toMatchObject({ cash: 15500, eliminated: false })
+  const g = recovery()
+  expect(() => g.play('red', { type: 'buyBack', plot: 1 })).toThrow()
+  g.play('red', { type: 'buyBack', plot: 4 })
+  expect(g.game.seats[0]).toMatchObject({ plots: [4], eliminated: false })
+  expect(() => g.play('red', { type: 'buyBack', plot: 5 })).toThrow()
+})
+
+it('skips previously surveyed holdings and redraws without spending when none qualify', () => {
+  const f = experiment('discovery')
+  f.game.closed = boardFor(f.game)
+    .plots.filter((p) => p.id > 3)
+    .map((p) => p.id)
+  f.act({ type: 'survey', plot: 1 })
+  const cash = f.game.seats[0].cash
+  f.drawEvent('discovery')
+  expect(() => f.act({ type: 'freeSurvey', plot: 1 })).toThrow()
+  expect(() => f.act({ type: 'freeSurvey', plot: 4 })).toThrow()
+  f.reload()
+  expect(f.act({ type: 'freeSurvey', plot: 3 })).toEqual([])
+  expect(owner(f.game, 3)).toBeUndefined()
+  expect(f.game.privateSurveys?.red.map((s) => s.plot)).toEqual([1, 3])
+  f.ack()
+  f.ctx.at += 1
+  f.drawEvent('discovery')
+  expect(f.game.hold?.message).toContain('No eligible plot')
+  expect(f.game.privateSurveys?.red).toHaveLength(2)
+  expect(f.game.privateSurveys?.red.some((s) => s.discoveryAt === f.game.hold?.at)).toBe(false)
+  f.ack()
+  expect(f.game.phase).toBe('draw')
+  expect(f.game.seats[0].cash).toBe(cash)
+  expect(f.game.strikes).toEqual([])
 })

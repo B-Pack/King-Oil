@@ -129,3 +129,61 @@
 .company-picker legend {
   margin: 0 0 5px;
 }
+
+/* Use the full quiet zone. Large screens can open the code across the room. */
+.watch-join {
+  text-align: center;
+  margin: 0.8em 0;
+  color: var(--green);
+}
+.watch-join .watch-qr {
+  display: grid;
+  justify-items: center;
+  margin: 0.6em auto;
+  gap: 0.4em;
+  color: inherit;
+  font-weight: 700;
+  cursor: zoom-in;
+}
+.watch-join .watch-qr span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.watch-join img {
+  display: block;
+  width: min(100%, clamp(148px, 29vh, 300px));
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.watch-join strong {
+  font: 700 1.75em/1 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.09em;
+  vertical-align: middle;
+  margin-left: 0.22em;
+}
+.watch-join dialog {
+  margin: auto;
+  padding: 1em 1.75em 1.5em;
+  color: inherit;
+  background: #fffdf1;
+  border: none;
+  border-radius: 12px;
+  font-size: clamp(16px, 2.5vmin, 36px);
+}
+.watch-join dialog::backdrop {
+  background: rgb(8 24 19 / 88%);
+}
+.watch-join dialog img {
+  margin: 0.7em auto;
+  width: min(68vw, 60dvh, 960px);
+}
+.watch-join dialog button {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 0.3em;
+  padding: 0.35em;
+  font-weight: 700;
+}

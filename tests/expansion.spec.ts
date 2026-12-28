@@ -203,7 +203,31 @@ test('host imports rules and two controllers revalidate private plans before a s
       await p.getByTestId('ready').tap()
     }
     await expect(host.getByTestId('idle-option')).toHaveCount(0)
+    await expect(a.getByTestId('start')).toBeEnabled()
+    await expect(a.getByTestId('game-options')).toHaveCount(0)
+    await host.getByRole('button', { name: /Edit game settings/ }).click()
+    await expect(host.getByTestId('game-preset')).toHaveValue('sandbox')
+    await expect(host.getByTestId('max-players')).toHaveValue('2')
+    await expect(apply).toBeDisabled()
+    await host.getByTestId('game-preset').selectOption('classic')
+    await host.getByLabel('Cancel changes').click()
+    await expect(a.getByTestId('start')).toBeEnabled()
+    await host.getByTestId('game-options').click()
+    await expect(host.getByTestId('game-preset')).toHaveValue('sandbox')
+    await host.getByTestId('max-players').selectOption('6')
+    await capture(host, 'edit-lobby')
+    await apply.click()
+    await expect(host.getByTestId('room-code')).toHaveText(code)
+    await capture(host, 'updated-lobby')
+    for (const phone of [a, b]) {
+      await expect(phone.getByText(/host updated the game settings/)).toBeVisible()
+      await expect(phone.getByText('2–6 players · 2 joined')).toBeVisible()
+      await expect(phone.getByTestId('ready')).toHaveText(/I’m ready/)
+    }
+    await a.getByTestId('ready').tap()
+    await b.getByTestId('ready').tap()
     await a.getByTestId('start').tap()
+    await expect(host.getByTestId('game-options')).toHaveCount(0)
     await expect(a.getByTestId('first-buyer')).toHaveText(/buys first/)
     const first = (await a.getByTestId('first-buyer').textContent())?.includes('Adele') ? a : b
     const other = first === a ? b : a

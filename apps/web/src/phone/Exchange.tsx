@@ -1,4 +1,5 @@
-import { Lots } from '../Settlement'
+import { Finance } from './Finance'
+import { Lots, PipelineStatement } from '../Settlement'
 import { RateReply } from './Infrastructure'
 import { Survey } from './Survey'
 import { useRef, useState } from 'react'
@@ -219,7 +220,13 @@ export function Trade({ room, me, act, disabled }: Controls) {
           <Projection {...{ room, me, plot }} buyer={buyer.id} plots={portfolio} />
           <Price room={room} price={price} setPrice={setValue} />
           <small className={problem ? 'ph-loss' : ''}>
-            {problem ?? 'Use ' + money(bidStep) + ' steps. Only ' + other.name + ' can see your offer.'}
+            {problem ??
+              'Use ' +
+                money(bidStep) +
+                ' steps. Only ' +
+                other.name +
+                ' can see your terms.' +
+                (room.solo || room.passPlay ? '' : ' The host TV shows both names.')}
           </small>
           <button
             className="ph-secondary"
@@ -333,15 +340,17 @@ export function Debt(props: Controls) {
     <section className="ph-section ph-details">
       <Intro
         label={
-          debt.category === 'payment'
-            ? 'Pipeline payment'
-            : debt.category === 'drill'
-              ? 'Drilling bill'
-              : debt.category === 'inactivity'
-                ? 'Inactivity fine'
-                : debt.category === 'event'
-                  ? 'Equipment or pipeline bill'
-                  : 'No open sites'
+          debt.category === 'interest'
+            ? 'Loan interest'
+            : debt.category === 'payment'
+              ? 'Pipeline payment'
+              : debt.category === 'drill'
+                ? 'Drilling bill'
+                : debt.category === 'inactivity'
+                  ? 'Inactivity fine'
+                  : debt.category === 'event'
+                    ? 'Equipment or pipeline bill'
+                    : 'No open sites'
         }
         title={'Due ' + money(debt.amount)}
       >
@@ -355,6 +364,7 @@ export function Debt(props: Controls) {
           </small>
         )}
       </Intro>
+      {debt.category === 'payment' && <PipelineStatement room={room} />}
       {shortage <= 0 ? (
         <button
           className="ph-action"
@@ -367,18 +377,23 @@ export function Debt(props: Controls) {
       ) : (
         <>
           <div className="ph-callout ko-insolvency" role="alert">
-            <b>Bankruptcy risk · {money(debt.amount)} due</b><br />
+            <b>Bankruptcy risk · {money(debt.amount)} due</b>
+            <br />
             You’re short {money(shortage)}.{' '}
             {me.plots.length
               ? 'Try selling a property before declaring bankruptcy.'
               : 'You have no properties left to sell.'}
           </div>
+          <Finance {...props} />
           {!!me.plots.length && <Trade {...props} />}
           {confirm ? (
             <div className="ph-stack">
               <p>
-                You’ll be eliminated and return {money(me.cash)} to the bank.
-                {me.plots.length > 0 && ' If play continues, these plots go to auction in order: ' + me.plots.join(', ') + '.'}
+                {room.config?.finance
+                  ? 'You’ll enter recovery if play continues. Your loans close. Open Bank after the auction to rejoin.'
+                  : 'You’ll be eliminated and return ' + money(me.cash) + ' to the bank.'}
+                {me.plots.length > 0 &&
+                  ' If play continues, these plots go to auction in order: ' + me.plots.join(', ') + '.'}
               </p>
               <button
                 className="ph-action"
@@ -461,16 +476,21 @@ export function Auction({ room, me, act, disabled, now }: Table) {
           {high ? high.name + ' leads at ' + money(bid) : 'No bids yet'} · Next {money(next)}
         </p>
         <p>Available {money(me.cash)}</p>
-        {!out && !short && !leading && <small>If you win at {money(next)}, you keep {money((me.cash ?? 0)-next)} before bills.</small>}
+        {!out && !short && !leading && (
+          <small>
+            If you win at {money(next)}, you keep {money((me.cash ?? 0) - next)} before bills.
+          </small>
+        )}
       </div>
       <Lots room={room} />
       {room.maxBid !== undefined && <small>Private bid limit · {money(room.maxBid)}</small>}
-      {room.config?.autoBid && bidder && mine && !leading && !out && !short && (
+      {room.config?.autoBid && bidder && !out && !short && (
         <details className="ph-maximum">
           <summary>Automatic maximum bid</summary>
           <p>
-            Bid {money(next)} now and authorize {money(bidStep)} raises up to your private limit on this lot.
-            You pass automatically if the next bid exceeds this limit.
+            {mine ? 'Bid ' + money(next) + ' now' : 'Wait for your next bidding turn'} and authorize{' '}
+            {money(bidStep)} raises up to your private limit on this lot. You pass automatically if the next
+            bid exceeds this limit.
           </p>
           <label>
             Maximum in dollars
@@ -500,16 +520,16 @@ export function Auction({ room, me, act, disabled, now }: Table) {
           </button>
         </details>
       )}
-      <FieldMap room={room} target={{ plot }} />
       {!me.eliminated &&
         (room.pipes.length ? (
-          <div className="ph-stack">
-            <b>Your pipelines if you win</b>
+          <div className="ph-stack" data-testid="auction-pipelines">
+            <b>Pipeline totals · now vs. winning plot {plot}</b>
             <FlowSummary room={room} me={me} transfer={{ plot, buyer: me.id }} />
           </div>
         ) : (
           <small>No pipeline commitments on this lot</small>
         ))}
+      <FieldMap room={room} target={{ plot }} />
       <div className="ph-sticky">
         <small>{status}</small>
         {!me.eliminated && (

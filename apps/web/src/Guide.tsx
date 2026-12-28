@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import {
   wellValue,
+  bankruptcyMinimum,
+  recoveryRollNeeded,
+  baseInterestPercent,
+  interestTier,
+  interestStepPercent,
+  maxInterestPercent,
   pipePrice,
   noSiteFee,
   capacity,
@@ -82,6 +88,12 @@ function chapters(room: Snapshot | null) {
           cash(noSiteFee) +
           ' instead of drilling.',
         'No open sites? Review the warning and select Pay fine. ' + data.pacing,
+        'A turn belongs to one company. A round gives every remaining company one turn. A one-circuit event counts the current turn, even when drawn mid-round.',
+        ...(room?.config?.turnSeconds || room?.inactivity
+          ? [
+              'Other players can pause your timer without stopping play. A pending debt sale pauses it automatically. When the sale closes, your remaining time is restored.',
+            ]
+          : []),
         'Use Pipelines to compare receipts and bills before buying. The slider estimates payback from extra production without predicting discoveries. You may add eligible pipelines during your own turn, including after a strike. First finish mandatory payments and acknowledge the last result.',
       ],
     },
@@ -89,7 +101,7 @@ function chapters(room: Snapshot | null) {
       title: 'Drilling for oil',
       text: [
         'Declare at least one drill and at most the smaller of the card limit and your open sites. You may split the drills across properties. Pick each site after seeing the previous result. Check the highlighted site before you drill.',
-        'Count bands above the rig. An oil strike gets a derrick. A dry hole gets a permanent cap. Used sites cannot be drilled again. You may risk drilling below $6,000. You owe only the actual bill.',
+        'Count bands above the rig. An oil strike gets a derrick. A dry hole gets a permanent cap. Used sites cannot be drilled again. You may risk drilling below $6,000. The bank charges the actual bill after the animation. You must still press Continue.',
         'The odds beside the board estimate the chance of finding oil at a random remaining site. They use all public discoveries, including wells later capped by fire. Easy and Medium have more deep oil. Hard · Original uses the supplied model.',
         'The underground model uses three simulated discs. All strikes count equally for royalties, even at different depths.',
       ],
@@ -130,14 +142,38 @@ function chapters(room: Snapshot | null) {
           '. For one, two or three parallel lines, collect ' +
           pipeRates.slice(1).map(cash).join(', ') +
           ' respectively per well on the destination. Count each originating property separately.',
-        'Start-of-turn payments are due from the destination owner to the source owner. Common ownership makes the line idle and worth $0 in payments. It reactivates if ownership separates. A retained idle line still scores.',
+        'At the start of a turn, one statement lists all pipeline payments from the destination owner to the source owners. Bills settle in order until one exceeds available cash. Review the remaining bills before selling land. Common ownership makes the line idle and worth $0 in payments. It reactivates if ownership separates. A retained idle line still scores.',
       ],
     },
     {
       title: 'Sales and bankruptcy',
       text: [
-        'During your turn, send a private offer to buy or sell a property. Include the wells, caps and pipelines. Use $500 increments. The other party can counter, accept or decline. There are no loans or mortgages.',
-        'If a bill exceeds your cash, sell land to raise funds. You still owe the bill. If you cannot pay, declare bankruptcy. Your remaining cash goes to the bank. Creditors receive nothing for the unpaid bill.',
+        'During a bankruptcy auction, green figures show your total pipeline receipts and bills if you win, along with each change in income or cost. A higher bill means more money owed. During your turn, send a private offer to buy or sell a property. Include the wells, caps and pipelines. Use $500 increments. The other party can counter, accept or decline.',
+        'If a bill exceeds your cash, sell land to raise funds. You still owe the bill. If you cannot pay, declare bankruptcy. Creditors receive nothing for the unpaid bill.',
+        ...(c.finance
+          ? [
+              'Experimental finance · In Bank you can give money, offer an interest-free loan or borrow from the bank. An offer moves money only on acceptance. You can send help off-turn to a company in debt or recovery.',
+              'Choose $500 increments up to bank stock. Bank interest starts at ' +
+                baseInterestPercent +
+                '% and increases by ' +
+                interestStepPercent +
+                ' point per additional ' +
+                cash(interestTier) +
+                ' tier, up to ' +
+                maxInterestPercent +
+                '%. The bank charges interest on outstanding principal before each draw turn. Repay principal separately. Loans count against net worth. Lenders count outstanding credit as an asset.',
+              'Bankruptcy cancels loans on both sides. The bank adjusts your cash to ' +
+                cash(bankruptcyMinimum) +
+                ' subject to reserves. If play continues, watch after auction or use Bank to buy vacant land. A gift or accepted loan also brings you back next round. Roll ' +
+                recoveryRollNeeded +
+                ' or higher on a d20 for recovery credit, once per round.',
+            ]
+          : ['Remaining cash returns to the bank. Loans are disabled.']),
+        ...(c.autoBid
+          ? [
+              'You can set your private maximum before your bid. Your first raise waits for your bidding turn.',
+            ]
+          : []),
         'Unless only one player remains, each lot opens at ' +
           cash(bidStep) +
           '. Bid one step or pass for this lot. The leader cannot raise their own bid. Each eligible person gets ' +
@@ -176,7 +212,7 @@ function chapters(room: Snapshot | null) {
     )
   if (events.length)
     current[4].text.push(
-      'Global and regional events marked Draw again take effect immediately. Press Continue and draw another Wildcat this turn. Company events replace your normal draw. Settle any debt before ending your turn.',
+      'Resolve events marked Draw again before your next card. Press Continue, pay any outstanding bill and draw another Wildcat on this turn. Only Pipeline inspection ends the chain.',
       ...events,
     )
   current[7].text.unshift(
@@ -409,7 +445,9 @@ export function Guide({
     room?.hold?.kind === 'card'
       ? 4
       : room?.hold?.kind === 'payment'
-        ? 5
+        ? room.hold.fromPlot
+          ? 5
+          : 6
         : room?.offer
           ? 6
           : context[room?.phase ?? 'lobby']
@@ -430,7 +468,11 @@ export function Guide({
       {room?.auction && !room.hold && <BidAlert room={room} close={close} />}
       {(room?.idleDeadline || room?.endsAt || room?.planUntil) && (
         <p className="ko-clock">
-          {room.paused ? 'Game paused.' : 'The game clock keeps running while you read.'}
+          {room.paused
+            ? 'Game paused.'
+            : room.idlePausedAt !== undefined
+              ? 'Turn timer paused. Reading does not stop the match clock.'
+              : 'The game clock keeps running while you read.'}
         </p>
       )}
       {room?.debt && (

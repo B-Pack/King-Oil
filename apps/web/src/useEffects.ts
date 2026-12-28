@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Snapshot } from '@king/protocol'
-import { clips, cues } from './cues'
+import { clips, cues, newTrade } from './cues'
 import { now } from './session'
 import source from './effects.mp3'
 
@@ -72,14 +72,16 @@ export function useEffects(
     const fresh = last?.code !== room.code
     if (!fresh && last.revision === room.revision) return
     const entry = room.activity?.at(-1)
+    const trade = newTrade(room, last)
     const inLobby = room.phase === 'lobby'
     if (inLobby && (!fresh || room.viewer || room.revision > 1)) return
-    if (!inLobby && !room.hold && entry?.revision !== room.revision) return
+    if (!trade && !inLobby && !room.hold && entry?.revision !== room.revision) return
     if (!fresh && room.hold && last.hold?.at === room.hold.at && last.hold.kind === room.hold.kind) return
-    const at = inLobby ? now() : (room.hold?.at ?? entry?.at)
+    const at = trade || inLobby ? now() : (room.hold?.at ?? entry?.at)
     if (!at || now() - at > 1200 || (fresh && !inLobby && room.hold?.kind !== 'drawOrder')) return
     stop()
     if (
+      !trade &&
       document.querySelector('[data-browsing="true"]') &&
       !document.querySelector('.mobile-board,.solo.split')
     )

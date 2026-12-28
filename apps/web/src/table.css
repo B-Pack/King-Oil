@@ -265,3 +265,79 @@
     margin-top: -0.26em;
   }
 }
+
+/* One button per seat keeps the entire field visible. Show details for
+   only the selected company so lobby controls cannot push names away. */
+.tv-summary {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+}
+.tv-summary .roster {
+  margin-block: 0.5em;
+}
+.tv-seats {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.45em;
+  border-bottom: 1px solid var(--rule);
+}
+.tv-seats button {
+  display: flex;
+  gap: 0.25em;
+  align-items: center;
+  width: 100%;
+  min-height: 2.25em;
+  padding: 0.28em;
+  font-weight: 700;
+  border-top: 1px solid var(--rule);
+  font-size: 0.94em;
+}
+.tv-seats button:is(:hover, [aria-expanded='true']) {
+  background-color: #dfe8cf;
+}
+.tv-seats button svg {
+  margin-left: auto;
+  flex: none;
+}
+.tv-seats button .marker {
+  font-size: 1.2em;
+}
+.tv-seats button span:nth-child(2) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ko-trades {
+  background: #ffc85d;
+  color: #203a2b;
+  border-block: 1px solid #9b6927;
+  flex: none;
+  font-size: 0.94em;
+}
+.ko-trades ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ko-trades li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 44px;
+  padding: 0.2em 0.6em;
+}
+.ko-trades svg {
+  flex: none;
+}
+.ph-shell .ko-trades button {
+  margin-left: auto;
+  font-size: 0.94em;
+  color: #173e2b;
+  flex: none;
+}

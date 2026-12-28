@@ -1,3 +1,4 @@
+import { options, available } from './phone/planning'
 import { expect, it } from 'vitest'
 import { eventRegistry, presetConfig } from '@king/config'
 import type { Snapshot } from '@king/protocol'
@@ -112,4 +113,54 @@ it('links each enabled event to a searchable chapter and its strategy tip', () =
     expect(lessons(r).some((t) => t.id === event.id)).toBe(false)
     r.config.events[event.id]!.enabled = true
   }
+})
+
+it('plans one private plot choice alongside individual sites and checks ownership again after a trade', () => {
+  const r = room()
+  r.config = { ...config, planning: true }
+  const me = r.seats[0]
+  me.plots.push(5)
+  r.phase = 'drill'
+  r.remaining = 2
+  const before = structuredClone(r)
+  const plans = options(r, me)
+  expect(plans.filter((a) => a.type === 'drillPlot')).toEqual([
+    { type: 'drillPlot', plot: 1 },
+    { type: 'drillPlot', plot: 5 },
+  ])
+  expect(plans.some((a) => a.type === 'drill')).toBe(true)
+  const plan = { type: 'drillPlot', plot: 5 } as const
+  expect(available(r, me, plan)).toBe(true)
+  expect(available({ ...r, remaining: 0 }, me, plan)).toBe(false)
+  expect(available({ ...r, active: 'b' }, me, plan)).toBe(false)
+  expect(r).toEqual(before)
+  me.plots.pop()
+  expect(available(r, me, plan)).toBe(false)
+})
+
+it('offers the configured survey only for an eligible regular purchase and links to the active rule', () => {
+  const r = room()
+  r.config = { ...config, surveys: true, surveyPrice: 3400 }
+  const plot = { plot: 9 }
+  r.phase = 'land'
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  expect(hintFor(r, 'a', null)?.text).toMatch(/regular turns/)
+  r.phase = 'purchase'
+  const hint = hintFor(r, 'a', plot)!
+  expect(hint.control).toBe('survey-before-buy')
+  expect(hint.text).toContain('$3,400')
+  expect(lessons(r)[hint.page - 12].id).toBe('survey')
+  expect(hintFor(r, 'b', plot)).toBeUndefined()
+  r.surveys = [{ plot: 9, message: 'private signal' }]
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  expect(JSON.stringify(hintFor(r, 'a', plot))).not.toContain('private signal')
+  r.surveys = []
+  r.seats[0].cash = 3399
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  r.seats[0].cash = 50000
+  r.modifiers = [{ id: 'moratorium', region: 0, through: 6, value: 0 }]
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  r.modifiers = []
+  r.config.surveys = false
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
 })

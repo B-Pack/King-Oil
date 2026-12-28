@@ -21,11 +21,18 @@ export function seededInt(key: string, stream: string) {
   }
 }
 export function regionalSettings(count: number, seed?: string, key?: string): Settings {
-  if (!seed && count <= 18) return discs.newSettings()
   const local = seed && key ? createHmac('sha256', key).update(seed).digest('hex') : undefined
+  return resizeRegions(count, { regions: [], key: local })
+}
+
+// Extend the installation-scoped stream without ever recovering the host's seed.
+export function resizeRegions(count: number, previous: Settings): Settings {
+  const local = Array.isArray(previous) ? undefined : previous.key
+  const existing = Array.isArray(previous) ? [previous] : previous.regions
+  if (!local && count <= 18) return existing[0] ?? discs.newSettings()
   const random = local && seededInt(local, 'regions')
-  const regions = Array.from({ length: Math.ceil(count / 18) }, () =>
-    random ? [random(12), random(12), random(12)] : discs.newSettings(),
+  const regions = Array.from({ length: Math.ceil(count / 18) }, (_, i) =>
+    random ? [random(12), random(12), random(12)] : (existing[i] ?? discs.newSettings()),
   )
   return { regions, key: local }
 }

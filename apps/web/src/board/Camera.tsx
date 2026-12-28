@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentRef } from 'react'
+import { saveView, savedView } from './viewMemory'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
@@ -53,9 +54,12 @@ export function Camera({
   duration,
   now,
   started,
+  viewScope,
 }: BoardProps & { started: number; search: Search }) {
   const map = boardFor(room)
   const { width, height, plots, sites } = map
+  const key = viewScope ? viewScope + ':3d' : ''
+  const lastView = useRef(view.key)
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const { camera, size, invalidate, gl } = useThree()
   const flight = useRef<Flight | null>(null)
@@ -84,10 +88,27 @@ export function Camera({
     controls.current!.update()
     invalidate()
   }
+  function remember({ target, eye }: Pose) {
+    saveView(key, [...target.toArray(), ...eye.toArray()])
+  }
   useLayoutEffect(() => {
     const control = controls.current!
     flight.current = null
-    if (view.mode === 'in' || view.mode === 'out') {
+    // Toolbar commands are one-shot events. A remount or resize must
+    // restore the player's last camera, not replay the last zoom button.
+    const requested = view.key !== lastView.current
+    lastView.current = view.key
+    const saved = savedView(key, 6)
+    if (
+      !requested &&
+      saved &&
+      Math.abs(saved[0]) <= width / 2 &&
+      Math.abs(saved[2]) <= height / 2 &&
+      Math.abs(saved[1]) < 200 &&
+      saved[4] > saved[1]
+    ) {
+      applyPose({ target: new Vector3().fromArray(saved), eye: new Vector3().fromArray(saved, 3) })
+    } else if (requested && (view.mode === 'in' || view.mode === 'out')) {
       const { eye, target } = pose()
       eye
         .sub(target)
@@ -95,8 +116,9 @@ export function Camera({
         .add(target)
       applyPose({ target, eye })
     } else {
-      applyPose(frame(aspect, view.mode === 'overhead', map))
+      applyPose(frame(aspect, requested && view.mode === 'overhead', map))
     }
+    if (requested) remember(pose())
     // Keep panning anchored to the table even when zoomed in.
     function clamp() {
       const { x, z } = control.target
@@ -109,7 +131,7 @@ export function Camera({
     }
     control.addEventListener('change', clamp)
     return () => control.removeEventListener('change', clamp)
-  }, [aspect, view.key, map])
+  }, [aspect, view.key, map, key])
 
   // Looking up a plot is entirely local. It never selects a property for
   // purchase or changes the public preview on the host's table.
@@ -128,6 +150,7 @@ export function Camera({
           1.2,
         )
       : frame(aspect, false, map)
+    remember(end)
     if (reduced) applyPose(end)
     else flight.current = { kind: 'focus', start: pose(), end, time: performance.now() }
     invalidate()
@@ -203,6 +226,7 @@ export function Camera({
       const start = pose()
       const target = event.point.clone()
       const eye = start.eye.clone().sub(start.target).setLength(920).add(target)
+      remember({ eye, target })
       if (reduced) applyPose({ eye, target })
       else flight.current = { kind: 'focus', start, end: { eye, target }, time: performance.now() }
       invalidate()
@@ -227,6 +251,7 @@ export function Camera({
         maxDistance={Math.max(4400, frame(aspect, false, map).eye.length() * 1.42)}
         maxPolarAngle={Math.PI / 2 - 0.085}
         screenSpacePanning={false}
+        onEnd={() => remember(pose())}
         onStart={() => {
           flight.current = null
         }}

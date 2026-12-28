@@ -7,6 +7,8 @@ import {
   canPipe,
   drillPrice,
   drawsAgain,
+  landAvailable,
+  surveyFields,
   eventRegistry,
   gamePlan,
   noSiteFee,
@@ -67,6 +69,13 @@ export function preferences(c: GameConfig, key: string): HelpPrefs {
 export function costPrompt(room: Snapshot, action: Action, seat: string) {
   const cost = (label: string, n: number) => label + ' for ' + money(n) + '?'
   switch (action.type) {
+    case 'transfer':
+      return cost(action.loan ? 'Offer a loan' : 'Send a permanent gift', action.amount)
+    case 'borrow':
+      return cost('Request a bank loan', action.amount)
+    case 'repay':
+      return cost('Repay principal', action.amount)
+    case 'buyBack':
     case 'buy':
       return cost('Buy plot ' + action.plot, boardFor(room).plots[action.plot - 1]?.price ?? 0)
     case 'pipe':
@@ -114,14 +123,13 @@ const eventAdvice = {
   grant: 'The subsidy goes into cash immediately. You can keep it for a later drill or bill.',
   technology:
     'Only the next drill uses the discount. A second technology card refreshes it. Unused savings do not turn into cash.',
-  discovery:
-    'Look in Properties for a private reading. The first eligible owned plot needs four open sites and no earlier reading. A weak signal can still hide oil.',
+  discovery: 'A free survey never reserves vacant land. Review saved readings in Properties.',
   rebate:
     'Check the bank reserve before counting on the full rebate. An unpaid balance counts at scoring but cannot pay bills.',
   shortage: 'Check the region of each producing well. Only wells there earn extra production royalties.',
   crash:
     'Production income falls while drilling costs and pipeline invoices stay the same. Keep enough cash for the next bill.',
-  failure: 'Review your cash after repairs. If the bill is outstanding, settle it before ending the turn.',
+  failure: 'Review your cash after repairs. If the bill is outstanding, settle it before drawing again.',
   inspection:
     'Count each outgoing line, including idle and parallel lines. Incoming lines cost you nothing on this card.',
   moratorium:
@@ -157,7 +165,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
         scope + ' · ' + copies.length + ' of ' + cards.length + ' cards' + (amount ? ' · ' + amount : ''),
         e.description + ' ' + duration,
         drawsAgain(e.id)
-          ? 'Press Continue, then draw another Wildcat on this turn. The effect starts now. Another shared event grants another draw.'
+          ? 'Press Continue, settle any bill, then draw another Wildcat on this turn. Pipeline inspection is the only event that ends your draw.'
           : 'Review the result and press Continue. Settle any debt. This card allows no drilling or land purchase.',
       ],
       tip: (drawsAgain(e.id) ? 'Draw again after Continue. ' : '') + eventAdvice[e.id],
@@ -169,10 +177,14 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'survey',
       'Geological surveys',
-      'In Properties pay ' +
+      'On your regular turn, choose your own or vacant land in Properties, or select a vacant plot during an optional land purchase. A survey costs ' +
         money(c.surveyPrice) +
-        ' for an uncertain reading on your plot with at least four open sites. Each company can survey each plot once.',
-      'A reading covers the whole plot. It never identifies a particular drilling site.',
+        ' and leaves the purchase up to you. Opening picks and auctions do not allow surveys. You need at least four open sites outside any drilling suspension. Each company gets one report per plot.' +
+        (cards.some((card) => card.event === 'discovery')
+          ? ' On Geological discovery, choose your own or vacant land for free, or skip. This counts toward the same report limit. Draw again either way.'
+          : '') +
+        ' Only your company sees the report. A stronger signal suggests more oil across the plot, but a dry hole is still possible. A weaker signal can still hide oil. Neither reveals a site or depth.',
+      'A survey can help you compare plots. Save enough cash to buy the land afterward.',
     )
   if (c.market && cards.some((card) => ['boom', 'crash', 'shortage'].includes(card.event ?? '')))
     add(
@@ -198,8 +210,12 @@ export function lessons(room: Snapshot | null): Lesson[] {
         money(refineryPrice) +
         ' on a connected plot. The hub and direct neighbours in the same 18-plot region earn ' +
         money(refiningBonus) +
-        ' extra per producing well on royalty draws. Idle lines count, bonuses never stack and a disconnected plant goes dormant. It follows the land and has no separate scoring value.',
-      'Check the owners of neighbouring wells. A competitor may benefit from your refinery too.',
+        ' extra per producing well on royalty draws. Idle lines count, bonuses never stack and a disconnected plant goes dormant. It follows the land and has no separate scoring value. Parallel lines to one plot add no extra coverage. At current rates, two newly covered wells of your own recover the cost after ' +
+        Math.ceil(refineryPrice / (2 * refiningBonus)) +
+        ' royalty draws, while ten need only ' +
+        Math.ceil(refineryPrice / (10 * refiningBonus)) +
+        '. Each company collects only on its own royalty draws. Pipeline bills do not increase.',
+      'Late in the game, compare the break-even draw count with the royalty cards you expect to draw. Competitors keep the bonus on their own wells.',
     )
   if (c.portfolios)
     add(
@@ -230,7 +246,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'planning',
       'Private action plans',
-      'Prepare up to six actions under Company. Confirm each on your turn. The server rechecks permissions, funds and ownership. Plans clear on reload, departure or a device handoff.',
+      'Prepare up to six actions under Company. Plan a drill by site or choose just the plot and select a site later. Confirm each action on your turn. The server rechecks permissions, funds and ownership. Plans clear on reload, departure or a device handoff.',
       'Queue alternatives. Planning a purchase never reserves land.',
     )
   if (c.planSeconds && !room?.passPlay)
@@ -246,7 +262,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'autoBid',
       'Maximum bids',
-      'Set a private ceiling during your exclusive bidding window. Automatic raises stop at that limit or your available cash. Passing closes bidding for this plot.',
+      'Set a private ceiling even before your bidding window. Only your own window can trigger your next raise. Automatic raises stop at that limit or your available cash. Passing closes bidding for this plot.',
       'Budget for pipeline costs as well as the winning bid.',
     )
   if (c.turnSeconds)
@@ -255,8 +271,8 @@ export function lessons(room: Snapshot | null): Lesson[] {
       'Timed turns',
       'Each turn lasts up to ' +
         c.turnSeconds +
-        ' seconds. Expiry settles committed costs and skips optional actions. Only a game pause freezes the clock.',
-      'Read detailed rules between turns. Opening help or negotiating does not extend the deadline.',
+        ' seconds. Expiry settles committed costs and skips optional actions. Another player can pause the turn timer. A pending debt sale also pauses it.',
+      'Read detailed rules between turns. Opening help or making a voluntary trade does not extend the deadline.',
     )
   if (room?.solo)
     add(
@@ -311,8 +327,9 @@ export function guideData(room: Snapshot | null) {
         c.planSeconds +
         ' seconds before each round. Turn order settles competing plans.'
       : '',
+    c.finance ? 'Experimental loans, gifts and bankruptcy recovery in Bank.' : '',
     c.surveys
-      ? 'Survey an owned plot once with at least four open sites for ' +
+      ? 'On a regular turn, survey owned or vacant land once per plot with at least four open sites for ' +
         money(c.surveyPrice) +
         '. The private signal is uncertain and never identifies a socket.'
       : '',
@@ -474,7 +491,10 @@ export function guideData(room: Snapshot | null) {
     [
       6,
       'Bankruptcy',
-      'Sell land to pay debts or face elimination. Auctions start at ' +
+      (c.finance
+        ? 'Sell land or borrow to cover debt. Use Bank to recover after bankruptcy. '
+        : 'Sell land to pay debts or face elimination. ') +
+        'Auctions start at ' +
         money(bidStep) +
         ' with ' +
         money(bidStep) +
@@ -533,7 +553,9 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       6,
       'Auction',
       'Bid or pass before time runs out.',
-      'Review cash, producing wells and pipeline obligations. Passing lasts for this lot.',
+      room.pipes.length
+        ? 'Compare today’s receipts and bills with the green amounts if you win. Passing lasts for this lot.'
+        : 'Review your cash and the plot’s wells. Passing lasts for this lot.',
       'bid',
       true,
     )
@@ -544,17 +566,26 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     if (h.kind === 'drawOrder') return
     if (h.kind === 'refinery' || h.kind === 'agreement' || h.kind === 'gift')
       return lesson(h.kind, 'continue')
+    if (h.kind === 'payment' && !h.fromPlot && room.config?.finance)
+      return make(
+        'interest',
+        6,
+        'Bank interest',
+        'This payment is settled.',
+        'Repay principal in Bank to lower future bills.',
+        'continue',
+      )
     if (h.kind === 'payment')
       return make(
         'royalty',
         5,
         'Pipeline bill',
-        'This payment is already settled.',
-        'Each connected group charges separately before the draw.',
+        'Review the settled routes, then continue to your draw.',
+        'Each route keeps its own rate and ledger entry.',
         'continue',
       )
     if (h.kind === 'card' && room.card?.event) {
-      return lesson(room.card.event, 'continue')
+      return lesson(room.card.event, h.freeSurvey ? 'free-survey' : 'continue')
     }
     if (h.kind === 'drill' && room.strikes.at(-1)?.outcome !== 'dry')
       return make(
@@ -565,7 +596,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
         'All depths earn the same base rate on a royalty card.',
         'continue',
       )
-    if (h.kind === 'card' && room.card?.purchase)
+    if (h.kind === 'card' && room.card?.purchase && landAvailable(room))
       return make(
         'permission',
         1,
@@ -600,6 +631,38 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     const selected = target && boardFor(room).plots[target.plot - 1]
     const available = boardFor(room).plots.filter((p) => !room.closed.includes(p.id) && !owner(room, p.id))
     if (!available.length) return
+    if (room.phase === 'purchase' && room.config?.surveys) {
+      const price = room.config.surveyPrice
+      const eligible = surveyFields(room, id, room.surveys)
+      if (!selected && room.surveys?.some((s) => available.some((p) => p.id === s.plot))) {
+        const tip = lesson('survey')
+        if (tip)
+          return {
+            ...tip,
+            title: 'Compare plots',
+            text: 'Select a surveyed plot to see its private reading again at no charge.',
+            detail: 'A stronger signal still leaves a risk of dry holes.',
+          }
+      }
+      const canSurvey = selected
+        ? available.includes(selected) && eligible.has(selected.id)
+        : available.some((p) => eligible.has(p.id))
+      if (canSurvey && (me.cash ?? 0) >= price) {
+        const tip = lesson('survey', selected ? 'survey-before-buy' : undefined)
+        if (tip)
+          return {
+            ...tip,
+            title: 'Before you buy',
+            text: selected
+              ? 'Survey plot ' +
+                selected.id +
+                (price ? ' for ' + money(price) : ' for free') +
+                ' to check its oil potential.'
+              : 'You can survey eligible vacant plots before deciding.',
+            detail: 'A survey covers the whole plot. Oil is never guaranteed.',
+          }
+      }
+    }
     if (selected && available.includes(selected))
       return make(
         'price',
@@ -617,7 +680,9 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       'land',
       1,
       'Choose land',
-      room.phase === 'land' ? 'Choose an opening property.' : 'You may buy one available plot or skip.',
+      room.phase === 'land'
+        ? 'Choose an opening property.' + (room.config?.surveys ? ' Surveys unlock on regular turns.' : '')
+        : 'You may buy one available plot or skip.',
       'Each site adds $1,000 to the price. Check your remaining cash.',
       'buy',
       room.phase === 'land',

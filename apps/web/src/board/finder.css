@@ -81,3 +81,8 @@
 .replay-board .plot-zoom select {
   min-width: 0;
 }
+
+.plot-finder.plot-compact {
+  grid-template-columns: repeat(3, 44px);
+  justify-content: center;
+}

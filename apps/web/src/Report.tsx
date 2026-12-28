@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined, Play } from 'lucide-react'
 import { ordinal, colours, wellValue, pipePrice } from '@king/config'
@@ -40,7 +40,7 @@ const graphInk = {
 const metrics = {
   worth: 'Net worth',
   cash: 'Cash held',
-  assets: 'Property, wells and pipes',
+  assets: 'Assets',
   netPipes: 'Net pipeline payments',
 }
 type Metric = keyof typeof metrics
@@ -57,17 +57,16 @@ function Graph({
   metric: Metric
 }) {
   const data = players.map((p) => {
-    const end = history.findIndex((f) => f.players.some((s) => s.seatId === p.id && s.eliminated))
-    return {
-      p,
-      values: history.slice(0, end < 0 ? undefined : end + 1).map((f) => {
-        const point = f.players.find((s) => s.seatId === p.id)
-        if (!point) return 0
-        return metric === 'worth' ? worth(point) : point[metric]
-      }),
-    }
+    // Break the line while a bankrupt company is watching. A bailout
+    // starts a new segment, never an invented trend through the gap.
+    const values = history.map((f) => {
+      const point = f.players.find((s) => s.seatId === p.id)
+      if (!point || point.eliminated) return null
+      return metric === 'worth' ? worth(point) : point[metric]
+    })
+    return { p, values }
   })
-  const all = data.flatMap((d) => d.values)
+  const all = data.flatMap((d) => d.values.filter((value) => value !== null))
   const min = all.reduce((a, b) => Math.min(a, b), 0),
     max = all.reduce((a, b) => Math.max(a, b), 1000)
   // Give each turn equal width. Actions within one turn retain their order.
@@ -117,14 +116,18 @@ function Graph({
         {data.map(({ p, values }) => (
           <g key={p.id} stroke={graphInk[p.colour]} fill={graphInk[p.colour]}>
             <title>{p.name}</title>
-            <polyline
+            <path
               strokeWidth={players.length > 6 ? 2 : 3}
               fill="none"
               strokeLinejoin="round"
               strokeDasharray={line[p.colour]}
-              points={values.map((v, i) => positions[i] + ',' + y(v)).join(' ')}
+              d={values
+                .map((v, i) =>
+                  v === null ? '' : (i && values[i - 1] !== null ? 'L' : 'M') + positions[i] + ',' + y(v),
+                )
+                .join(' ')}
             />
-            {step < values.length && <circle r="4.5" cx={positions[step]} cy={y(values[step])} />}
+            {values[step] !== null && <circle r="4.5" cx={positions[step]} cy={y(values[step])} />}
           </g>
         ))}
         <path stroke="#fff9d3" strokeDasharray="2 3" d={'M' + positions[step] + ' 12v120'} />
@@ -134,6 +137,7 @@ function Graph({
 }
 
 const worth = (p: Standing) => p.cash + p.assets + p.unpaid
+const netLoans = (p: Standing) => p.assets - p.land - p.wells * wellValue - p.pipes * pipePrice
 const bands = [
   ['shallow', 'Shallow', '#f2ca58'],
   ['medium', 'Medium', '#ed785e'],
@@ -187,10 +191,129 @@ function Outcomes({ players, history }: { players: Seat[]; history: Frame[] }) {
   )
 }
 
+type Chart = Metric | 'drills'
+
+function duration(ms: number) {
+  const seconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  return (hours ? hours + 'h ' : '') + (minutes ? (minutes % 60) + 'm ' : '') + (seconds % 60) + 's'
+}
+
+function ChartDetail({
+  chart,
+  players,
+  history,
+  initialStep,
+  close,
+}: {
+  chart: Chart
+  players: Seat[]
+  history: Frame[]
+  initialStep: number
+  close: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [company, setCompany] = useState('')
+  const [step, setStep] = useState(initialStep)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  const shown = players.filter((s) => !company || company === s.id)
+  const frame = history[step]
+  const title = chart === 'drills' ? 'Drilling results' : metrics[chart]
+  const turns = [...new Set(history.map((f) => f.turn))]
+  return (
+    <dialog
+      aria-label={title + ' detail'}
+      className="chart-detail"
+      ref={ref}
+      onClose={close}
+      onCancel={(e) => e.stopPropagation()}
+    >
+      <div className="chart-tools">
+        <label>
+          Company
+          <select value={company} onChange={(e) => setCompany(e.target.value)}>
+            <option value="">All shown</option>
+            {players.map((s) => (
+              <option value={s.id} key={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Jump to
+          <select
+            value={frame.turn}
+            onChange={(e) => setStep(history.findLastIndex((f) => f.turn === +e.target.value))}
+          >
+            {turns.map((turn) => (
+              <option value={turn} key={turn}>
+                {turn ? 'Turn ' + turn : 'Setup'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => ref.current?.close()}>Back to charts</button>
+      </div>
+      <div className="chart-scroll" tabIndex={0}>
+        {chart === 'drills' ? (
+          <Outcomes players={shown} history={history.slice(0, step + 1)} />
+        ) : (
+          <Graph metric={chart} history={history} players={shown} step={step} />
+        )}
+      </div>
+      <div className="scrubber">
+        <button aria-label="Previous action" disabled={!step} onClick={() => setStep(step - 1)}>
+          <ChevronLeft />
+        </button>
+        <input
+          type="range"
+          aria-label="Inspect action"
+          min="0"
+          max={history.length - 1}
+          value={step}
+          onChange={(e) => setStep(+e.target.value)}
+        />
+        <button
+          aria-label="Next action"
+          disabled={step === history.length - 1}
+          onClick={() => setStep(step + 1)}
+        >
+          <ChevronRight />
+        </button>
+      </div>
+      <p aria-live="polite">
+        Action {step + 1} of {history.length} · {frame.event}
+      </p>
+      {chart !== 'drills' && (
+        <div className="chart-values">
+          {shown.map((s) => {
+            const value = frame.players.find((p) => p.seatId === s.id)
+            return (
+              <div key={s.id}>
+                <span style={{ color: graphInk[s.colour] }}>
+                  {symbol[s.colour]} {s.name}
+                </span>
+                <b>
+                  {value && !value.eliminated ? cash(chart === 'worth' ? worth(value) : value[chart]) : 'Out'}
+                </b>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </dialog>
+  )
+}
+
 export function Report({ room }: { room: Snapshot }) {
   const report = room.report!
   const history = report.history
   const [step, setStep] = useState(history.length - 1)
+  const [expanded, expand] = useState<Chart | null>(null)
   const [filter, setFilter] = useState<string[]>([])
   const [table, setTable] = useState(false)
   const [details, setDetails] = useState(false)
@@ -248,6 +371,12 @@ export function Report({ room }: { room: Snapshot }) {
           </button>
         )}
       </div>
+      {report.timing && (
+        <p className="game-time">
+          <strong>Game time · {duration(report.timing.gameMs)}</strong> from start to finish. Player times
+          count regular turns, excluding planning, auctions and game pauses.
+        </p>
+      )}
       <div className="score-grid">
         {history
           .at(-1)!
@@ -265,6 +394,7 @@ export function Report({ room }: { room: Snapshot }) {
                 {names([p.seatId])}
               </b>
               <strong>{p.eliminated ? 'Bankrupt' : cash(worth(p))}</strong>
+              {report.timing && <div>Turn time · {duration(report.timing.turnMs[p.seatId] ?? 0)}</div>}
               {!p.eliminated && (
                 <>
                   <div>
@@ -273,6 +403,7 @@ export function Report({ room }: { room: Snapshot }) {
                   <div>
                     {cash(p.wells * wellValue)} wells · {cash(p.pipes * pipePrice)} pipes
                   </div>
+                  {netLoans(p) !== 0 && <div>{cash(netLoans(p))} net loans</div>}
                   <div>{cash(p.unpaid)} unpaid award</div>
                 </>
               )}
@@ -390,15 +521,31 @@ export function Report({ room }: { room: Snapshot }) {
       {!table && (
         <>
           <div className="report-graphs">
-            {details ? (
-              <>
-                <Graph metric="worth" history={history} players={seats} step={step} />
-                <Outcomes players={seats} history={history.slice(0, step + 1)} />
-              </>
-            ) : (
-              (['cash', 'assets', 'netPipes'] as const).map((m) => (
-                <Graph key={m} metric={m} history={history} players={seats} step={step} />
-              ))
+            {(details ? (['worth', 'drills'] as const) : (['cash', 'assets', 'netPipes'] as const)).map(
+              (m) => (
+                <div key={m} className="chart-card">
+                  {m === 'drills' ? (
+                    <Outcomes players={seats} history={history.slice(0, step + 1)} />
+                  ) : (
+                    <Graph metric={m} history={history} players={seats} step={step} />
+                  )}
+                  <button
+                    aria-label={'Expand ' + (m === 'drills' ? 'Drilling results' : metrics[m])}
+                    onClick={() => expand(m)}
+                  >
+                    Expand ↗
+                  </button>
+                </div>
+              ),
+            )}
+            {expanded && (
+              <ChartDetail
+                chart={expanded}
+                players={seats}
+                history={history}
+                initialStep={step}
+                close={() => expand(null)}
+              />
             )}
           </div>
           <p>

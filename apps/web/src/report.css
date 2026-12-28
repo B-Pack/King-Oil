@@ -189,3 +189,100 @@
   margin-top: 0;
   min-height: 48px;
 }
+
+.game-time {
+  line-height: 1.5;
+  padding-block: 4px;
+}
+.game-time strong {
+  white-space: nowrap;
+}
+.chart-card {
+  min-width: 0;
+  position: relative;
+  border-radius: 5px;
+  background: #092d27;
+  color: #fff2d5;
+}
+.report .chart-card button {
+  width: 100%;
+  color: inherit;
+  background: #ffffff0d;
+}
+.chart-card button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+}
+.chart-card button:is(:focus-visible, :hover)::after {
+  outline: 3px solid #bb7127;
+}
+.chart-detail {
+  background: var(--paper);
+  color: var(--green);
+  width: min(96vw, 1350px);
+  max-height: 94dvh;
+  border-radius: 9px;
+  border: none;
+  padding: clamp(10px, 2vw, 24px);
+  overflow: auto;
+}
+.chart-detail::backdrop {
+  background: #130d08cc;
+}
+.chart-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.chart-tools label {
+  display: grid;
+  gap: 5px;
+  font-weight: bold;
+  min-width: 0;
+}
+.chart-tools select {
+  font: inherit;
+  padding: 6px;
+  background: #fff9df;
+  color: var(--green);
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  min-height: 40px;
+  max-width: 100%;
+}
+.chart-scroll {
+  overflow: auto;
+}
+.chart-scroll figure {
+  min-width: 570px;
+}
+.chart-scroll .drill-chart {
+  font-size: 17px;
+}
+.chart-scroll .drill-bar {
+  min-height: 30px;
+  align-items: stretch;
+}
+.chart-scroll .drill-bar span {
+  line-height: 30px;
+}
+.chart-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px 22px;
+  padding: 14px;
+  color: var(--paper);
+  background: #092d27;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-values > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}

@@ -1,4 +1,7 @@
 import { Versions } from './Versions'
+import { drillDuration } from '@king/config'
+import { useReadability } from './Readability'
+import { ViewScope } from './board/viewMemory'
 import { useExpansion } from './useExpansion'
 import type { HelpPage } from './Help'
 import { useV5 } from './useV5'
@@ -121,6 +124,10 @@ function useMediaQuery(query: string) {
 
 function App() {
   const { room, seatId, connected, error, target } = useSession()
+  const readability = useReadability(seatId)
+  const viewScope = room
+    ? ['king-oil:view', room.code, seatId ?? 'tv', room.plotCount ?? 18, room.terrain ?? 'flat'].join(':')
+    : ''
   const [prefs, setPrefs] = useState<Prefs>(() => ({
     ...defaults,
     ...JSON.parse(localStorage.getItem(prefsKey) || '{}'),
@@ -176,7 +183,7 @@ function App() {
   }, [complete])
   const last = room?.hold?.kind === 'drill' ? room.strikes.at(-1) : undefined
   const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
-  const duration = prefs.fast || fastBot ? 1800 : 5000
+  const duration = prefs.fast || fastBot ? drillDuration.fast : drillDuration.normal
   useEffects(room, prefs.muted || !connected, prefs.reduced, duration, skipped)
   const animation =
     !room?.skipping && last && last.at !== skipped && !prefs.reduced && now() < last.at + duration
@@ -273,7 +280,8 @@ function App() {
         notices,
         reduced: prefs.reduced,
         connected,
-        send,
+        send: (action) =>
+          send(action.type === 'drill' && (prefs.fast || prefs.reduced) ? { ...action, fast: true } : action),
         preview: player
           ? (picked) => {
               select(null)
@@ -372,7 +380,9 @@ function App() {
               )}
               {player ? (
                 <div className="solo-controller">
-                  <BoardSelection.Provider value={picker}>{controller}</BoardSelection.Provider>
+                  <ViewScope.Provider value={viewScope}>
+                    <BoardSelection.Provider value={picker}>{controller}</BoardSelection.Provider>
+                  </ViewScope.Provider>
                 </div>
               ) : (
                 <div className="left">
@@ -412,6 +422,7 @@ function App() {
                   <div className="viewport">
                     <Suspense fallback={<div className="loading">Setting up the board…</div>}>
                       <Board
+                        viewScope={viewScope}
                         room={room}
                         target={active}
                         animation={animation}
@@ -499,6 +510,7 @@ function App() {
                   ),
               )}
               <Versions />
+              {readability}
               <InstallApp />
               {!room?.passPlay && (
                 <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>

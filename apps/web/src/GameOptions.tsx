@@ -5,6 +5,7 @@ import { SlidersHorizontal, X, Check, Download, Upload, Bookmark, Trash2 } from 
 import type { GameSetup, GameConfig, Snapshot, Preset, Victory } from '@king/protocol'
 import {
   boardFor,
+  fieldPlan,
   gamePlan,
   presetConfig,
   validateSetup,
@@ -191,6 +192,7 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
+      {config.finance && <p>Loans, gifts and bankruptcy recovery enabled</p>}
       {config.agreements && <p>Negotiated pipeline rates enabled</p>}
       {config.refineries && <p>Regional refineries enabled</p>}
       {config.portfolios && <p>Whole portfolios · one negotiated price for all holdings</p>}
@@ -643,6 +645,17 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
         set={(auctionSeconds) => set({ auctionSeconds })}
       />
       <Toggle
+        label="Loans, gifts and bankruptcy recovery · Experimental"
+        checked={!!c.finance}
+        onChange={(finance) => set({ finance })}
+      />
+      {c.finance && (
+        <p>
+          Use Bank for credit and transfers. Interest is due before drawing. Bankrupt players can return while
+          the game continues.
+        </p>
+      )}
+      <Toggle
         label="Allow automatic maximum bids"
         checked={c.autoBid}
         onChange={(autoBid) => set({ autoBid })}
@@ -688,7 +701,55 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
   )
 }
 
-function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Plan }) {
+function BoardPreview({ config, players }: { config: GameConfig; players: number }) {
+  const map = boardFor(fieldPlan(config, players))
+  const variant = map.highlands ? 'Odd-shaped' : map.expanded ? 'Rectangular' : 'Classic'
+  return (
+    <figure style={{ margin: '0.75rem auto', textAlign: 'center' }}>
+      <svg
+        viewBox={[500 - map.width / 2, 500 - map.height / 2, map.width, map.height].join(' ')}
+        width="100%"
+        height="156"
+        role="img"
+        aria-label={variant + ' map preview'}
+      >
+        <rect
+          x={500 - map.width / 2}
+          y={500 - map.height / 2}
+          width={map.width}
+          height={map.height}
+          fill="#164832"
+          rx="25"
+        />
+        {map.plots.map(({ id, polygon }) => (
+          <polygon
+            key={id}
+            points={polygon.map((p) => p.join(',')).join(' ')}
+            fill={['#d9c484', '#b9ca75', '#deac70'][id % 3]}
+            stroke="#503d29"
+            strokeWidth="7"
+          />
+        ))}
+      </svg>
+      <figcaption>
+        {variant} · {players} players · {map.plots.length} plots
+        {map.highlands && <small> · Sample layout. The lobby shows the actual terrain.</small>}
+      </figcaption>
+    </figure>
+  )
+}
+
+function BoardEconomy({
+  c,
+  set,
+  plan,
+  players,
+}: {
+  c: GameConfig
+  set: Change
+  plan?: Plan
+  players: number
+}) {
   return (
     <>
       <Fold name="Board" note={c.properties !== null ? 'Manual' : c.density}>
@@ -746,6 +807,7 @@ function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Pla
               ? 'A plain grid with the corners trimmed, even at 12 players.'
               : 'Odd-shaped parcels at 12 players, rectangular otherwise.'}
         </p>
+        {plan && <BoardPreview config={c} players={players} />}
         <p>
           Three discs per region. A region holds up to 18 properties. The original map is used for exactly 18.
           Set drilling difficulty before play.
@@ -795,7 +857,25 @@ function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Pla
   )
 }
 
-function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: number; close: () => void }) {
+type LobbyOptions = {
+  room: Snapshot
+  disabled: boolean
+  apply: (setup: GameSetup, publicCash: boolean) => Promise<boolean>
+}
+function OptionsDialog({
+  setup,
+  players,
+  lobby,
+  close,
+}: {
+  setup: GameSetup
+  players?: number
+  lobby?: LobbyOptions
+  close: () => void
+}) {
+  const [publicCash, shareCash] = useState(lobby?.room.publicCash ?? false)
+  const [failure, setFailure] = useState('')
+  const [saving, setSaving] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     dialog.current?.showModal()
@@ -805,7 +885,15 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
   const c = draft.config
   const classic = c.preset === 'classic'
   const experimental = c.preset === 'tycoon' || c.preset === 'sandbox'
-  const atTable = Math.min(c.maxPlayers, players ?? c.maxPlayers)
+  const joined = lobby?.room.seats.length ?? 0
+  const unchanged =
+    !!lobby &&
+    publicCash === lobby.room.publicCash &&
+    draft.seed === undefined &&
+    JSON.stringify(c) === JSON.stringify(setup.config)
+  const preview =
+    lobby && joined >= 2 && (!c.teamSize || teamSizes(joined).includes(c.teamSize)) ? joined : players
+  const atTable = Math.min(c.maxPlayers, preview ?? c.maxPlayers)
   const set: Change = (patch) => change({ ...draft, config: { ...c, ...patch } })
   function load(value: GameSetup) {
     change(value)
@@ -816,19 +904,32 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
   try {
     const checked = validateSetup(draft)
     plan = gamePlan(checked.config, atTable)
-    if (plan.errors.length) error = plan.errors.join(' ')
+    if (joined > c.maxPlayers) error = 'Keep at least ' + joined + ' seats for the players already here.'
+    else if (joined === c.maxPlayers && lobby?.room.seats.every((s) => s.bot))
+      error = 'Leave a seat for a human player.'
+    else if (plan.errors.length) error = plan.errors.join(' ')
   } catch (e) {
     error = e instanceof Error ? e.message : 'Check your table settings.'
   }
   return (
     <dialog className="sheet opt-dialog" ref={dialog} aria-label="Game options" onCancel={close}>
       <header>
-        <h2>Game options</h2>
+        <h2>{lobby ? 'Edit game settings' : 'Game options'}</h2>
         <button aria-label="Cancel changes" onClick={close}>
           <X />
         </button>
       </header>
-      <div className="opt-body">
+      <div className="opt-body" onChange={() => setFailure('')}>
+        {lobby && (
+          <p className="lobby-edit-note">
+            <strong>
+              Room {lobby.room.code} · {joined} joined
+            </strong>
+            <br />
+            Everyone keeps their seat and the same join code. Players must ready up again after you apply
+            changes.
+          </p>
+        )}
         <label>
           Game preset
           <select
@@ -861,25 +962,45 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
               {sizes(classic ? 4 : 12)}
             </select>
           </label>
-          <p>
-            Host the display, then join by code from a phone or desktop. Both use the same table. Solo and
-            pass &amp; play use these settings too.
-          </p>
+          {lobby ? (
+            <Toggle label="Show player cash to everyone" checked={publicCash} onChange={shareCash} />
+          ) : (
+            <p>
+              Host the display, then join by code from a phone or desktop. Both use the same table. Solo and
+              pass &amp; play use these settings too.
+            </p>
+          )}
           <label>
             Random seed
             <input
               value={draft.seed ?? ''}
-              placeholder="Random by default"
+              placeholder={
+                lobby ? (draft.seed === '' ? 'New random seed' : 'Keep current seed') : 'Random by default'
+              }
               autoComplete="off"
               maxLength={96}
               onChange={(e) => change({ config: c, seed: e.target.value || undefined })}
             />
           </label>
-          <p>For reproducible tests only. Leave blank in competitive games.</p>
+          {lobby ? (
+            <>
+              <Toggle
+                label="Generate a new random board seed"
+                checked={draft.seed === ''}
+                onChange={(randomize) => change({ config: c, seed: randomize ? '' : undefined })}
+              />
+              <p>
+                The existing seed stays private. Leave this blank to keep it or enter a new seed for testing.
+              </p>
+            </>
+          ) : (
+            <p>For reproducible tests only. Leave blank in competitive games.</p>
+          )}
         </Fold>
+        {classic && plan && <BoardPreview config={c} players={atTable} />}
         {!classic && (
           <>
-            <BoardEconomy c={c} set={set} plan={plan} />
+            <BoardEconomy c={c} set={set} plan={plan} players={atTable} />
             <Fold name="Cards" note={c.deck}>
               <Deck key={version} c={c} set={set} plan={plan} />
             </Fold>
@@ -932,17 +1053,17 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
         </Fold>
         {plan && (
           <>
-            <h3>{players ? 'Table preview' : 'At full capacity'}</h3>
-            {!players && <p>The hosted lobby recalculates these figures as players join.</p>}
+            <h3>{preview ? 'Table preview' : 'At full capacity'}</h3>
+            {!preview && <p>The hosted lobby recalculates these figures as players join.</p>}
             <Summary plan={plan} config={c} players={atTable} />
             {classic && <CardStats plan={plan} />}
           </>
         )}
       </div>
       <footer>
-        {error ? (
+        {error || failure ? (
           <p className="opt-warning" role="alert">
-            {error}
+            {error || failure}
           </p>
         ) : (
           plan && (
@@ -954,22 +1075,32 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
         <button
           className="cta"
           data-testid="apply-options"
-          disabled={!!error}
-          onClick={() => {
-            setupChoice.setState({ setup: validateSetup(draft) })
+          disabled={unchanged || !!error || saving || lobby?.disabled}
+          onClick={async () => {
+            const next = validateSetup(draft)
+            if (lobby) {
+              setSaving(true)
+              const accepted = await lobby.apply(next, publicCash)
+              setSaving(false)
+              if (!accepted) {
+                setFailure('Could not save. Check the connection and current roster, then try again.')
+                return
+              }
+            } else setupChoice.setState({ setup: next })
             close()
           }}
         >
-          <Check size={18} /> Apply options
+          <Check size={18} /> {saving ? 'Saving…' : lobby ? 'Apply changes' : 'Apply options'}
         </button>
       </footer>
     </dialog>
   )
 }
 
-export function GameOptions({ players }: { players?: number }) {
+export function GameOptions({ players, lobby }: { players?: number; lobby?: LobbyOptions }) {
   const enabled = useExpansion()
-  const setup = useTableSetup() ?? { config: cp }
+  const selected = useTableSetup()
+  const setup = lobby ? { config: lobby.room.config ?? cp } : (selected ?? { config: cp })
   const [show, open] = useState(false)
   if (!enabled) return null
   return (
@@ -978,17 +1109,18 @@ export function GameOptions({ players }: { players?: number }) {
         type="button"
         data-testid="game-options"
         className="opt-launch"
+        disabled={lobby?.disabled}
         aria-haspopup="dialog"
         onClick={() => open(true)}
       >
-        <SlidersHorizontal size={17} /> Game options{' '}
+        <SlidersHorizontal size={17} /> {lobby ? 'Edit game settings' : 'Game options'}
         <span>
           {setup.config.preset} · {setup.config.maxPlayers} max
         </span>
       </button>
       {show &&
         createPortal(
-          <OptionsDialog setup={setup} players={players} close={() => open(false)} />,
+          <OptionsDialog setup={setup} lobby={lobby} players={players} close={() => open(false)} />,
           document.body,
         )}
     </>

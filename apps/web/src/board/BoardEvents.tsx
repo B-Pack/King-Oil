@@ -121,7 +121,8 @@ function Pipeline({
     material.current!.opacity = MathUtils.lerp(fade.current.from, idle ? 0.3 : 1, t)
     const placement = reduced || fall.current === null ? 1 : Math.min(1, (time - fall.current) / 720)
     body.current!.position.y = 4.1 + 31 * (1 - placement) ** 2
-    body.current!.scale.x = 0.03 + 0.97 * MathUtils.smoothstep(placement, 0, 0.85)
+    body.current!.scale.x =
+      (Math.hypot(u - x, v - y) / 20) * (0.03 + 0.97 * MathUtils.smoothstep(placement, 0, 0.85))
     body.current!.rotation.z = (1 - placement) * 0.45
     if (t < 1 || placement < 1) invalidate()
   })
@@ -348,7 +349,7 @@ export function BoardEvents({
   reduced: boolean
   now: () => number
 }) {
-  const { plots, sites } = boardFor(room)
+  const { plots, sites, expanded } = boardFor(room)
   const shape = useMemo(pipe, [])
   useEffect(() => () => shape.dispose(), [shape])
   const { hold } = room
@@ -365,12 +366,16 @@ export function BoardEvents({
         return (
           <group
             key={'refinery-' + id}
-            position={table(x + 34, y - 9, 1)}
-            scale={room.plotCount && room.plotCount !== 18 ? 1 : 0.68}
+            position={table(x + (expanded ? 56 : 34), y - 9, 1)}
+            scale={expanded ? 1.55 : 1.04}
           >
             <mesh position={[0, 3, 0]} castShadow>
               <boxGeometry args={[24, 6, 16]} />
               <meshStandardMaterial color="#174541" />
+            </mesh>
+            <mesh position={[0, 5.5, 0]}>
+              <boxGeometry args={[25, 1.6, 17]} />
+              <meshStandardMaterial color="#f2ce77" />
             </mesh>
             {[-7, 0, 7].map((offset, i) => (
               <group key={i} position={[offset, 6, 0]}>
@@ -380,7 +385,11 @@ export function BoardEvents({
                 </mesh>
                 <mesh position={[0, 13 + i * 4, 0]}>
                   <cylinderGeometry args={[2.9, 2.9, 3, 10]} />
-                  <meshStandardMaterial color="#903727" />
+                  <meshStandardMaterial color="#992e14" />
+                </mesh>
+                <mesh position={[0, 10 + i * 4, 0]}>
+                  <cylinderGeometry args={[2.9, 2.9, 2.5, 10]} />
+                  <meshStandardMaterial color="#fff6db" />
                 </mesh>
               </group>
             ))}
@@ -398,7 +407,10 @@ export function BoardEvents({
         />
       ))}
       {bars.map((bar) => {
-        const paid = hold?.kind === 'payment' && bar.from === hold.fromPlot && bar.to === hold.plot
+        const paid =
+          hold?.kind === 'payment' &&
+          (room.pipelineBills?.some((bill) => bill.fromPlot === bar.from && bill.plot === bar.to) ??
+            (bar.from === hold.fromPlot && bar.to === hold.plot))
         return (
           <Pipeline
             key={bar.key}

@@ -1,5 +1,25 @@
 # Development status
 
+## v0.6.11 · Geological surveys
+
+Branched from 1790002 after PR #21 merged. The Geological discovery Wildcat shows the free result privately on the recipient’s device. The optional land purchase screen offers a survey for the selected eligible plot, warns about shortfalls, and reuses saved readings without a second charge. The configured price, opening pick restriction, sampling formula and redraw rules are unchanged. See docs/EXPANDED_ENGINE.md for eligibility. Previous reports are still available in Properties without source labels.
+
+Local checks passed lint, strict TypeScript, 267 tests, production build, disc simulation and map audit with unchanged calibration. Three targeted browser tests passed, including the twelve-seat Tycoon sequence, Properties surveys and two independent mobile sessions checking free discovery, reload, paid survey, privacy and purchase. Review the full GitHub checks before merging. No deployment or tag.
+
+### PR #22 follow-up · Survey choice and pipeline decisions
+
+Geological discovery now gives the active player a choice of eligible owned or vacant land. The private report survives reload. Skip or survey to keep the redraw. Computers and headless simulations use the same eligible fields. A refinery preview estimates payback on newly covered wells and lists other beneficiaries. One turn-entry statement groups pipeline obligations while keeping separate ledger rows and stopping at a shortfall. Auction forecasts compare current and prospective gross payments, including lines that would become idle. See [rules and examples](docs/EXPANDED_ENGINE.md) and [persistence](docs/ARCHITECTURE.md).
+
+Local verification passed lint, strict TypeScript, 270 unit and integration tests, production build, supplied simulation and map audit. An account recovery test timed out during simultaneous browser and simulation runs and passed in the standalone full check. Six targeted Playwright cases passed across surveys, statements, auctions, twelve-seat Tycoon, help and notifications. The 36-game [event smoke test](docs/BALANCE.md) passed. Review CI and phone screenshots before merging PR #22. No tag or deployment.
+
+## v0.6.10 · Wildcat and gameplay review
+
+Branched from main at 9072007, separately from the paused 0.7.0 work. The 18-item owner brief covers redraws, timing, company notifications, surveys, pipeline navigation, delayed drill settlement, auction bidding, terrain, planning, optional financing, readability and chart inspection. See docs/EXPANDED_ENGINE.md and docs/EXPANDED_BOARD.md for decisions. Existing games and Classic keep finance disabled. Review the $15,000 recovery floor, d20 threshold, return on funding, interest tiers and failure of a borrower or lender before release.
+
+Draft PR #21 also includes two lobby changes. Watching TVs display a player invitation with an enlarged view while seats are available. The host can edit settings above the lobby QR without creating a new game. Human players confirm readiness again after a change. Changing capacity cannot evict players. See docs/ARCHITECTURE.md for the seed handling and docs/EXPANDED_ENGINE.md for the opening ledger adjustment.
+
+Local verification passed pnpm check (lint, strict types and 265 tests), the production build, supplied simulation, map audit with unchanged calibration and 36 event simulation games. All 22 browser scenarios passed across full and focused runs using E2E_LOOPBACK=1 for local routing. The final two targeted browser scenarios passed with the combined changes. Both captured QR sizes decoded to the same player route. Four touch controllers joined and the watch TV reconnected. A two-phone lobby expanded from two to six seats, then started after both players confirmed. GitHub checks passed at 86233b1 before the lobby additions. Check the latest PR run before merging. No deployment or release tag.
+
 ## v0.6.9 · Board clarity and financial previews
 
 The regional notices from #18 are included. Expanded boards now have optional region labels and outlines. Timed effects count the current turn. The pipeline preview compares the current route against a new line at the same production level, with a slider for hypothetical extra wells. Settlement animations use projected payments. Auctions show participation, lot progress and the next plot, with the bidding company's own remaining cash on its device.

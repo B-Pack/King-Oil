@@ -52,6 +52,7 @@ export interface GameConfig {
   surveyPrice: number
   turnSeconds: number
   auctionSeconds: number
+  finance?: boolean
   autoBid: boolean
   teamSize?: number
   teamGifts?: boolean
@@ -76,6 +77,9 @@ export interface Modifier {
   seatId?: string
 }
 export interface Survey {
+  /** Only on the recipient's private report. Legacy reports lack provenance. */
+  discoveryAt?: number
+  price?: number
   plot: number
   message: string
 }
