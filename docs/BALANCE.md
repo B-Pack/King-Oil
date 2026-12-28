@@ -87,3 +87,18 @@ Run `pnpm simulate negotiators 20 .local/v070-mixed` for seeds 0–19. The Sandb
 | 12 | 20 | 126 | 129 | 125 | 112 |
 
 All 60 games completed. No actions were rejected and no invalid boards, deck errors or cash discrepancies were recorded. Scripted players accepted 164 of 549 approaches. These results establish that the mixed games progressed. They cannot predict how often people will want offers or how much time they need. Test the one-approach-per-round limit with people before increasing frequency. A separate slow-response regression checks expiry.
+
+### v0.7.1 offer pacing
+
+Reproduce with `pnpm simulate offer-pacing 100 .local/v071-pacing-review`. We used seeds 0–24 and 25–99 in separate runs for each interval. Each game had six scripted people and six computers, the same Sandbox rules, pipeline agreements and a 45-second negotiation clock. Every action took five simulated seconds. The interval is the minimum number of rounds between computer approaches to a given person. Repeated approaches from the same computer are at least three rounds apart in every case.
+
+| Interval | Games | Proposals | Offers per 100 turns | Completed deals | Turns |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 round | 100 | 2,059 | 7.80 | 553 | 26,394 |
+| 2 rounds | 100 | 1,873 | 7.07 | 508 | 26,480 |
+| 3 rounds | 100 | 1,567 | 6.00 | 451 | 26,136 |
+| 4 rounds | 100 | 1,415 | 5.26 | 396 | 26,917 |
+
+All games finished with no rejected moves, invalid boards, money discrepancies or deck errors. Rates divide total proposals by total regular turns across the full batch. See the [CSV breakdown](balance/offer-pacing.csv) for emergency sales, land bids and rate proposals.
+
+**Try three rounds if a busy table finds offers distracting.** In this sample the rate dropped by 23% compared with the default. Four rounds reduced it by 33%, but the number of agreed deals also fell from 553 to 396 over 100 games. One player can turn off approaches independently. Keep the one-round default for now. Changing a proposal changes later decisions and can change game length. Scripted responses all arrived before expiry, so this study cannot recommend a human reading time.

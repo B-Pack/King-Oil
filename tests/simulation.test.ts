@@ -42,6 +42,9 @@ it('applies the configured timeouts rather than sending decisions after the dead
 it('runs mixed tables through real negotiations and declines offers when a reply arrives too late', () => {
   const mixed = scenarios('negotiators')
   expect(mixed.map((s) => s.players)).toEqual([2, 6, 12])
+  const pacing = scenarios('offer-pacing')
+  expect(pacing.map((s) => s.config.offerInterval)).toEqual([1, 2, 3, 4])
+  expect(pacing[0].config).toEqual({ ...mixed[2].config, offerInterval: 1 })
   const active = simulate(mixed[0], 2)
   expect(active.deals).toBeGreaterThan(0)
   const late = simulate({ ...mixed[0], seconds: 50 }, 2)
