@@ -509,8 +509,8 @@ function App() {
                     </button>
                   ),
               )}
-              <Versions />
               {readability}
+              <Versions />
               <InstallApp />
               {!room?.passPlay && (
                 <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>

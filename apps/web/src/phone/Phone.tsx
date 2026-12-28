@@ -306,7 +306,7 @@ function Game(props: GameProps) {
           setChosen({ tab: 'Pipelines' })
         }}
       />
-      <TradeNotice room={room} seatId={me.id} review={following ? undefined : follow} />
+      <TradeNotice room={room} seatId={me.id} now={now} review={following ? undefined : follow} />
       {!finished &&
         tab !== 'Bank' &&
         room.config?.finance &&

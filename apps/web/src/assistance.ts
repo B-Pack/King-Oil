@@ -1,5 +1,6 @@
 import {
   bidStep,
+  computerOfferSeconds,
   refineryPrice,
   contractDiscount,
   refiningBonus,
@@ -217,6 +218,17 @@ export function lessons(room: Snapshot | null): Lesson[] {
         '. Each company collects only on its own royalty draws. Pipeline bills do not increase.',
       'Late in the game, compare the break-even draw count with the royalty cards you expect to draw. Competitors keep the bonus on their own wells.',
     )
+  if (c.computerOffers)
+    add(
+      'computerOffers',
+      'Computer offers',
+      'A computer can try to buy drilling land or sell a plot to cover a bill.' +
+        (c.agreements ? ' It can also offer an upfront fee for lower future pipeline bills.' : '') +
+        ' You can receive one new approach per round. Review, decline or counter within ' +
+        computerOfferSeconds +
+        ' seconds. A counter commits you if accepted. The timer keeps running through counters and help. A table pause freezes it. Expiry cancels the deal. Skip computers prevents new approaches while skipping.',
+      'Review the change to your cash and pipeline commitments. A counteroffer can be accepted immediately.',
+    )
   if (c.portfolios)
     add(
       'portfolio',
@@ -326,6 +338,11 @@ export function guideData(room: Snapshot | null) {
       ? 'Everyone can plan privately for ' +
         c.planSeconds +
         ' seconds before each round. Turn order settles competing plans.'
+      : '',
+    c.computerOffers
+      ? 'Computers may initiate private offers. One ' +
+        computerOfferSeconds +
+        '-second window covers the negotiation.'
       : '',
     c.finance ? 'Experimental loans, gifts and bankruptcy recovery in Bank.' : '',
     c.surveys
@@ -544,6 +561,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     if (entry) return make(key, 12 + index, entry.title, entry.tip, entry.text.join(' '), control)
   }
   if (room.planUntil) return lesson('window')
+  if (room.offer?.replyBy) return lesson('computerOffers')
   if (room.offer?.routeTo) return lesson('agreement')
   if (room.offer?.plots) return lesson('portfolio')
   if (room.auction && !room.hold) {

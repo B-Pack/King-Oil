@@ -253,10 +253,14 @@ export function Trade({ room, me, act, disabled }: Controls) {
 }
 
 export function Offer(props: Controls) {
-  return props.room.offer?.routeTo ? <RateReply {...props} /> : <PropertyOffer {...props} />
+  return props.room.offer?.routeTo ? (
+    <RateReply {...props} />
+  ) : (
+    <PropertyOffer key={props.room.offer?.by} {...props} />
+  )
 }
 function PropertyOffer({ room, me, act, disabled }: Controls) {
-  const { seller, buyer, plot, price, by, plots } = room.offer!
+  const { seller, buyer, plot, price, by, plots, replyBy, final } = room.offer!
   const [value, setValue] = useState(String(price))
   const buying = buyer === me.id
   const mine = by === me.id
@@ -264,11 +268,11 @@ function PropertyOffer({ room, me, act, disabled }: Controls) {
   const canPay = !buying || (me.cash ?? 0) >= price
   const problem = priceProblem(value, buying ? me.cash : null, room)
   return (
-    <section className="ph-section ph-details">
+    <section className="ph-section ph-details ph-offer">
       <Intro
         label={
           <>
-            <LockKeyhole size={16} /> Private offer
+            <LockKeyhole size={16} /> {final ? 'Final offer' : 'Private offer'}
           </>
         }
         title={(buying ? 'Buy' : 'Sell') + (plots ? ' all ' + plots.length + ' plots' : ' plot ' + plot)}
@@ -279,6 +283,18 @@ function PropertyOffer({ room, me, act, disabled }: Controls) {
         </p>
         {other.bot && <Computer bot={other.bot} />}
       </Intro>
+      {replyBy && (
+        <div className="ph-callout ph-offer-impact" data-testid="offer-impact">
+          <b>
+            {other.name}{' '}
+            {room.phase === 'debt' ? 'is raising cash to pay a bill.' : 'is looking for drilling land.'}
+          </b>
+          <p>
+            Your cash · {money(me.cash)} → {money((me.cash ?? 0) + (buying ? -price : price))}
+          </p>
+          <small>Only an accepted offer changes ownership. The timer covers all counters.</small>
+        </div>
+      )}
       {plots ? <Holdings room={room} plots={plots} /> : <Parcel room={room} plot={plot} />}
       <Projection {...{ room, me, plot, buyer, plots }} />
       {mine ? (
@@ -288,44 +304,60 @@ function PropertyOffer({ room, me, act, disabled }: Controls) {
       ) : (
         <>
           <div className="ph-stack">
-            <button
-              className="ph-action"
-              data-testid="accept"
-              disabled={disabled || !canPay}
-              onClick={() => act({ type: plots ? 'acceptPortfolio' : 'accept' })}
-            >
-              Accept for {money(price)}
-            </button>
+            <div className="ph-confirm">
+              <button
+                className="ph-secondary"
+                data-testid="cancel-offer"
+                disabled={disabled}
+                onClick={() => act({ type: 'cancelOffer' })}
+              >
+                Decline
+              </button>
+              <button
+                className="ph-action"
+                data-testid="accept"
+                disabled={disabled || !canPay}
+                onClick={() => act({ type: plots ? 'acceptPortfolio' : 'accept' })}
+              >
+                Accept for {money(price)}
+              </button>
+            </div>
             {!canPay && (
-              <small className="ph-loss">You can’t afford this offer. Try a lower counteroffer.</small>
+              <small className="ph-loss">
+                You can’t afford this offer.{!final && ' Try a lower counteroffer.'}
+              </small>
             )}
           </div>
-          <div className="ph-stack">
-            <Price room={room} price={value} setPrice={setValue} />
-            <small className={problem ? 'ph-loss' : ''}>
-              {problem ?? 'Change the price in ' + money(bidStep) + ' steps to counter.'}
-            </small>
-            <button
-              className="ph-secondary"
-              data-testid="counter"
-              disabled={disabled || !!problem || Number(value) === price}
-              onClick={() =>
-                act({ type: 'counter', ...(plots && { portfolio: true as const }), price: Number(value) })
-              }
-            >
-              Send counteroffer
-            </button>
-          </div>
+          {!final && (
+            <div className="ph-stack">
+              <Price room={room} price={value} setPrice={setValue} />
+              <small className={problem ? 'ph-loss' : ''}>
+                {problem ?? 'Change the price in ' + money(bidStep) + ' steps to counter.'}
+              </small>
+              <button
+                className="ph-secondary"
+                data-testid="counter"
+                disabled={disabled || !!problem || Number(value) === price}
+                onClick={() =>
+                  act({ type: 'counter', ...(plots && { portfolio: true as const }), price: Number(value) })
+                }
+              >
+                Send counteroffer
+              </button>
+            </div>
+          )}
         </>
       )}
-      <button
-        className="ph-link"
-        data-testid="cancel-offer"
-        disabled={disabled}
-        onClick={() => act({ type: 'cancelOffer' })}
-      >
-        {mine ? 'Withdraw offer' : 'Decline offer'}
-      </button>
+      {mine && (
+        <button
+          className="ph-link"
+          data-testid="cancel-offer"
+          disabled={disabled}
+          onClick={() => act({ type: 'cancelOffer' })}
+        >
+          Withdraw offer
+        </button>
+      )}
     </section>
   )
 }

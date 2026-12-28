@@ -18,9 +18,13 @@ export function Versions() {
       .then(async (response) => {
         if (!response.ok) return null
         const data: unknown = await response.json()
-        return data && typeof data === 'object' && 'version' in data &&
-          typeof data.version === 'string' && /^\d+\.\d+\.\d+([+-][\w.-]+)?$/.test(data.version)
-          ? data.version : null
+        return data &&
+          typeof data === 'object' &&
+          'version' in data &&
+          typeof data.version === 'string' &&
+          /^\d+\.\d+\.\d+([+-][\w.-]+)?$/.test(data.version)
+          ? data.version
+          : null
       })
       .catch(() => null)
       .then((version) => {
@@ -36,19 +40,27 @@ export function Versions() {
 
   const mismatch = frontend && server && frontend !== server
   return (
-    <section aria-label="Game versions" style={{ marginBlock: 12 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
-        <small data-testid="frontend-version">Frontend <b>{frontend ? 'v' + frontend : 'Unknown'}</b></small>
+    <section aria-label="Game versions" className="ko-versions">
+      <div>
+        <small data-testid="frontend-version">
+          Frontend <b>{frontend ? 'v' + frontend : 'Unknown'}</b>
+        </small>
         <small data-testid="server-version" role="status">
           Server <b>{server === undefined ? 'Checking…' : server ? 'v' + server : 'Unavailable'}</b>
         </small>
       </div>
+      {server === null && <small>Couldn’t reach the server version. Your game is unchanged.</small>}
       {mismatch && <small>Versions differ. A release may be in progress. Refresh after your game.</small>}
       {(mismatch || server === null) && (
-        <button className="plain" onClick={() => {
-          setServer(undefined)
-          retry((n) => n + 1)
-        }}>Check server again</button>
+        <button
+          className="plain"
+          onClick={() => {
+            setServer(undefined)
+            retry((n) => n + 1)
+          }}
+        >
+          Check server again
+        </button>
       )}
     </section>
   )

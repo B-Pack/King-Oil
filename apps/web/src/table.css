@@ -341,3 +341,15 @@
   color: #173e2b;
   flex: none;
 }
+
+.ko-reply-clock {
+  padding: 3px 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: #173e2b;
+  color: #fff7df;
+  border-radius: 5px;
+}
+.ko-trades strong {
+  overflow-wrap: anywhere;
+}
