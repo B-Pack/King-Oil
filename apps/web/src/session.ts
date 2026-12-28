@@ -153,6 +153,18 @@ socket.on('soloEnded', (code) => {
   if (saved()?.code === code) localStorage.removeItem(savedKey)
   leave()
 })
+export async function muteOffers(code: string, muted: boolean) {
+  if (socket.connected && state().room?.code === code) {
+    try {
+      const result = await socket.timeout(4000).emitWithAck('muteOffers', code, muted)
+      return result.ok ? '' : result.error
+    } catch {
+      return 'Could not confirm the change. Reconnect to check your setting.'
+    }
+  }
+  return 'Reconnect to change computer offers.'
+}
+
 export async function endSolo() {
   const room = state().room
   if (!room?.solo || !socket.connected) return warn('Reconnect to your solo game first.')

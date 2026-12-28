@@ -1,6 +1,6 @@
 import {
   bidStep,
-  computerOfferSeconds,
+  offerPacing,
   refineryPrice,
   contractDiscount,
   refiningBonus,
@@ -224,9 +224,13 @@ export function lessons(room: Snapshot | null): Lesson[] {
       'Computer offers',
       'A computer can try to buy drilling land or sell a plot to cover a bill.' +
         (c.agreements ? ' It can also offer an upfront fee for lower future pipeline bills.' : '') +
-        ' You can receive one new approach per round. Review, decline or counter within ' +
-        computerOfferSeconds +
-        ' seconds. A counter commits you if accepted. The timer keeps running through counters and help. A table pause freezes it. Expiry cancels the deal. Skip computers prevents new approaches while skipping.',
+        ' You can receive at most one new offer ' +
+        (offerPacing(c).interval === 1 ? 'per round' : 'every ' + offerPacing(c).interval + ' rounds') +
+        ' across all computers. The same opponent must wait until round ' +
+        (1 + offerPacing(c).repeat) +
+        ' to approach you again after an offer in round 1. Review, decline or counter within ' +
+        offerPacing(c).seconds +
+        ' seconds. A counter commits you if accepted. The timer keeps running through counters and help. A table pause freezes it. Expiry cancels the deal. Skip computers prevents new approaches while skipping. Turn off new computer offers for your seat in Settings. This leaves an open offer in place. Turn history keeps your last eight outcomes private. Completed sales and agreements remain public.',
       'Review the change to your cash and pipeline commitments. A counteroffer can be accepted immediately.',
     )
   if (c.portfolios)
@@ -341,7 +345,7 @@ export function guideData(room: Snapshot | null) {
       : '',
     c.computerOffers
       ? 'Computers may initiate private offers. One ' +
-        computerOfferSeconds +
+        offerPacing(c).seconds +
         '-second window covers the negotiation.'
       : '',
     c.finance ? 'Experimental loans, gifts and bankruptcy recovery in Bank.' : '',

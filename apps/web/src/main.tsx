@@ -40,6 +40,7 @@ import {
 import { Inspect, GamePanel, Title } from './Panel'
 import Account, { accountToken, post } from './account'
 import { useSocialNotice } from './account/Social'
+import { OfferPreference } from './OfferPreference'
 import { useEffects } from './useEffects'
 import { WatchEntry } from './Watch'
 import { ActionRibbon } from './ActionRibbon'
@@ -508,6 +509,14 @@ function App() {
                       <span>{prefs[k] && <Check size={15} />}</span>
                     </button>
                   ),
+              )}
+              {room?.offerInbox && room.phase !== 'finished' && room.seats.some((s) => s.bot) && (
+                <OfferPreference
+                  key={room.code}
+                  room={room}
+                  muted={room.offerInbox.muted}
+                  connected={connected}
+                />
               )}
               {readability}
               <Versions />

@@ -164,3 +164,26 @@ it('offers the configured survey only for an eligible regular purchase and links
   r.config.surveys = false
   expect(hintFor(r, 'a', plot)?.control).toBe('buy')
 })
+
+it('explains only enabled computer offer timings and keeps closed prices out of the guide', () => {
+  const r = room()
+  expect(JSON.stringify(lessons(r))).not.toContain('Computer offers')
+  r.config = { ...config, computerOffers: true, offerSeconds: 75, offerInterval: 2 }
+  r.offerInbox = {
+    muted: false,
+    receipts: [
+      {
+        turn: 1,
+        round: 1,
+        computer: 'b',
+        kind: 'sell',
+        plot: 1,
+        prices: [{ step: 'opening', amount: 36500 }],
+        result: 'expired',
+      },
+    ],
+  }
+  expect(JSON.stringify(lessons(r))).toContain('every 2 rounds')
+  expect(guideData(r).rules.join(' ')).toContain('75-second')
+  expect(JSON.stringify(guideData(r))).not.toMatch(/36,?500/)
+})

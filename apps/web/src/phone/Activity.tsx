@@ -1,3 +1,4 @@
+import { OfferHistory } from './OfferHistory'
 import { ArrowRight, X } from 'lucide-react'
 import type { Activity, Snapshot } from '@king/protocol'
 import { type Panel, Piece, money, player, signed } from './shared'
@@ -87,6 +88,7 @@ export function ActivityLog({ room, close }: { room: Snapshot; close: () => void
         </button>
       </header>
       <div className="ph-section ph-details">
+        <OfferHistory room={room} />
         {!turns.size && <p>Actions and payments will appear here as you play.</p>}
         {Array.from(turns)
           .reverse()

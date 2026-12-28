@@ -1412,7 +1412,9 @@
   cursor: pointer;
   padding-block: 8px;
 }
-.ko-finance input { width: 100%; }
+.ko-finance input {
+  width: 100%;
+}
 .ph-maximum summary {
   cursor: pointer;
   min-height: 44px;
@@ -1480,7 +1482,9 @@
   display: block;
   color: #146039;
   text-transform: none;
-  font: 700 13px/1.3 'DM Sans', sans-serif;
+  font:
+    700 13px/1.3 'DM Sans',
+    sans-serif;
   letter-spacing: normal;
   padding: 1px 3px;
 }
@@ -1502,4 +1506,46 @@
 .ph-offer-impact p {
   font-variant-numeric: tabular-nums;
   margin: 4px 0;
+}
+.ph-receipts summary svg {
+  vertical-align: -2px;
+}
+.ph-receipts article {
+  padding: 12px 0;
+  border-top: 1px solid var(--ph-rule);
+}
+.ph-receipts article > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.ph-receipts strong {
+  font-size: 14px;
+}
+.ph-price-path {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 8px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--ph-rule);
+  background: #fff9e9;
+  color: var(--ph-green);
+}
+.ph-price-path li {
+  flex: 1 0 5.2em;
+  text-align: center;
+  padding-inline: 3px;
+}
+.ph-price-path li + li {
+  border-inline-start: 1px solid var(--ph-rule);
+}
+.ph-price-path small {
+  display: block;
+  font-size: 12px;
+}
+.ph-price-path b {
+  font-size: 15px;
 }
