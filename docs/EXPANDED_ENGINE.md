@@ -61,7 +61,11 @@ A circuit includes the current turn and one turn per other solvent company at dr
 
 Regional effects target the region of the drawer’s first remaining property, falling back to region one for a landless company. Each region contains up to 18 properties. Slashed circles mark suspended unused sites. When only those sites remain, production and any land purchase permission stand, drilling is skipped and there is no $10,000 no-site fine. An unused site elsewhere still requires drilling. A company that had no unused sites owes the ordinary fine. A fixed turn timeout skips optional buying and preserves the waiver. The separate inactivity penalty is unchanged.
 
-A paid survey requires your own property or a vacant, non-retired property with at least four open sites and enough cash for the configured price. Each company may receive one survey per property, including free discoveries. For **H** hidden strikes among **N** eligible sites, the probability of a stronger signal is **(H + 1) / (N + 2)**. Even extreme fields can return either signal. Only the property and qualitative reading are saved privately. Surveys create no strike, reveal no individual result and never enter public history as a reading.
+Geological discovery automatically surveys your first eligible owned property in acquisition order. The recipient sees the signal below the card and draws again after Continue. With no eligible holding the card still allows a redraw. A vacant plot never receives an automatic survey.
+
+During an optional land purchase, the selected plot shows its previous reading or offers an eligible survey at the configured price. Payment and purchase are separate commands. The fee is spent even if the player declines the land. A player can review saved reports and order surveys in Properties. Opening picks, auctions, suspended drilling sites and outstanding mandatory payments are excluded.
+
+A paid survey requires your own property or a vacant, non-retired property with at least four open sites and enough cash for the configured price. Each company may receive one survey per property, including free discoveries. For **H** hidden strikes among **N** eligible sites, the probability of a stronger signal is **(H + 1) / (N + 2)**. Even extreme fields can return either signal. Each private report stores the property, qualitative reading and, for new readings, the price or discovery time. Surveys create no strike, reveal no individual result and never enter public history as a reading.
 
 ## Verification
 

@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.11 · Geological surveys
+
+Branched from 1790002 after PR #21 merged. The Geological discovery Wildcat shows the free result privately on the recipient’s device. The optional land purchase screen offers a survey for the selected eligible plot, warns about shortfalls, and reuses saved readings without a second charge. The configured price, opening pick restriction, sampling formula and redraw rules are unchanged. See docs/EXPANDED_ENGINE.md for eligibility. Previous reports are still available in Properties without source labels.
+
+Local checks passed lint, strict TypeScript, 267 tests, production build, disc simulation and map audit with unchanged calibration. Three targeted browser tests passed, including the twelve-seat Tycoon sequence, Properties surveys and two independent mobile sessions checking free discovery, reload, paid survey, privacy and purchase. Review the full GitHub checks before merging. No deployment or tag.
+
 ## v0.6.10 · Wildcat and gameplay review
 
 Branched from main at 9072007, separately from the paused 0.7.0 work. The 18-item owner brief covers redraws, timing, company notifications, surveys, pipeline navigation, delayed drill settlement, auction bidding, terrain, planning, optional financing, readability and chart inspection. See docs/EXPANDED_ENGINE.md and docs/EXPANDED_BOARD.md for decisions. Existing games and Classic keep finance disabled. Review the $15,000 recovery floor, d20 threshold, return on funding, interest tiers and failure of a borrower or lender before release.

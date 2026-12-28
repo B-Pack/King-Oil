@@ -116,6 +116,10 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.6.11 private surveys
+
+Only the recipient gets the report in the existing role-filtered surveys array. A new report carries either the paid price or the timestamp of the discovery hold. The active seat can match the current card on reload without placing its result in shared card data, activity or replay. Existing reports without those fields remain readable in Properties. The purchase selector uses the same public eligibility function and server command as Properties. Only the server samples the field. A purchase requires a separate confirmation.
+
 ## v0.6.10 persistence
 
 The normal deadline scheduler now wakes at the earliest applicable auction, planning, drilling or turn deadline. A suspended turn deadline cannot fire. A private pending drill timestamp survives restart and is cleared atomically with the posting. A Continue that races only that same system debit may cross the single intervening revision. Other stale commands are still rejected. No browser can send a system settlement.
