@@ -1,5 +1,11 @@
 # Development status
 
+## v0.6.10 · Wildcat and gameplay review
+
+Branched from main at 9072007, separately from the paused 0.7.0 work. The 18-item owner brief covers redraws, timing, company notifications, surveys, pipeline navigation, delayed drill settlement, auction bidding, terrain, planning, optional financing, readability and chart inspection. See docs/EXPANDED_ENGINE.md and docs/EXPANDED_BOARD.md for decisions. Existing games and Classic keep finance disabled. Review the $15,000 recovery floor, d20 threshold, return on funding, interest tiers and failure of a borrower or lender before release.
+
+The first pnpm check passed 262 tests. Production build, original simulation, map audit and 36 event simulation games passed. The initial browser run passed 19 of 22. Updated two old assertions for the new redraw and pause rules and used E2E_LOOPBACK=1 for the cloud browser’s LAN routing. Recheck the draft PR for the final run. No deployment or release tag.
+
 ## v0.6.9 · Board clarity and financial previews
 
 The regional notices from #18 are included. Expanded boards now have optional region labels and outlines. Timed effects count the current turn. The pipeline preview compares the current route against a new line at the same production level, with a slider for hypothetical extra wells. Settlement animations use projected payments. Auctions show participation, lot progress and the next plot, with the bidding company's own remaining cash on its device.

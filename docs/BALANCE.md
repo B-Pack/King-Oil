@@ -65,3 +65,7 @@ The original event comparison above predates same-turn redraws. A separate smoke
 ## Team decisions · v0.6.8
 
 Repeated the ten-seed v0.6.5 team check with the new event rules and team-aware bots. Games averaged 277.9 turns and 42 rounds, with zero stalls, rejected actions, invalid boards, money errors or deck errors. The simulator hides balances, so the run covers auction and pipeline choices. Public-balance aid is verified separately in bot tests. These results cannot isolate the effect of any one rule change.
+
+## v0.6.10 Wildcat and timing check
+
+`pnpm simulate events 3 .local/ev610` completed 36 six-company games in 12 scenarios. No stalls, rejected actions, invalid boards, deck errors or money conservation errors were recorded. The combined scenario averaged 148.67 turns over three seeds. This is a regression check only. Finance is optional and the simulations do not model borrowing. Use a larger sample before changing event frequencies or prices.

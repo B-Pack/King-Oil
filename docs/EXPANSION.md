@@ -51,7 +51,7 @@ Rules opens a sheet on phones and a dialog on larger screens. The first introduc
 
 Beginner adds expanded explanations, relevant highlights, strategic suggestions and optional purchase confirmations. Standard gives shorter hints and first encounters. Experienced suppresses automatic guidance. Custom allows individual switches and a reset of first encounters. A saved choice takes precedence over host defaults. Preferences are local to the browser, scoped to the seat on a shared device. The [help registry](../apps/web/src/assistance.ts) links the current phase and action to the corresponding rulebook section. It has no access to server state.
 
-When planning is enabled, a player can queue up to six proposed purchases, drills and pipelines in Company. Plans are local, cleared on reload, departure or handoff, and never placed automatically. Each requires explicit confirmation during a legal phase. The server checks the live command under the same permissions, financial limits and revision checks as a manual action.
+When planning is enabled, a player can queue up to six proposed purchases, drills and pipelines in Company. A drill can target a specific site or an owned plot. For a plot plan, **Choose site** opens the normal selector on that plot. Nothing is drilled until a legal site is confirmed. Plans are local, cleared on reload, departure or handoff, and never placed automatically. Each requires explicit confirmation during a legal phase. The server checks the live command under the same permissions, financial limits and revision checks as a manual action.
 
 ## Portfolio acquisitions
 
