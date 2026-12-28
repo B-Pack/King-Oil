@@ -41,10 +41,11 @@ export function survey(game: Game, p: Player, ctx: Context, plot?: number) {
   const hits = sites.filter((s) => ctx.drill(s).outcome !== 'dry').length
   // Even an entirely dry or productive plot can return either reading.
   const strong = ctx.random(sites.length + 2) < hits + 1
-  const message =
-    (strong ? 'Stronger' : 'Weaker') +
-    ' signal across the property. The survey is uncertain and cannot predict a specific well.'
-  ;(game.privateSurveys ??= {})[p.id] = [...previous, { plot: target, message }]
+  const message = strong
+    ? 'Stronger signal across the property. Oil looks promising, but any site could still be dry.'
+    : 'Weaker signal across the property. Oil is still possible at any open site.'
+  const source = plot === undefined ? { discoveryAt: ctx.at } : { price: game.config.surveyPrice }
+  ;(game.privateSurveys ??= {})[p.id] = [...previous, { plot: target, message, ...source }]
   return target
 }
 
@@ -73,7 +74,12 @@ export function resolveEvent(
   if (id === 'grant' || id === 'rebate') return label + award(value, 'event')
   if (id === 'discovery') {
     const target = survey(game, p, ctx)
-    return label + (target ? p.name + ' received a private survey.' : 'No eligible property to survey.')
+    return (
+      label +
+      (target
+        ? p.name + ' received a private survey.'
+        : 'No eligible holding. No survey was used. Draw again after Continue.')
+    )
   }
   if (id === 'failure' || id === 'inspection') {
     const count = id === 'failure' ? 1 : game.pipes.filter((line) => p.plots.includes(line.from)).length
