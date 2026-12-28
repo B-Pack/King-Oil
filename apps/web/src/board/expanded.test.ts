@@ -68,10 +68,16 @@ test('phone previews use the expanded inventory, exclude owned or retired plots 
   expect(chart).not.toContain('data-testid="plot-79"')
   expect(chart).toContain('Filter by ownership')
   const close = draw(80)
+  expect(close).toContain('aria-label="Zoom map in"')
   expect(close).toContain('data-testid="site-80-01"')
   expect(close).not.toContain('data-testid="site-80-02"')
   expect(close).not.toContain('data-testid="site-81-01"')
   expect(draw(undefined, 18)).not.toContain('Filter by ownership')
+  expect(draw(undefined, 18)).toContain('aria-label="Zoom map in"')
+  const plant = renderToStaticMarkup(
+    createElement(FieldMap, { room: { ...room, plants: [80] }, target: null }),
+  )
+  expect(plant).toContain('Refinery on plot 80')
 })
 
 test('replay retains size, pipe orientation, and owner filters through a transfer and retirement', () => {

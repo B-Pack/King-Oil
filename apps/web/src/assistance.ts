@@ -7,6 +7,7 @@ import {
   canPipe,
   drillPrice,
   drawsAgain,
+  landAvailable,
   eventRegistry,
   gamePlan,
   noSiteFee,
@@ -67,6 +68,13 @@ export function preferences(c: GameConfig, key: string): HelpPrefs {
 export function costPrompt(room: Snapshot, action: Action, seat: string) {
   const cost = (label: string, n: number) => label + ' for ' + money(n) + '?'
   switch (action.type) {
+    case 'transfer':
+      return cost(action.loan ? 'Offer a loan' : 'Send a permanent gift', action.amount)
+    case 'borrow':
+      return cost('Request a bank loan', action.amount)
+    case 'repay':
+      return cost('Repay principal', action.amount)
+    case 'buyBack':
     case 'buy':
       return cost('Buy plot ' + action.plot, boardFor(room).plots[action.plot - 1]?.price ?? 0)
     case 'pipe':
@@ -121,7 +129,7 @@ const eventAdvice = {
   shortage: 'Check the region of each producing well. Only wells there earn extra production royalties.',
   crash:
     'Production income falls while drilling costs and pipeline invoices stay the same. Keep enough cash for the next bill.',
-  failure: 'Review your cash after repairs. If the bill is outstanding, settle it before ending the turn.',
+  failure: 'Review your cash after repairs. If the bill is outstanding, settle it before drawing again.',
   inspection:
     'Count each outgoing line, including idle and parallel lines. Incoming lines cost you nothing on this card.',
   moratorium:
@@ -157,7 +165,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
         scope + ' · ' + copies.length + ' of ' + cards.length + ' cards' + (amount ? ' · ' + amount : ''),
         e.description + ' ' + duration,
         drawsAgain(e.id)
-          ? 'Press Continue, then draw another Wildcat on this turn. The effect starts now. Another shared event grants another draw.'
+          ? 'Press Continue, settle any bill, then draw another Wildcat on this turn. Pipeline inspection is the only event that ends your draw.'
           : 'Review the result and press Continue. Settle any debt. This card allows no drilling or land purchase.',
       ],
       tip: (drawsAgain(e.id) ? 'Draw again after Continue. ' : '') + eventAdvice[e.id],
@@ -171,7 +179,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
       'Geological surveys',
       'In Properties pay ' +
         money(c.surveyPrice) +
-        ' for an uncertain reading on your plot with at least four open sites. Each company can survey each plot once.',
+        ' for an uncertain reading on your own or unowned land with at least four open sites. Each company can survey each plot once.',
       'A reading covers the whole plot. It never identifies a particular drilling site.',
     )
   if (c.market && cards.some((card) => ['boom', 'crash', 'shortage'].includes(card.event ?? '')))
@@ -230,7 +238,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'planning',
       'Private action plans',
-      'Prepare up to six actions under Company. Confirm each on your turn. The server rechecks permissions, funds and ownership. Plans clear on reload, departure or a device handoff.',
+      'Prepare up to six actions under Company. Plan a drill by site or choose just the plot and select a site later. Confirm each action on your turn. The server rechecks permissions, funds and ownership. Plans clear on reload, departure or a device handoff.',
       'Queue alternatives. Planning a purchase never reserves land.',
     )
   if (c.planSeconds && !room?.passPlay)
@@ -246,7 +254,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'autoBid',
       'Maximum bids',
-      'Set a private ceiling during your exclusive bidding window. Automatic raises stop at that limit or your available cash. Passing closes bidding for this plot.',
+      'Set a private ceiling even before your bidding window. Only your own window can trigger your next raise. Automatic raises stop at that limit or your available cash. Passing closes bidding for this plot.',
       'Budget for pipeline costs as well as the winning bid.',
     )
   if (c.turnSeconds)
@@ -255,8 +263,8 @@ export function lessons(room: Snapshot | null): Lesson[] {
       'Timed turns',
       'Each turn lasts up to ' +
         c.turnSeconds +
-        ' seconds. Expiry settles committed costs and skips optional actions. Only a game pause freezes the clock.',
-      'Read detailed rules between turns. Opening help or negotiating does not extend the deadline.',
+        ' seconds. Expiry settles committed costs and skips optional actions. Another player can pause the turn timer. A pending debt sale also pauses it.',
+      'Read detailed rules between turns. Opening help or making a voluntary trade does not extend the deadline.',
     )
   if (room?.solo)
     add(
@@ -311,8 +319,9 @@ export function guideData(room: Snapshot | null) {
         c.planSeconds +
         ' seconds before each round. Turn order settles competing plans.'
       : '',
+    c.finance ? 'Experimental loans, gifts and bankruptcy recovery in Bank.' : '',
     c.surveys
-      ? 'Survey an owned plot once with at least four open sites for ' +
+      ? 'Survey your own or vacant land once with at least four open sites for ' +
         money(c.surveyPrice) +
         '. The private signal is uncertain and never identifies a socket.'
       : '',
@@ -474,7 +483,10 @@ export function guideData(room: Snapshot | null) {
     [
       6,
       'Bankruptcy',
-      'Sell land to pay debts or face elimination. Auctions start at ' +
+      (c.finance
+        ? 'Sell land or borrow to cover debt. Use Bank to recover after bankruptcy. '
+        : 'Sell land to pay debts or face elimination. ') +
+        'Auctions start at ' +
         money(bidStep) +
         ' with ' +
         money(bidStep) +
@@ -544,6 +556,15 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     if (h.kind === 'drawOrder') return
     if (h.kind === 'refinery' || h.kind === 'agreement' || h.kind === 'gift')
       return lesson(h.kind, 'continue')
+    if (h.kind === 'payment' && !h.fromPlot && room.config?.finance)
+      return make(
+        'interest',
+        6,
+        'Bank interest',
+        'This payment is settled.',
+        'Repay principal in Bank to lower future bills.',
+        'continue',
+      )
     if (h.kind === 'payment')
       return make(
         'royalty',
@@ -565,7 +586,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
         'All depths earn the same base rate on a royalty card.',
         'continue',
       )
-    if (h.kind === 'card' && room.card?.purchase)
+    if (h.kind === 'card' && room.card?.purchase && landAvailable(room))
       return make(
         'permission',
         1,

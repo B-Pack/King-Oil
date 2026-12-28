@@ -52,6 +52,7 @@ export interface GameConfig {
   surveyPrice: number
   turnSeconds: number
   auctionSeconds: number
+  finance?: boolean
   autoBid: boolean
   teamSize?: number
   teamGifts?: boolean

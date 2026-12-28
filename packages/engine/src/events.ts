@@ -1,4 +1,4 @@
-import { drawsAgain, eventRegistry, openSites, regionOf, regionalText, wells } from '@king/config'
+import { drawsAgain, eventRegistry, surveyFields, regionOf, regionalText, wells } from '@king/config'
 import type { Card, Debt, Modifier } from '@king/protocol'
 import { bank, check, money, type Context, type Game, type Player } from './state'
 
@@ -33,15 +33,11 @@ export function drillingCost(game: Game, p: Player, cost: number) {
 export function survey(game: Game, p: Player, ctx: Context, plot?: number) {
   check(game.config?.surveys, 'Geological surveys are disabled.')
   const previous = game.privateSurveys?.[p.id] ?? []
-  const open = openSites(game, p.id)
-  const target = p.plots.find(
-    (id) =>
-      (plot === undefined || id === plot) &&
-      !previous.some((s) => s.plot === id) &&
-      open.filter((s) => s.plot === id).length >= 4,
-  )
-  if (!target) return
-  const sites = open.filter((s) => s.plot === target)
+  const fields = surveyFields(game, p.id, previous)
+  // Free Discovery still selects the first qualifying holding.
+  const target = plot ?? p.plots.find((id) => fields.has(id))
+  if (!target || !fields.has(target)) return
+  const sites = fields.get(target)!
   const hits = sites.filter((s) => ctx.drill(s).outcome !== 'dry').length
   // Even an entirely dry or productive plot can return either reading.
   const strong = ctx.random(sites.length + 2) < hits + 1

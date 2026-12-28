@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type SVGProps } from 'react'
+import { savedView, saveView } from './viewMemory'
 import type { BoardMap, Point } from '@king/config'
 import type { BoardProps } from '../contract'
 import type { Search } from './Finder'
@@ -8,12 +9,16 @@ export type Viewport = { x: number; y: number; span: number }
 // All generated fields are landscape or square. A square viewBox keeps
 // sockets round on narrow displays, including in the WebGL fallback.
 export function extent(map: BoardMap, span = map.width + 56, x = 500, y = 500): Viewport {
-  span = Math.max(224, Math.min(map.width + 56, span))
-  const bound = (value: number, size: number) => {
-    const margin = Math.max(0, (size + 56 - span) / 2)
-    return 500 + Math.max(-margin, Math.min(margin, value - 500))
+  return clampView({ x: 500, y: 500, span: map.width + 56 }, map.height + 56, 224, span, x, y)
+}
+
+function clampView(home: Viewport, height: number, min: number, span: number, x: number, y: number) {
+  span = Math.max(min, Math.min(home.span, span))
+  const bound = (value: number, centre: number, size: number) => {
+    const margin = Math.max(0, (size - span) / 2)
+    return centre + Math.max(-margin, Math.min(margin, value - centre))
   }
-  return { x: bound(x, map.width), y: bound(y, map.height), span }
+  return { x: bound(x, home.x, home.span), y: bound(y, home.y, height), span }
 }
 
 function box({ x, y, span }: Viewport) {
@@ -29,19 +34,42 @@ function locate(map: BoardMap, search: Search) {
 
 // The controller and the desktop SVG fallback share the same bounded pan,
 // zoom and gesture guard. Finder actions only move the local view.
-export function usePlan(map: BoardMap, search: Search, view?: BoardProps['view']) {
-  const [area, move] = useState(() => locate(map, search))
+export function usePlan(
+  map: BoardMap,
+  search: Search,
+  view?: BoardProps['view'],
+  memory = '',
+  focus?: Viewport,
+) {
+  const initial = focus ?? locate(map, search)
+  const limit = focus?.span ?? map.width + 56
+  const minimum = focus ? limit / 3 : 224
+  const clamp = (span: number, x: number, y: number) =>
+    focus ? clampView(focus, limit, minimum, span, x, y) : extent(map, span, x, y)
+  const [area, setArea] = useState(initial)
+  function move(next: Viewport) {
+    setArea(next)
+    saveView(memory, [next.span, next.x, next.y])
+  }
   const drag = useRef<{ id: number; start: Point; origin: Viewport; scale: number } | null>(null)
   const moved = useRef(false)
-  const full = area.span >= map.width + 56
+  const full = area.span >= limit
   function zoom(direction: 'in' | 'out') {
-    move(({ x, y, span }) => extent(map, span * (direction === 'in' ? 0.65 : 1 / 0.65), x, y))
+    move(clamp(area.span * (direction === 'in' ? 0.65 : 1 / 0.65), area.x, area.y))
   }
+  const previous = useRef({ search, view })
   useLayoutEffect(() => {
     drag.current = null
-    move(locate(map, search))
-  }, [map, search])
+    if (search !== previous.current.search) move(initial)
+    else {
+      const stored = savedView(memory, 3)
+      setArea(stored ? clamp(stored[0], stored[1], stored[2]) : initial)
+    }
+    previous.current.search = search
+  }, [map, search, memory, focus?.x, focus?.y, focus?.span])
   useLayoutEffect(() => {
+    if (view?.key === previous.current.view?.key) return
+    previous.current.view = view
     if (view?.mode === 'in' || view?.mode === 'out') zoom(view.mode)
     else if (view) move(extent(map))
   }, [view?.key])
@@ -52,12 +80,13 @@ export function usePlan(map: BoardMap, search: Search, view?: BoardProps['view']
     onKeyDown(e) {
       if (e.key === '+' || e.key === '=') zoom('in')
       else if (e.key === '-') zoom('out')
-      else if (e.key === 'Home') move(extent(map))
+      else if (e.key === 'Home') move(focus ?? extent(map))
       else {
         const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
         const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
         if (!dx && !dy) return
-        move(({ x, y, span }) => extent(map, span, x + (dx * span) / 3, y + (dy * span) / 3))
+        const { x, y, span } = area
+        move(clamp(span, x + (dx * span) / 3, y + (dy * span) / 3))
       }
       e.preventDefault()
     },
@@ -77,7 +106,7 @@ export function usePlan(map: BoardMap, search: Search, view?: BoardProps['view']
       moved.current = true
       if (full) return
       const { x, y, span } = d.origin
-      const next = extent(map, span, x - dx / d.scale, y - dy / d.scale)
+      const next = clamp(span, x - dx / d.scale, y - dy / d.scale)
       // Update one attribute during the gesture, without reconciling every socket.
       e.currentTarget.setAttribute('viewBox', box(next))
     },
@@ -86,7 +115,7 @@ export function usePlan(map: BoardMap, search: Search, view?: BoardProps['view']
       drag.current = null
       if (moved.current) {
         const { x, y, width } = e.currentTarget.viewBox.baseVal
-        move(extent(map, width, x + width / 2, y + width / 2))
+        move(clamp(width, x + width / 2, y + width / 2))
       }
     },
     onPointerCancel(e) {
@@ -97,5 +126,5 @@ export function usePlan(map: BoardMap, search: Search, view?: BoardProps['view']
       if (moved.current && e.detail > 0) e.stopPropagation()
     },
   }
-  return { gestures, zoom, full, closest: area.span <= 224 }
+  return { gestures, zoom, full, closest: area.span <= minimum, reset: () => move(initial) }
 }

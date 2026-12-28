@@ -2,9 +2,9 @@
 
 ## Twelve companies
 
-New games with exactly 12 occupied seats use a randomized field surrounded by green ridges. A manual 18-property selection keeps the original map. Smaller tables and older saves keep their existing layouts. At standard density the board has 54 properties and 507 sockets.
+Auto uses a randomized field surrounded by green ridges at exactly 12 occupied seats. Choose Odd-shaped or Rectangular to override the layout for other expanded fields. Exactly 18 properties always uses the measured Classic board, including at four seats with standard density. Older saves keep their existing geometry. At standard density the board has 54 properties and 507 sockets.
 
-The server assigns a public terrain number at start. Clients, bots and replays reconstruct the same parcels from that number and property count. Virtual neighbours trim the perimeter. The generator clips each parcel to its nearest centre, reserves room for markers and sockets, and discards borders shorter than 60 drawing units for pipeline placement. It checks for a connected graph with at least two neighbours per parcel and falls back to evenly spaced centres after eight failed attempts. This is an artistic expansion of the supplied board. Hole identity and underground disc positions remain independent of the terrain.
+Game options shows a sample layout. The server assigns a public terrain number when creating a new table. The lobby previews the actual layout for the current roster with a minimum of two seats. Start locks this field. Clients, bots and replays reconstruct the same parcels from that number and property count. Virtual neighbours trim the perimeter. The generator clips each parcel to its nearest centre, reserves room for markers and sockets, and accepts each shared border for pipelines. The original quality check still looks for two neighbours per parcel and a connected graph using borders of at least 60 drawing units. It falls back to evenly spaced centres after eight failed attempts. This preserves the field selected by a saved terrain number. Shorter borders also support up to three crossings. Spacing contracts to fit the edge and bar lengths shrink as needed to keep both tips inside their respective parcels. Corner contacts alone never qualify. This is an artistic expansion of the supplied board. Hole identity and underground disc positions remain independent of the terrain.
 
 ## Shared geometry
 
@@ -15,3 +15,7 @@ Adjacent parcels share their complete edge endpoints. Each has three candidate b
 Use the owner filter to find land or a specific company. Jump to a numbered property and reset for the entire field. On the 2D map drag to pan, zoom with the controls or keyboard, and tap a property to examine its wells. Use orbit, pan, pinch or wheel zoom, focus and overhead controls in 3D. Board navigation leaves the current decision on the server.
 
 The map tests cover connectivity, containment, site IDs and valid crossings across all sizes. The renderer tests cover extreme navigation, mesh and SVG alignment, replay and filtering. Test high-resolution and older mobile devices separately. Chromium software rendering does not establish a hardware frame rate.
+
+## Display preferences
+
+Zoom in and drag on the property overview or an individual plot. Use the reset button to see all the wells again. Each seat and TV remembers its camera and zoom on this browser for that room and field. Automatic drill and startup close-ups are temporary. Settings offers larger type and larger high-contrast markers. Home settings supply defaults, and changes made during play are local to that seat. Clearing browser storage removes these preferences.

@@ -3,11 +3,13 @@ import type { BoardMap, Edge, Point } from './index'
 // A ring of virtual neighbours cuts the outside parcels into the same
 // irregular shapes as the interior. No geological inputs enter this function.
 export function basin(base: BoardMap, seed: number): BoardMap {
-  // Retry only if a tiny shared border would strand an outer parcel.
+  // Preserve the original seed retry rule so existing saves keep the same
+  // polygons. Short borders are extra routes, never needed for connectivity.
   for (let attempt = 0; attempt < 8; attempt++) {
     const map = draw(base, seed + attempt, false)
     const graph = map.plots.map(() => new Set<number>())
-    for (const { a, b } of map.edges) {
+    for (const { a, b, from, to } of map.edges) {
+      if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 60) continue
       graph[a - 1].add(b)
       graph[b - 1].add(a)
     }
@@ -91,14 +93,15 @@ function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
       const dx = to[0] - from[0],
         dy = to[1] - from[1]
       const length = Math.hypot(dx, dy)
-      if (length < 60) return
+      if (length < 1e-7) return // Reject only numerical slivers at corner contacts.
       const mx = from[0] + dx / 2,
         my = from[1] + dy / 2
       const neighbor = near.find(
         (c) => c.id > id && Math.abs(Math.hypot(mx - c.x, my - c.y) - Math.hypot(mx - x, my - y)) < 1e-6,
       )
       if (!neighbor) return
-      const anchors = [0, -16, 16].map((d): Point => [mx + (dx * d) / length, my + (dy * d) / length])
+      const step = Math.min(16, length / 4)
+      const anchors = [0, -step, step].map((d): Point => [mx + (dx * d) / length, my + (dy * d) / length])
       edges.push({ a: id, b: neighbor.id, from, to, anchors })
     })
     return { ...base.plots[id - 1], polygon, label: [x - 39, y - 55] as Point }

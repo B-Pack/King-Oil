@@ -20,12 +20,25 @@ export const clips = {
 } as const
 export type SoundCue = { clip: keyof typeof clips; delay: number; rate: number }
 
+export function newTrade(room: Snapshot, previous: Snapshot | null) {
+  return (
+    !!room.tradeNotice &&
+    previous?.code === room.code &&
+    (room.tradeNotice.from !== previous.tradeNotice?.from || room.tradeNotice.to !== previous.tradeNotice?.to)
+  )
+}
+
 // Only an already revealed strike can select the oil or dry effect. The rig
 // switches from plunging to the result at the midpoint of its animation.
 export function cues(room: Snapshot, duration: number, reduced: boolean): SoundCue[] {
   const sounds: SoundCue[] = []
   const add = (clip: SoundCue['clip'], delay = 0, rate = 1) => sounds.push({ clip, delay, rate })
   if (room.paused || room.skipping) return sounds
+  if (room.tradeNotice) {
+    add('trade')
+    add('bell', 0.16, 1.25)
+    return sounds
+  }
   const entry = room.activity?.at(-1)
   const bankrupt = entry?.kind === 'bankruptcy'
   if (bankrupt) add('bust')

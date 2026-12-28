@@ -34,7 +34,7 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
   store.close()
   const code = game.code
   // Reorder only this disposable save, keeping the complete real deck.
-  const sequence = ['boom', 'crash', 'shortage', 'moratorium', 'rebate']
+  const sequence = ['boom', 'crash', 'shortage', 'moratorium', 'rebate', 'failure', 'grant', 'technology', 'discovery', 'inspection']
   sequence.forEach((id, index) => {
     const i = game.deck.findIndex((card) => card.event === id)
     expect(i).toBeGreaterThanOrEqual(0)
@@ -125,7 +125,7 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
       await expect(page.getByTestId('regional-draw')).toHaveCount(0)
       await page.getByTestId('draw').tap()
     }
-    await expect(card).toContainText('Tax rebate')
+    await expect(card).toContainText('Pipeline inspection')
     await expect(card).not.toContainText('Draw again')
     await page.getByTestId('continue').tap()
     await expect(page.getByTestId('end')).toBeEnabled()

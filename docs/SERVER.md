@@ -49,7 +49,7 @@ To restore, stop the game process. Preserve the original database and any matchi
 ## Displays, transfers and identity
 
 - `GET /version` returns the running package version with caching disabled. Keep the health probe on `GET /health`.
-- A host snapshot contains `watchCode`. Supply it to socket access as `{type: "watch", code}`. The returned viewer snapshot substitutes the TV code for the join code. No credential is issued. Viewers can reconnect with the TV code, including after a process restart.
+- A host snapshot contains `watchCode`. Supply it to socket access as `{type: "watch", code}`. The viewer snapshot keeps the TV code in `code`. It includes a separate six-character `joinCode` only for a shared lobby with room for another player. The server rechecks availability on join. No credential is issued. Viewers can reconnect with the TV code, including after a process restart.
 - `POST /account/games` requires an authenticated bearer and returns that player's active seat labels. Socket access `{type: "recover", code}` requires the owning account in handshake auth. Listen for `transferred` to discard the replaced credential. The account and seat token are separate.
 - Use [social endpoints](SOCIAL.md) and [provider setup](PROVIDERS.md) for optional accounts. Set `PUBLIC_API_URL` on the server to the canonical HTTPS API origin for callbacks. Google requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Steam linking requires `STEAM_LINK_ENABLED=true`, and discovery also needs `STEAM_WEB_API_KEY`.
 

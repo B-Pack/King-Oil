@@ -1,3 +1,4 @@
+import { Refinery } from './Refinery'
 import { RegionMark, EffectStrip, useRegions } from './Regions'
 import { Highlands } from './Highlands'
 import { useMemo, useState, useEffect } from 'react'
@@ -15,11 +16,11 @@ import { eventTarget, layout } from './layout'
 import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
-function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { search: Search }) {
+function Plan({ viewScope, room, onSelect, target, reduced, search, view }: BoardProps & { search: Search }) {
   const showRegions = useRegions()
   const map = boardFor(room)
   const { plots, sites, height, width, expanded } = map
-  const { gestures } = usePlan(map, search, view)
+  const { gestures } = usePlan(map, search, view, viewScope ? viewScope + ':plan' : '')
   const { sheds, pieces, bars } = room ? layout(room) : { sheds: [], pieces: [], bars: [] }
   const marked = new Map(pieces.map((s) => [s.id, s]))
   const selected = target ?? eventTarget(room)
@@ -28,12 +29,7 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
     if (!room || matches(room, plot, search.filter)) onSelect(siteId ? { plot, siteId } : { plot })
   }
   return (
-    <svg
-      {...(expanded ? gestures : { viewBox: '0 0 1000 1000' })}
-      width="100%"
-      height="100%"
-      aria-label="Top-down board, WebGL unavailable"
-    >
+    <svg {...gestures} width="100%" height="100%" aria-label="Top-down board, WebGL unavailable">
       <rect
         x={expanded ? 480 - width / 2 : 20}
         y={expanded ? 480 - height / 2 : 20}
@@ -95,6 +91,11 @@ function Plan({ room, onSelect, target, reduced, search, view }: BoardProps & { 
               >
                 {marks[holder.colour]}
               </text>
+            )}
+            {room?.plants?.includes(id) && (
+              <g transform={`translate(${label[0] + 48} ${label[1] - 36}) scale(.8)`}>
+                <Refinery plot={id} />
+              </g>
             )}
             {closed && (
               <text
@@ -205,7 +206,11 @@ export default function Board(props: BoardProps) {
   return (
     <>
       {expanded && props.room && <Finder floating room={props.room} search={search} change={change} />}
-      {props.room && <div className="ko-effect-float"><EffectStrip room={props.room} /></div>}
+      {props.room && (
+        <div className="ko-effect-float">
+          <EffectStrip room={props.room} />
+        </div>
+      )}
       {fallback ? (
         <Plan {...props} target={target} search={search} />
       ) : (

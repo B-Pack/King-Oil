@@ -300,18 +300,6 @@
   width: 100%;
   min-height: 44px;
 }
-.tv-panel .roster[data-long='true'] {
-  max-height: min(34vh, 350px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-.tv-panel .roster[data-long='true'] .empty-seat {
-  position: sticky;
-  bottom: 0;
-  background: var(--paper);
-  box-shadow: 0 -1px 0 var(--rule);
-}
 .titlecard .opt-launch + .share-table {
   margin-top: 0;
   border-top: none;

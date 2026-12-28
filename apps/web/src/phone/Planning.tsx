@@ -24,8 +24,8 @@ export function Queue({ room, me }: Table) {
         </p>
       )}
       <p>
-        Prepare up to six actions here. Confirm each on your turn. Reloading, leaving or passing the device
-        clears the list.
+        Plan up to six actions. Pick a plot now and choose a site on your turn, or plan an exact site.
+        Reloading, leaving or passing the device clears the list.
       </p>
       {queue.map((a) => (
         <div className="ph-row" key={JSON.stringify(a)}>
@@ -72,7 +72,11 @@ export function PlannedAction({
   send,
   disabled,
   follow,
-}: { follow: () => void } & Pick<Table, 'room' | 'me' | 'send' | 'disabled'>) {
+  choosePlot,
+}: { follow: () => void; choosePlot: (plot: number) => void } & Pick<
+  Table,
+  'room' | 'me' | 'send' | 'disabled'
+>) {
   const [queue, set] = useContext(PrivatePlans)
   const busy = useSession((s) => s.busy)
   const action = queue.find((a) => available(room, me, a))
@@ -94,13 +98,18 @@ export function PlannedAction({
         onClick={async () => {
           const live = useSession.getState()
           if (live.room !== room || live.seatId !== me.id || !available(room, me, action)) return
+          if (action.type === 'drillPlot') {
+            choosePlot(action.plot)
+            set(queue.filter((a) => a !== action))
+            return
+          }
           if (await send(action)) {
             set(queue.filter((a) => a !== action))
             follow()
           }
         }}
       >
-        Confirm
+        {action.type === 'drillPlot' ? 'Choose site' : 'Confirm'}
       </button>
     </div>
   )

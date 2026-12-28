@@ -1,7 +1,8 @@
+import { TradeNotice } from './TradeNotice'
 import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
 import { useV5 } from './useV5'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
   ArrowRight,
@@ -135,7 +136,8 @@ export function Title({
   )
 }
 
-function Code({ code }: { code: string }) {
+function Code({ code, watch = false }: { code: string; watch?: boolean }) {
+  const enlarged = useRef<HTMLDialogElement>(null)
   const [src, setSrc] = useState('')
   const [url, setUrl] = useState('')
   useEffect(() => {
@@ -150,10 +152,11 @@ function Code({ code }: { code: string }) {
             .catch(() => undefined)
       const link = new URL(location.href)
       if (origin) link.host = new URL(origin).host
+      link.search = ''
       link.hash = '/join/' + code
       const png = await QR.toDataURL(link.href, {
-        width: 384,
-        margin: 3,
+        width: watch ? 960 : 384,
+        margin: 4,
         color: { dark: '#133e32', light: '#fffdf1' },
       })
       if (live) {
@@ -161,11 +164,43 @@ function Code({ code }: { code: string }) {
         setUrl(link.href)
       }
     }
-    void generate()
+    void generate().catch(() => {}) // The manual room code still works offline.
     return () => {
       live = false
     }
-  }, [code])
+  }, [code, watch])
+  if (watch)
+    return (
+      <div className="watch-join" data-testid="watch-join">
+        <h2>Scan to join the game</h2>
+        {src && (
+          <button
+            className="watch-qr"
+            aria-label="Enlarge join QR code"
+            aria-haspopup="dialog"
+            onClick={() => enlarged.current?.showModal()}
+          >
+            <img alt="Scan to join" src={src} />
+            <span>Enlarge QR code</span>
+          </button>
+        )}
+        <div>
+          Player code <strong data-testid="room-code">{code}</strong>
+        </div>
+        <dialog ref={enlarged} aria-label="Join the game">
+          <form method="dialog">
+            <button aria-label="Close join QR code">
+              <X /> Close
+            </button>
+          </form>
+          <h2>Scan to join the game</h2>
+          {src && <img alt="Large player invitation" src={src} />}
+          <div>
+            Player code <strong>{code}</strong>
+          </div>
+        </dialog>
+      </div>
+    )
   return (
     <div className="invite">
       {src && (
@@ -189,15 +224,46 @@ function producing(room: Snapshot, seat: Seat) {
   return seat.plots.reduce((sum, plot) => sum + wells(room, plot), 0)
 }
 
-function Roster({ room }: { room: Snapshot }) {
+function Roster({ room, compact = false }: { room: Snapshot; compact?: boolean }) {
+  const [inspected, inspect] = useState<string>()
+
   const { connected, busy } = useSession()
   const capacity = room.config?.maxPlayers ?? 4
   const lobby = room.phase === 'lobby' && !room.viewer
   const bidding = room.phase === 'auction' && !room.hold
   const current = bidding ? room.auction?.leader : room.active
   return (
-    <div className="roster" data-long={room.seats.length > 4}>
+    <div className="roster" data-compact={compact}>
+      {compact && (
+        <ol className="tv-seats" aria-label="All companies">
+          {room.seats.map((seat, i) => (
+            <li key={seat.id}>
+              <button
+                className={seat.id === current ? 'active' : ''}
+                aria-expanded={inspected === seat.id}
+                title={seat.name + ' · Show company details'}
+                onClick={() => inspect(inspected === seat.id ? undefined : seat.id)}
+              >
+                <span className="marker" style={{ color: colours[seat.colour] }}>
+                  {marks[seat.colour]}
+                </span>
+                <span>
+                  {i + 1} · {seat.name}
+                </span>
+                {seat.eliminated ? (
+                  <X size={14} aria-label="Bankrupt" />
+                ) : !seat.connected ? (
+                  <WifiOff size={14} aria-label="Disconnected" />
+                ) : (
+                  lobby && seat.ready && <Check size={14} aria-label="Ready" />
+                )}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       {room.seats.map((seat, index) => {
+        if (compact && inspected !== seat.id) return null
         const land = seat.plots.length === 1 ? 'Plot ' + seat.plots[0] : count(seat.plots.length, 'plot')
         const pipes = room.pipes.filter((p) => seat.plots.includes(p.from)).length
         const status = seat.eliminated
@@ -575,7 +641,13 @@ export function GamePanel({
   const ended = phase === 'finished' && !hold
   const auction = phase === 'auction' && !hold ? room.auction : null
   const winners = seats.filter((s) => room.report?.winners.includes(s.id))
-  const heading = animation ? 'Drilling' : hold ? headings[hold.kind] : phases[phase]
+  const heading = animation
+    ? 'Drilling'
+    : hold
+      ? hold.kind === 'payment' && !hold.fromPlot
+        ? 'Bank interest'
+        : headings[hold.kind]
+      : phases[phase]
   const title = ended
     ? winners.map((s) => s.name).join(' & ') +
       (room.report?.teams ? ' · winning team members' : winners.length > 1 ? ' tie' : ' wins')
@@ -597,7 +669,8 @@ export function GamePanel({
     />
   )
   const computerTurn = active?.bot && !auction && !drawing && !ended
-  const prompt = nextAction(room, active)
+  const compact = seats.length > 4 || !!animation || !!focus
+  const prompt = room.tradeNotice ? 'Waiting for a private reply.' : nextAction(room, active)
   return (
     <section className={'paper gamepanel tv-panel' + (reduced ? ' tv-static' : '')}>
       <header>
@@ -614,6 +687,12 @@ export function GamePanel({
           <House size={20} />
         </button>
       </header>
+      {(compact || room.tradeNotice) && (
+        <div className="tv-summary">
+          <TradeNotice room={room} />
+          {compact && <Roster room={room} compact />}
+        </div>
+      )}
       {!connected && <strong role="status">Reconnecting…</strong>}
       {room.watchCode && !ended && (
         <TableLinks
@@ -624,21 +703,32 @@ export function GamePanel({
       )}
       {phase === 'lobby' && room.viewer ? (
         <>
-          <h2>Waiting for play</h2>
-          <p>The host or first player will start the game. Your view follows the table automatically.</p>
+          {connected && room.joinCode ? (
+            <Code key={room.joinCode} code={room.joinCode} watch />
+          ) : (
+            <h2>{seats.length >= (room.config?.maxPlayers ?? 4) ? 'Table full' : 'Waiting for play'}</h2>
+          )}
+          <p>The host or first player can start when everyone is ready.</p>
           <TableSummary room={room} />
-          <Roster room={room} />
-          <p>
-            TV code <strong>{code}</strong>
-          </p>
+          {!compact && <Roster room={room} />}
+          <small>Watch only · TV code {code}</small>
         </>
       ) : phase === 'lobby' ? (
         <>
           <h2>Join the table</h2>
           <p>Scan or enter the code on each phone or desktop.</p>
+          {room.canConfigure && (
+            <GameOptions
+              lobby={{
+                room,
+                disabled: !connected || busy,
+                apply: (setup, publicCash) => send({ type: 'configure', setup, publicCash }),
+              }}
+            />
+          )}
           <Code code={code} />
           <TableSummary room={room} />
-          <Roster room={room} />
+          {!compact && <Roster room={room} />}
           <DrillingLevel
             disabled={!connected || busy}
             value={room.drilling ?? 'hard'}
@@ -733,7 +823,7 @@ export function GamePanel({
           )}
           {!animation && (
             <>
-              {hold?.kind !== 'drawOrder' && <Roster room={room} />}
+              {!compact && <Roster room={room} />}
               <div className="reserve">
                 <Landmark size={18} /> Bank <b>{money(bank)}</b>
               </div>

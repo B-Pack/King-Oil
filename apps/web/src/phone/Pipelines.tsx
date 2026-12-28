@@ -148,7 +148,6 @@ export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
       <Intro label="Oil transport" title="Pipelines">
         <p>Four, five or six producing wells on a single plot support one, two or three outgoing lines.</p>
       </Intro>
-      <Infrastructure {...{ room, me, act, disabled, navigate }} />
       {origin ? (
         <div className="ph-stack">
           <div className="ph-fields">
@@ -236,6 +235,7 @@ export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
         </article>
       )}
       <Commitments room={room} me={me} />
+      <Infrastructure {...{ room, me, act, disabled, navigate }} />
     </section>
   )
 }

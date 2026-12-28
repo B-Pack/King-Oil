@@ -8,6 +8,7 @@ import {
   bands,
   capacity,
   drillPrice,
+  landAvailable,
   fireLoss,
   noSiteFee,
   openSites,
@@ -82,11 +83,14 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
             <Wildcat card={room.card} />
           ) : (
             <>
-              <Intro label={room.turn ? 'Turn ' + room.turn : 'Opening round'} title={captions[hold.kind]} />
+              <Intro
+                label={room.turn ? 'Turn ' + room.turn : 'Opening round'}
+                title={hold.kind === 'payment' && !hold.fromPlot ? 'Bank interest' : captions[hold.kind]}
+              />
               {hold.kind === 'fee' ? (
                 <p>
                   There are no open sites to drill.{' '}
-                  {room.card?.purchase
+                  {room.card?.purchase && landAvailable(room)
                     ? 'One property may still be purchased.'
                     : 'No property purchase this turn.'}
                 </p>
@@ -150,9 +154,9 @@ export function Fine({ room, me, disabled, act }: Controls) {
         <strong>You must drill at least one well, but you have no open sites.</strong>
         <p>Mandatory fine · {money(noSiteFee)}</p>
         <p>
-          {room.card?.purchase
+          {room.card?.purchase && landAvailable(room)
             ? 'After paying, you may buy a property.'
-            : 'This Wildcat does not allow a property purchase.'}
+            : 'No property purchase is available.'}
         </p>
       </div>
       {(me.cash ?? 0) < noSiteFee && (
@@ -297,16 +301,30 @@ function End({ act, disabled, skip = false }: Pick<Controls, 'act' | 'disabled'>
   )
 }
 
-export function Selector({ room, me, act, preview, disabled, trade, in3D }: Table & { trade?: () => void }) {
+export function Selector({
+  room,
+  me,
+  act,
+  preview,
+  disabled,
+  trade,
+  in3D,
+  plannedPlot,
+}: Table & { trade?: () => void; plannedPlot?: number }) {
   const [selected, setSelected] = useState<Preview>(null)
-  const [focus, setFocus] = useState<number>()
+  const [focus, setFocus] = useState(plannedPlot)
   const buying = room.phase !== 'drill'
   const optional = room.phase === 'purchase'
   const open = openSites(room, me.id)
   const available = me.plots.filter((id) => open.some((s) => s.plot === id))
   const previous = room.strikes.findLast((s) => s.seatId === me.id)
   const lastPlot = previous && plotOfSite(previous.siteId)
-  const current = focus ?? (lastPlot && available.includes(lastPlot) ? lastPlot : available[0])
+  const current =
+    focus && available.includes(focus)
+      ? focus
+      : lastPlot && available.includes(lastPlot)
+        ? lastPlot
+        : available[0]
   const choices: NonNullable<Preview>[] = buying
     ? boardFor(room)
         .plots.filter((p) => !owner(room, p.id) && !room.closed.includes(p.id))

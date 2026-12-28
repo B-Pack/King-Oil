@@ -10,7 +10,8 @@ export function places(report: Report): Record<string, number> {
   const exits = new Map<string, number>()
   for (const frame of report.history)
     for (const p of frame.players) {
-      if (p.eliminated && !exits.has(p.seatId)) exits.set(p.seatId, frame.revision)
+      if (!p.eliminated) exits.delete(p.seatId)
+      else if (!exits.has(p.seatId)) exits.set(p.seatId, frame.revision)
     }
   function higher(q: Standing, p: Standing) {
     if (p.eliminated !== q.eliminated) return p.eliminated

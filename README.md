@@ -1,11 +1,13 @@
-# King Oil · v0.6.9 local review
+# King Oil · v0.6.10 local review
 
-Use **Game options** before creating a table. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
+Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
 - In Tycoon or Sandbox, choose equal teams and optional cash transfers. Enable simultaneous planning for a private countdown before each regular round on separate devices. Open **Company** to plan or send money. [Team and planning rules](docs/EXPANDED_ENGINE.md#teams-and-private-round-planning)
 - Select **Rules** for the introduction, current settings, quick reference, assistance preferences and searchable rulebook. The turn clock keeps running while help is open.
 - Use owner filters and numbered plots to navigate a large field. Prepare orders while waiting when planning is enabled. Confirm each eligible order on your turn.
 - The same server runs every mode. SQLite saves private state, disc positions, transactions and pending decisions. See the [configuration and inventory](docs/EXPANSION.md), [expanded rules](docs/EXPANDED_ENGINE.md), [balance tests](docs/BALANCE.md) and [status](DEVELOPMENT_STATUS.md).
+
+For v0.6.10, all expansion events except Pipeline inspection allow another draw after resolution. Enable **Loans, gifts and bankruptcy recovery** under **Game options → Gameplay** on an expanded table to try the proposed [credit rules](docs/EXPANDED_ENGINE.md#finance-and-recovery--experimental). Open **Bank** for transfers and borrowing.
 
 ## Pipeline agreements and regional refineries
 
@@ -27,7 +29,7 @@ In solo play, **Settings → Back to home** keeps your save. **Settings → End 
 
 ## TV and account features
 
-1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. Use the separate six-character game code for players. Displays follow the game without using a seat. Solo games stay private.
+1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. While the lobby has room, the watching TV shows **Scan to join the game**. Players can scan the QR on their phones or enter the six-character player code. Select **Enlarge QR code** to scan from across the room. Displays follow the game without using a seat. Solo games stay private.
 2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.
 3. Sign in and open **Account & history → Friends → Edit profile** to save a name, company and logo. Exchange friend codes, accept the request, then invite a friend from an open lobby. See [friends and statistics](docs/SOCIAL.md) for privacy choices and **Stats & ranks**.
 4. To switch phones, sign in on the original player device first. On the new device sign in to that account, then select **Games → Resume here → Move seat**. This disconnects the previous controller. Guest recovery still needs the original browser.

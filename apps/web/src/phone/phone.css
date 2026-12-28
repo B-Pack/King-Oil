@@ -294,6 +294,18 @@
   font-size: 13px;
   padding: 4px 10px;
 }
+.ph-clock b,
+.ph-clock .clock-help {
+  flex: none;
+}
+.ph-clock .clock-help {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-weight: 700;
+  color: inherit;
+}
 .ph-clock[data-urgent='true'],
 .ph-bankrupt {
   background: #952c1b;
@@ -1384,6 +1396,23 @@
 .ph-shell .ph-plan h2 {
   margin: 4px 0;
 }
+.ko-finance {
+  background: #eee5cc;
+  border-left: 4px solid #31624d;
+  border-radius: 8px;
+  padding: 14px;
+}
+.ko-finance :is(label, details[open]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ko-finance summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 8px;
+}
+.ko-finance input { width: 100%; }
 .ph-maximum summary {
   cursor: pointer;
   min-height: 44px;

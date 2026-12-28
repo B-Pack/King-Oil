@@ -181,31 +181,53 @@ export function Header({
   )
 }
 
-export function IdleTimer({ room, now }: Pick<ScreenProps, 'room' | 'now'>) {
+export function IdleTimer({
+  room,
+  now,
+  me,
+  act,
+  disabled,
+}: Pick<ScreenProps, 'room' | 'now'> & Pick<Controls, 'me' | 'act' | 'disabled'>) {
   const [time, setTime] = useState(now)
   useEffect(() => {
-    if (room.paused) return
+    if (room.idlePausedAt !== undefined) return
     const timer = setInterval(() => setTime(now()), 500)
     return () => clearInterval(timer)
-  }, [now, room.paused])
+  }, [now, room.idlePausedAt])
+  const pausedBy = room.seats.find((seat) => seat.id === room.timerPausedBy)
+  const frozen = room.idlePausedAt !== undefined
+  const canHelp = !room.auction && !room.passPlay && !me.eliminated && room.active !== me.id
   const seconds = Math.max(0, Math.ceil((room.idleDeadline! - (room.idlePausedAt ?? time)) / 1000))
   return (
     <div
       className="ph-clock"
       data-testid="idle-timer"
-      data-urgent={seconds <= (room.config?.turnSeconds ? 10 : 60)}
+      data-urgent={!frozen && seconds <= (room.config?.turnSeconds ? 10 : 60)}
     >
       <b role="timer">
-        {room.paused && 'Paused · '}
+        {frozen && 'Paused · '}
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </b>
       <span>
-        {room.auction
-          ? 'Until the auction continues'
-          : room.config?.turnSeconds
-            ? 'Turn limit · Forfeit on expiry'
-            : 'Inactivity costs ' + money(inactivityFee) + ' and forfeits the turn'}
+        {room.salePending
+          ? 'Emergency sale pending'
+          : pausedBy
+            ? 'Timer stopped by ' + pausedBy.name
+            : room.auction
+              ? 'Until the auction continues'
+              : room.config?.turnSeconds
+                ? 'Turn limit · Forfeit on expiry'
+                : 'Inactivity costs ' + money(inactivityFee) + ' and forfeits the turn'}
       </span>
+      {canHelp && !room.salePending && (
+        <button
+          className="clock-help"
+          disabled={disabled}
+          onClick={() => act({ type: 'pauseTimer', paused: !room.timerPausedBy })}
+        >
+          {room.timerPausedBy ? 'Resume timer' : 'Pause timer'}
+        </button>
+      )}
     </div>
   )
 }

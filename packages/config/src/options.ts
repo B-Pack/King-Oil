@@ -151,9 +151,9 @@ export const eventRegistry = [
     'circuit',
   ),
 ]
-// Only shared effects without a direct charge or loss grant another draw.
+// Settle the event (including any repair bill) before drawing again.
 export function drawsAgain(id?: EventId) {
-  return id === 'boom' || id === 'crash' || id === 'shortage' || id === 'moratorium'
+  return id !== undefined && id !== 'inspection'
 }
 
 export function teamSizes(players: number) {
@@ -236,6 +236,7 @@ const schema = z.strictObject({
   surveyPrice: int(0, 100000),
   turnSeconds: z.union([z.literal(0), int(10, 3600)]),
   auctionSeconds: int(5, 120),
+  finance: bool.optional(),
   autoBid: bool,
   teamSize: int(2, 6).optional(),
   teamGifts: bool.optional(),
@@ -298,10 +299,17 @@ function purchaseFlags(cards: Card[], target: number) {
     options[Math.floor(((i + 0.5) * options.length) / count)].purchase = delta > 0
   return target - cards.filter((c) => c.purchase).length
 }
-export function gamePlan(c: GameConfig, players: number) {
+export function fieldPlan(c: GameConfig, players: number, terrain = 0) {
   const classic = c.preset === 'classic'
   const density = { crowded: 0.75, classic: 1, spacious: 1.25, frontier: 1.5 }[c.density]
   const plotCount = classic ? 18 : (c.properties ?? Math.round(((18 * players) / 4) * density))
+  const odd = c.mapShape === 'odd' || ((c.mapShape ?? 'auto') === 'auto' && players === 12)
+  return { plotCount, terrain: odd && plotCount !== 18 ? terrain : undefined }
+}
+
+export function gamePlan(c: GameConfig, players: number) {
+  const classic = c.preset === 'classic'
+  const { plotCount } = fieldPlan(c, players)
   const factor = { tight: 0.75, classic: 1, generous: 1.25, abundant: 1.5, custom: 1 }[c.economy]
   const funds = classic ? supply : (c.supply ?? Math.round(((supply * players) / 4) * factor))
   const reserve = funds - players * c.startingCash
@@ -327,6 +335,7 @@ export function gamePlan(c: GameConfig, players: number) {
       c.victory !== 'classic' ||
       c.turnSeconds ||
       c.auctionSeconds !== 15 ||
+      c.finance ||
       c.autoBid ||
       c.planning)
   )

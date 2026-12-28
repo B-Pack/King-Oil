@@ -1,3 +1,4 @@
+import { Refinery } from '../board/Refinery'
 import { useState } from 'react'
 import {
   contractDiscount,
@@ -150,7 +151,12 @@ export function Infrastructure(props: Controls) {
       )}
       {room.config?.refineries && (
         <article className="ph-stack">
-          <h2>Regional refineries</h2>
+          <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <svg viewBox="-34 -34 68 68" width="46" height="46" aria-hidden="true" style={{ flex: 'none' }}>
+              <Refinery />
+            </svg>
+            Regional refineries
+          </h2>
           <b>Your bonus per royalty card · {money(refineryIncome(room, me.plots))}</b>
           <p>
             Each producing well on the hub or its direct same-region neighbours earns its owner{' '}

@@ -109,6 +109,7 @@ export function TableLinks({ code, count, invite }: { code: string; count: numbe
           {qr && <img width="98" height="98" src={qr} alt="Scan to watch" />}
           <div>
             <span>Watch only · TV code</span>
+            {invite && <small>Lobby TVs also show the player invitation.</small>}
             <b data-testid="watch-code">{code}</b>
             {link && (
               <button

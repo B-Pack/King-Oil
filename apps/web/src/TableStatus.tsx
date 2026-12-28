@@ -22,14 +22,13 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
     return () => clearInterval(timer)
   }, [clock, room.paused])
   const c = room.config
-  if (!c || room.phase === 'lobby' || room.phase === 'finished' || room.hold?.kind === 'drawOrder')
-    return null
+  if (room.phase === 'lobby' || room.phase === 'finished' || room.hold?.kind === 'drawOrder') return null
   const seats = room.seats.filter((p) => !p.eliminated)
   const index = seats.findIndex((p) => p.id === room.active)
   const candidate = index >= 0 && !room.auction ? seats[(index + 1) % seats.length] : undefined
   // The first regular turn depends on the purchases, including any ties.
   const next = room.phase === 'land' && candidate?.plots.length ? undefined : candidate
-  const target = c.victory === 'classic' ? 'Classic scoring' : victoryLabel(c)
+  const target = !c || c.victory === 'classic' ? 'Classic scoring' : victoryLabel(c)
   const pending = obligation(room)
   const effects = room.modifiers?.length ?? 0
   const matchTime =
@@ -47,17 +46,32 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
       <summary>
         {turnTime !== null && (
           <b role="timer">
-            {room.paused && 'Paused · '}
+            {room.idlePausedAt !== undefined && (room.salePending ? 'Sale · Timer paused · ' : 'Paused · ')}
             {turnTime}s ·{' '}
           </b>
         )}
-        {room.round ? 'R' + room.round + ' · ' : ''}
+        {room.round && (
+          <span>
+            Round {room.round} ·{' '}
+            {room.turnInRound && (
+              <>
+                Turn {room.turnInRound}/{room.roundSize} ·{' '}
+              </>
+            )}
+          </span>
+        )}
         {pending && <span>{pending} · </span>}
         {next && <span>Next {next.name} · </span>}
         {effects ? effects + (effects === 1 ? ' active effect' : ' active effects') : (matchTime ?? target)}
       </summary>
       <div>
-        {victoryLabel(c)}.{room.endsAt !== undefined && <p>{matchTime ?? 'Match clock paused'}</p>}
+        {room.turn > 0 && <p>Game turn {room.turn} · One round gives each remaining company one turn.</p>}
+        {room.timerPausedBy && (
+          <p>Turn timer paused by {room.seats.find((p) => p.id === room.timerPausedBy)?.name}.</p>
+        )}
+        {room.salePending && <p>Turn timer paused while an emergency sale is pending.</p>}
+        {c ? victoryLabel(c) : target}.
+        {room.endsAt !== undefined && <p>{matchTime ?? 'Match clock paused'}</p>}
         {next && <p>Up next · {next.name}</p>}
         {room.modifiers?.map((m, i) => {
           const notice = regionalText(m, room.plotCount)
@@ -87,8 +101,8 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
             </p>
           )
         })}
-        {c.planning && !room.passPlay && <p>Plan actions in Company. Each requires confirmation.</p>}
-        {c.surveys && <p>Find private surveys in Properties.</p>}
+        {c?.planning && !room.passPlay && <p>Plan actions in Company. Each requires confirmation.</p>}
+        {c?.surveys && <p>Find private surveys in Properties.</p>}
       </div>
     </details>
   )

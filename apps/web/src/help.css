@@ -116,7 +116,7 @@
   font-weight: bold;
   margin: 6px 0;
 }
-.ko-hint:has(+ .ph-stage [data-browsing='true']) {
+.ph-shell .ko-hint:has(~ .ph-content[data-browsing='true']) {
   display: none;
 }
 .ph-controller:has([data-highlight='draw']) [data-testid='draw'],

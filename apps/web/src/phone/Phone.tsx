@@ -1,3 +1,4 @@
+import { TradeNotice } from '../TradeNotice'
 import { RegionNotice } from '../RegionNotice'
 import { TableStatus } from '../TableStatus'
 import { teamNumber, teamSizes } from '@king/config'
@@ -125,7 +126,10 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
       ? player(room, room.passPlay ? seatId : bidding ? (bidding.bidder ?? null) : room.active)
       : undefined
   const mine = room.offer ? room.offer.by !== seatId : !!active && active.id === seatId
-  const canPause = playing && !!(room.solo || room.passPlay || room.inactivity)
+  const canPause =
+    playing &&
+    !!(room.solo || room.passPlay || room.inactivity) &&
+    (room.paused || room.idleDeadline === undefined || room.active !== seatId || !!room.auction)
   const busy = !connected || pending
   const buzz = useRef('')
   const turn = bidding
@@ -144,6 +148,8 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
     if (busy) return
     if (action.type === 'pause') {
       if (!canPause) return
+    } else if (action.type === 'pauseTimer') {
+      if (!live || room.active === seatId || room.auction) return
     } else if (action.type === 'botSpeed') {
       if (!room.solo || !playing) return
     } else if (action.type === 'skipBots') {
@@ -184,10 +190,12 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
           </div>
         )}
         {room.planUntil && <PlanningClock room={room} now={props.now} />}
-        {room.idleDeadline !== undefined && <IdleTimer room={room} now={props.now} />}
+        {room.idleDeadline !== undefined && (
+          <IdleTimer room={room} now={props.now} me={me} act={act} disabled={disabled} />
+        )}
         <TableStatus room={room} />
 
-        <Hints room={room} seatId={me.id} />
+        {lobby && <Hints room={room} seatId={me.id} />}
         <div className="ph-stage">
           <div className="ph-game">
             {lobby ? (
@@ -221,12 +229,14 @@ function Game(props: GameProps) {
   // tab must retain its local filters, selections and scroll even when a hold
   // or another player's action happens to use that very same tab.
   const [queue, setQueue] = useState<Intent[]>([])
+  const [planned, setPlanned] = useState<{ step: string; plot: number }>()
   const [chosen, setChosen] = useState<{ tab: Tab; step?: string }>()
   const step = [
     room.turn,
     room.planUntil,
     room.active,
     room.phase,
+    room.remaining,
     room.hold?.kind,
     room.hold?.at,
     room.offer?.by,
@@ -257,6 +267,11 @@ function Game(props: GameProps) {
     close()
     setChosen(undefined)
   }
+  function choosePlot(plot: number) {
+    preview(null)
+    setPlanned({ step, plot })
+    follow()
+  }
   function navigate(name: Tab) {
     if (name !== tab && mine) preview(null)
     if (name === main && alert) return follow()
@@ -280,11 +295,36 @@ function Game(props: GameProps) {
   }
   return (
     <>
+      <Hints
+        room={room}
+        seatId={me.id}
+        pipelines={() => {
+          close()
+          setChosen({ tab: 'Pipelines' })
+        }}
+      />
+      <TradeNotice room={room} seatId={me.id} review={following ? undefined : follow} />
+      {!finished &&
+        tab !== 'Bank' &&
+        room.config?.finance &&
+        !room.auction &&
+        (me.eliminated || room.loanOffers?.some((o) => o.borrower === me.id)) && (
+          <button className="ph-return" onClick={() => navigate('Bank')}>
+            {me.eliminated ? 'Watching · Open Bank for recovery' : 'Loan offered · Review in Bank'}
+            <ChevronRight size={18} />
+          </button>
+        )}
       {!following && <RegionNotice room={room} viewer={me} compact />}
       {failed && (
         <div className="ph-notice ph-bankrupt ko-insolvency" role="status" data-testid="bankruptcy-notice">
           {failed.id === me.id ? 'You went bankrupt' : failed.name + ' went bankrupt'}
-          {room.auction && ' · Plot ' + room.auction.lots[room.auction.index] + ' at auction · ' + (room.auction.index + 1) + '/' + room.auction.lots.length}
+          {room.auction &&
+            ' · Plot ' +
+              room.auction.lots[room.auction.index] +
+              ' at auction · ' +
+              (room.auction.index + 1) +
+              '/' +
+              room.auction.lots.length}
         </div>
       )}
       {watching && (
@@ -316,7 +356,7 @@ function Game(props: GameProps) {
           )}
         </div>
       )}
-      {!awaitingDraw && alert && !following && (
+      {!awaitingDraw && alert && !following && !room.tradeNotice && (
         <button className="ph-return" data-testid="return-action" onClick={follow}>
           {room.auction && !room.hold ? (
             <>
@@ -343,12 +383,15 @@ function Game(props: GameProps) {
             aria-label={tab}
             inert={!!reveal || reviewing}
           >
-            {(following || (!reviewing && tab === 'Company')) && <PlannedAction {...props} follow={follow} />}
+            {(following || (!reviewing && tab === 'Company')) && (
+              <PlannedAction {...props} follow={follow} choosePlot={choosePlot} />
+            )}
             <Page
               {...props}
               disabled={disabled || reviewing || !!room.planUntil}
               act={act}
               navigate={navigate}
+              plannedPlot={planned?.step === step ? planned.plot : undefined}
               tab={tab}
               follow={!browsing}
             />
@@ -378,7 +421,7 @@ function Game(props: GameProps) {
   )
 }
 
-function Page(props: Table & { tab: Tab; follow: boolean }) {
+function Page(props: Table & { tab: Tab; follow: boolean; plannedPlot?: number }) {
   const { room, me, tab, follow } = props
   if (follow) {
     if (room.hold) return <Intermission {...props} />
@@ -392,7 +435,7 @@ function Page(props: Table & { tab: Tab; follow: boolean }) {
         return <Fire {...props} />
       case 'land':
       case 'drill':
-        return <Selector {...props} />
+        return <Selector key={props.plannedPlot} {...props} />
       case 'purchase':
         return <Purchase {...props} />
       case 'fine':
@@ -453,6 +496,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
           2–{room.config?.maxPlayers ?? 4} players · {room.seats.length} joined
         </p>
       </Intro>
+      {!me.ready && room.events.length > 0 && <p role="status">{room.events.at(-1)}</p>}
       <TableSummary room={room} />
       <FieldMap room={room} target={null} />
       <div className="ph-roster">
