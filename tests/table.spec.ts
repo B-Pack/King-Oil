@@ -379,6 +379,16 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     await expect(report.locator('figure')).toHaveCount(3)
     await expect(report.getByRole('slider')).toBeVisible()
     await capture(spectator, 'fixture-14-report')
+    await expect(report.getByText(/Game time ·/)).toBeVisible()
+    await expect(report.getByText(/Turn time ·/)).toHaveCount(4)
+    await report.getByRole('button', { name: 'Expand Cash held' }).click()
+    const detail = spectator.getByRole('dialog', { name: 'Cash held detail' })
+    await detail.getByLabel('Company').selectOption({ label: 'Clara' })
+    await detail.getByLabel('Jump to').selectOption('2')
+    await expect(detail.locator('.chart-values > div')).toHaveCount(1)
+    await expect(detail.locator('.chart-values')).toContainText('Clara')
+    await detail.getByRole('button', { name: 'Back to charts' }).click()
+    await expect(detail).toHaveCount(0)
     await report.getByTestId('report-replay').click()
     const replay = report.getByTestId('replay-step')
     await expect(replay).toHaveValue('0')
@@ -403,6 +413,12 @@ test('live auction alerts over phone rules and an interactive postgame report', 
     await report.getByTestId('replay-exit').click()
     await report.getByRole('button', { name: 'Drilling & value' }).click()
     await expect(report.getByRole('img', { name: /Net worth by turn/ })).toBeVisible()
+    await report.getByRole('button', { name: 'Expand Drilling results' }).click()
+    const drilling = spectator.getByRole('dialog', { name: 'Drilling results detail' })
+    await drilling.getByLabel('Company').selectOption({ label: 'Wyatt' })
+    await expect(drilling.locator('.drill-row')).toHaveCount(1)
+    await spectator.keyboard.press('Escape')
+    await expect(drilling).toHaveCount(0)
     const bars = report.locator('.drill-bar')
     await expect(bars).toHaveCount(4)
     await expect(bars.first()).toHaveAttribute(
@@ -607,7 +623,6 @@ test('mixed games allow the first human to start after computers join the host t
     await a.getByTestId('start').tap()
     for (const p of [a, b]) {
       await expect(p.getByTestId('active-player')).toHaveAttribute('data-phase', 'land')
-      await expect(p.getByRole('button', { name: 'Pause game' })).toBeEnabled()
     }
     await expect(tv.getByTestId('bot-speed')).toHaveValue('fast')
     // The spinner replaces the TV roster until the winning seat confirms.
@@ -624,7 +639,17 @@ test('mixed games allow the first human to start after computers join the host t
         return button
       }),
     ])
-    if (winner) await winner.tap()
+    if (winner) {
+      const current = winner.page()
+      const helper = current === a ? b : a
+      await expect(current.getByRole('button', { name: 'Pause game' })).toHaveCount(0)
+      await expect(current.getByRole('button', { name: 'Pause timer' })).toHaveCount(0)
+      await helper.getByRole('button', { name: 'Pause timer' }).tap()
+      await expect(current.getByTestId('idle-timer')).toContainText('Paused')
+      await helper.getByRole('button', { name: 'Resume timer' }).tap()
+      await expect(current.getByTestId('idle-timer')).not.toContainText('Paused')
+      await winner.tap()
+    }
     await expect(badges).toHaveCount(2)
     await expect(levels).toHaveCount(0)
   } finally {
@@ -733,8 +758,26 @@ test('mobile 3D stays playable for drilling and cards with a remembered plot and
     await id('inspect-plot-2').tap()
     await expect(p.getByText('Site 2-01', { exact: true })).toBeVisible()
     await capture(p, 'm4-property-detail')
+    const plotMap = p.getByRole('group', { name: 'Drill sites' })
+    const initial = await plotMap.getAttribute('viewBox')
+    await p.getByRole('button', { name: 'Zoom map in' }).tap()
+    const zoomed = await plotMap.getAttribute('viewBox')
+    expect(zoomed).not.toEqual(initial)
+    await id('all-plots').tap()
+    await id('inspect-plot-2').tap()
+    await expect(plotMap).toHaveAttribute('viewBox', zoomed!)
+    await p.getByRole('button', { name: 'Reset map zoom' }).tap()
+    await expect(plotMap).toHaveAttribute('viewBox', initial!)
     await id('all-plots').tap()
     await expect(id('inspect-plot-2')).toBeVisible()
+    await p.getByLabel('Settings', { exact: true }).tap()
+    for (const name of ['Larger text', 'Larger, high-contrast colours']) {
+      const control = p.getByRole('switch', { name })
+      await control.tap()
+      await expect(control).toBeChecked()
+    }
+    await expect(p.locator('html')).toHaveAttribute('data-large-text', '')
+    await expect(p.locator('html')).toHaveAttribute('data-strong-colours', '')
     expect(errors).toEqual([])
   } finally {
     await p.close()

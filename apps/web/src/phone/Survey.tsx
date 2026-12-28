@@ -1,22 +1,24 @@
 import { useState } from 'react'
-import { openSites } from '@king/config'
+import { surveyFields } from '@king/config'
 import { type Controls, money, tradingPhase } from './shared'
 
 export function Survey({ room, me, act, disabled }: Controls) {
   const [choice, select] = useState<number>()
   if (!room.config?.surveys || me.eliminated || room.phase === 'finished') return null
   const price = room.config.surveyPrice
-  const open = openSites(room, me.id)
-  const available = me.plots.filter(
-    (plot) => !room.surveys?.some((s) => s.plot === plot) && open.filter((s) => s.plot === plot).length >= 4,
-  )
+  const fields = surveyFields(room, me.id, room.surveys)
+  const available = [
+    ...me.plots.filter((id) => fields.has(id)),
+    ...[...fields.keys()].filter((id) => !me.plots.includes(id)),
+  ]
   const plot = choice && available.includes(choice) ? choice : available[0]
   const allowed = tradingPhase({ room, me }) && room.phase !== 'debt'
   return (
     <article className="ph-plan" data-testid="surveys">
       <h2>Private surveys</h2>
       <p>
-        One reading per property with four or more open sites. Results are uncertain and cover the whole plot.
+        Survey your own land or check a vacant plot before buying. One reading per property with four or more
+        open sites. Results are uncertain and cover the whole plot.
       </p>
       {room.surveys?.map((s) => (
         <p className="ph-callout" key={s.plot}>
@@ -30,7 +32,7 @@ export function Survey({ room, me, act, disabled }: Controls) {
             <select value={plot} onChange={(e) => select(Number(e.target.value))}>
               {available.map((id) => (
                 <option key={id} value={id}>
-                  Plot {id}
+                  Plot {id} · {me.plots.includes(id) ? 'Owned' : 'For sale'}
                 </option>
               ))}
             </select>

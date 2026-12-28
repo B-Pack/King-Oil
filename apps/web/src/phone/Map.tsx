@@ -1,3 +1,6 @@
+import { Refinery } from '../board/Refinery'
+import { ViewScope } from '../board/viewMemory'
+import { Minus, Plus, LocateFixed } from 'lucide-react'
 import { EffectStrip, RegionMark, useRegions } from '../board/Regions'
 import { Highlands } from '../board/Highlands'
 import {
@@ -11,7 +14,7 @@ import {
   type Point,
 } from '@king/config'
 import type { BoardChange, Preview, Seat, Snapshot } from '@king/protocol'
-import { useId, type KeyboardEvent } from 'react'
+import { useContext, useId, type KeyboardEvent } from 'react'
 import { marks, inkOn } from '../PlayerKey'
 import { Finder, matches, useSearch } from '../board/Finder'
 import { usePlan } from '../board/usePlan'
@@ -46,7 +49,7 @@ function bounds(points: Point[], pad: number) {
     y = points.map((p) => p[1])
   const left = Math.min(...x) - pad,
     top = Math.min(...y) - pad
-  return [left, top, Math.max(...x) - left + pad, Math.max(...y) - top + pad].join(' ')
+  return [left, top, Math.max(...x) - left + pad, Math.max(...y) - top + pad]
 }
 
 // Arrow controls below the SVG offer a second, large target for tightly spaced holes.
@@ -90,7 +93,6 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
   const [search, change] = useSearch(room)
   const map = boardFor(room)
   const { plots, sites, expanded, rim } = map
-  const plan = usePlan(map, search)
   const finder = expanded && !focus && !!(choose || inspect || navigate)
   const zoom = finder && plots.find((p) => p.id === search.plot && matches(room, p.id, search.filter))
   const destinations = pipeTargets(live(room) ? room : null, route?.from ?? (zoom ? zoom.id : undefined))
@@ -111,6 +113,12 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
       : event
         ? bounds(event.polygon, 105)
         : bounds(rim, 28)
+  const scope = useContext(ViewScope)
+  const compact = !!close || (!expanded && !!(choose || inspect || navigate))
+  const memory = scope && (compact || finder) ? scope + ':map:' + (focus ?? 'all') : ''
+  const [x, y, w, h] = view
+  const home = compact ? { x: x + w / 2, y: y + h / 2, span: Math.max(w, h) } : undefined
+  const plan = usePlan(map, search, undefined, memory, home)
   const strikes = new Map(room.strikes.map((s) => [s.siteId, s]))
   return (
     <>
@@ -123,9 +131,32 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
       )}
       {finder && live(room) && <EffectStrip room={room} />}
       {finder && <Finder room={room} search={search} change={change} plan={plan} />}
+      {compact && (
+        <div className="plot-finder plot-compact">
+          <button
+            type="button"
+            aria-label="Zoom map out"
+            disabled={plan.full}
+            onClick={() => plan.zoom('out')}
+          >
+            <Minus size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom map in"
+            disabled={plan.closest}
+            onClick={() => plan.zoom('in')}
+          >
+            <Plus size={18} />
+          </button>
+          <button type="button" aria-label="Reset map zoom" disabled={plan.full} onClick={plan.reset}>
+            <LocateFixed size={18} />
+          </button>
+        </div>
+      )}
       <svg
         className="ph-map"
-        {...(finder ? plan.gestures : { viewBox: view })}
+        {...(finder || compact ? plan.gestures : { viewBox: view.join(' ') })}
         role="group"
         aria-label={close ? 'Drill sites' : 'Property map'}
       >
@@ -219,6 +250,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                   points={outline(p.polygon)}
                   fill="none"
                   pointerEvents="none"
+                  className="ko-ownership"
                   stroke={active ? '#af351c' : holder ? colours[holder.colour] : '#534e47'}
                   strokeWidth={close ? 3 : 9}
                 />
@@ -262,7 +294,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
               </text>
             </g>
           )}
-          {expanded && !close && showRegions && plots.map(p => <RegionMark key={p.id} {...p} />)}
+          {expanded && !close && showRegions && plots.map((p) => <RegionMark key={p.id} {...p} />)}
           {room.modifiers?.length
             ? plots.map((p) => {
                 const tint = regionalTint(room, p.id)
@@ -305,6 +337,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
               return (
                 <g key={s.id} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
                   <circle
+                    className="ko-site"
                     r={active ? 16 : strike ? 10 : 6}
                     fill={active ? '#ffec77' : color}
                     stroke={strike || active ? '#272a1f' : '#fff5cb'}
@@ -335,6 +368,7 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                 <g pointerEvents="none">
                   {active && <circle r="17" fill="#ffda64" stroke="#913620" strokeWidth="2" />}
                   <circle
+                    className="ko-site"
                     r="13"
                     fill={strike ? color : active ? '#b33a1f' : '#18382d'}
                     stroke={strike ? '#372b1b' : '#fff3ce'}
@@ -407,10 +441,8 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                     {closed ? '×' : p.id}
                   </text>
                   {room.plants?.includes(p.id) && (
-                    <g transform="translate(-26 -26)" pointerEvents="none">
-                      <title>Refinery on plot {p.id}</title>
-                      <circle r="19" fill="#14433e" stroke="#ffcf60" strokeWidth="3" />
-                      <path fill="#ffcf60" d="M-12 10V-3L-4 1V-4L3 0V-11H9V10Z" />
+                    <g transform={expanded ? 'translate(67 -58)' : 'translate(-49 -36) scale(.82)'}>
+                      <Refinery plot={p.id} />
                     </g>
                   )}
                   {expanded && holder && !closed && (

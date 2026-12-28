@@ -1,3 +1,4 @@
+import { options, available } from './phone/planning'
 import { expect, it } from 'vitest'
 import { eventRegistry, presetConfig } from '@king/config'
 import type { Snapshot } from '@king/protocol'
@@ -112,4 +113,27 @@ it('links each enabled event to a searchable chapter and its strategy tip', () =
     expect(lessons(r).some((t) => t.id === event.id)).toBe(false)
     r.config.events[event.id]!.enabled = true
   }
+})
+
+it('plans one private plot choice alongside individual sites and checks ownership again after a trade', () => {
+  const r = room()
+  r.config = { ...config, planning: true }
+  const me = r.seats[0]
+  me.plots.push(5)
+  r.phase = 'drill'
+  r.remaining = 2
+  const before = structuredClone(r)
+  const plans = options(r, me)
+  expect(plans.filter((a) => a.type === 'drillPlot')).toEqual([
+    { type: 'drillPlot', plot: 1 },
+    { type: 'drillPlot', plot: 5 },
+  ])
+  expect(plans.some((a) => a.type === 'drill')).toBe(true)
+  const plan = { type: 'drillPlot', plot: 5 } as const
+  expect(available(r, me, plan)).toBe(true)
+  expect(available({ ...r, remaining: 0 }, me, plan)).toBe(false)
+  expect(available({ ...r, active: 'b' }, me, plan)).toBe(false)
+  expect(r).toEqual(before)
+  me.plots.pop()
+  expect(available(r, me, plan)).toBe(false)
 })

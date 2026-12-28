@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { Category, LedgerRow, Snapshot } from '@king/protocol'
 import { Calculation, Commitments } from './Pipelines'
-import { type Panel, Intro, money, player, signed } from './shared'
+import { Finance } from './Finance'
+import { type Controls, Intro, money, player, signed } from './shared'
 import { FieldMap } from './Map'
 
 const labels: Record<Category, string> = {
   opening: 'Opening balance',
   event: 'Wildcat event',
-  gift: 'Team transfer',
+  gift: 'Cash transfer',
+  bailout: 'Recovery payment',
+  loan: 'Loan principal',
+  repayment: 'Principal repaid',
+  interest: 'Interest',
   contract: 'Pipeline agreement',
   refinery: 'Refinery construction',
   survey: 'Geological survey',
@@ -146,7 +151,8 @@ function Transaction({ room, row }: { room: Snapshot; row: LedgerRow }) {
   )
 }
 
-export function Bank({ room, me }: Panel) {
+export function Bank(props: Controls) {
+  const { room, me } = props
   const [filter, setFilter] = useState<Direction>('all')
   const [category, setCategory] = useState('all')
   const rows = room.ledger
@@ -163,6 +169,7 @@ export function Bank({ room, me }: Panel) {
         <p>Bank reserves · {money(room.bank)}</p>
         {!!me.unpaid && <p>Unpaid bank award · {money(me.unpaid)}</p>}
       </Intro>
+      <Finance {...props} />
       <div>
         {!!rows.length && <Trend rows={rows} />}
         <div className="ph-values">

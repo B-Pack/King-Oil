@@ -1,0 +1,40 @@
+html[data-large-text] :is(.ph-shell, .sheet, .paper, .join-wrap, .opt-dialog) {
+  font-size: 19px;
+}
+html[data-large-text]
+  :is(.ph-shell, .sheet, .paper, .join-wrap, .opt-dialog)
+  :is(p, small, label, input, select, button, .ph-meta, .ph-eyebrow, .ph-row, .ph-notice, .ph-selection b) {
+  font-size: 17px;
+  line-height: 1.24;
+}
+html[data-large-text]
+  .ph-shell
+  :is(.ph-bar button, .ph-tabs button, .ph-header .ph-meta, .plot-finder select) {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+html[data-large-text] .ph-identity strong {
+  font-size: 22px;
+}
+html[data-strong-colours] .ph-shell {
+  --ph-ink: #001810;
+  --ph-mute: #283629;
+  --ph-green: #00261e;
+  --ph-red: #9b210d;
+  --ph-rule: #635c3f;
+  --ph-gold: #ffcc47;
+}
+html[data-strong-colours] :is(.ph-shell .ph-piece, .roster .marker) {
+  font-size: 27px;
+  -webkit-text-stroke-width: 3px;
+}
+html[data-strong-colours] :is(.ph-map, .viewport canvas, .viewport svg) {
+  filter: contrast(1.2) saturate(1.15);
+}
+html[data-strong-colours] .ph-map .ko-site {
+  transform: scale(1.2);
+  stroke-width: 3px;
+}
+html[data-strong-colours] .ph-map .ko-ownership {
+  stroke-width: 12px;
+}

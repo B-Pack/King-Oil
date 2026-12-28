@@ -1,3 +1,4 @@
+import { TradeNotice } from './TradeNotice'
 import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
 import { useV5 } from './useV5'
@@ -189,15 +190,46 @@ function producing(room: Snapshot, seat: Seat) {
   return seat.plots.reduce((sum, plot) => sum + wells(room, plot), 0)
 }
 
-function Roster({ room }: { room: Snapshot }) {
+function Roster({ room, compact = false }: { room: Snapshot; compact?: boolean }) {
+  const [inspected, inspect] = useState<string>()
+
   const { connected, busy } = useSession()
   const capacity = room.config?.maxPlayers ?? 4
   const lobby = room.phase === 'lobby' && !room.viewer
   const bidding = room.phase === 'auction' && !room.hold
   const current = bidding ? room.auction?.leader : room.active
   return (
-    <div className="roster" data-long={room.seats.length > 4}>
+    <div className="roster" data-compact={compact}>
+      {compact && (
+        <ol className="tv-seats" aria-label="All companies">
+          {room.seats.map((seat, i) => (
+            <li key={seat.id}>
+              <button
+                className={seat.id === current ? 'active' : ''}
+                aria-expanded={inspected === seat.id}
+                title={seat.name + ' · Show company details'}
+                onClick={() => inspect(inspected === seat.id ? undefined : seat.id)}
+              >
+                <span className="marker" style={{ color: colours[seat.colour] }}>
+                  {marks[seat.colour]}
+                </span>
+                <span>
+                  {i + 1} · {seat.name}
+                </span>
+                {seat.eliminated ? (
+                  <X size={14} aria-label="Bankrupt" />
+                ) : !seat.connected ? (
+                  <WifiOff size={14} aria-label="Disconnected" />
+                ) : (
+                  lobby && seat.ready && <Check size={14} aria-label="Ready" />
+                )}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       {room.seats.map((seat, index) => {
+        if (compact && inspected !== seat.id) return null
         const land = seat.plots.length === 1 ? 'Plot ' + seat.plots[0] : count(seat.plots.length, 'plot')
         const pipes = room.pipes.filter((p) => seat.plots.includes(p.from)).length
         const status = seat.eliminated
@@ -575,7 +607,7 @@ export function GamePanel({
   const ended = phase === 'finished' && !hold
   const auction = phase === 'auction' && !hold ? room.auction : null
   const winners = seats.filter((s) => room.report?.winners.includes(s.id))
-  const heading = animation ? 'Drilling' : hold ? headings[hold.kind] : phases[phase]
+  const heading = animation ? 'Drilling' : hold ? (hold.kind === 'payment' && !hold.fromPlot ? 'Bank interest' : headings[hold.kind]) : phases[phase]
   const title = ended
     ? winners.map((s) => s.name).join(' & ') +
       (room.report?.teams ? ' · winning team members' : winners.length > 1 ? ' tie' : ' wins')
@@ -597,7 +629,8 @@ export function GamePanel({
     />
   )
   const computerTurn = active?.bot && !auction && !drawing && !ended
-  const prompt = nextAction(room, active)
+  const compact = seats.length > 4 || !!animation || !!focus
+  const prompt = room.tradeNotice ? 'Waiting for a private reply.' : nextAction(room, active)
   return (
     <section className={'paper gamepanel tv-panel' + (reduced ? ' tv-static' : '')}>
       <header>
@@ -614,6 +647,12 @@ export function GamePanel({
           <House size={20} />
         </button>
       </header>
+      {(compact || room.tradeNotice) && (
+        <div className="tv-summary">
+          <TradeNotice room={room} />
+          {compact && <Roster room={room} compact />}
+        </div>
+      )}
       {!connected && <strong role="status">Reconnecting…</strong>}
       {room.watchCode && !ended && (
         <TableLinks
@@ -627,7 +666,7 @@ export function GamePanel({
           <h2>Waiting for play</h2>
           <p>The host or first player will start the game. Your view follows the table automatically.</p>
           <TableSummary room={room} />
-          <Roster room={room} />
+          {!compact && <Roster room={room} />}
           <p>
             TV code <strong>{code}</strong>
           </p>
@@ -638,7 +677,7 @@ export function GamePanel({
           <p>Scan or enter the code on each phone or desktop.</p>
           <Code code={code} />
           <TableSummary room={room} />
-          <Roster room={room} />
+          {!compact && <Roster room={room} />}
           <DrillingLevel
             disabled={!connected || busy}
             value={room.drilling ?? 'hard'}
@@ -733,7 +772,7 @@ export function GamePanel({
           )}
           {!animation && (
             <>
-              {hold?.kind !== 'drawOrder' && <Roster room={room} />}
+              {!compact && <Roster room={room} />}
               <div className="reserve">
                 <Landmark size={18} /> Bank <b>{money(bank)}</b>
               </div>

@@ -7,6 +7,7 @@ import {
   helpScope,
   hintFor,
   levelDefaults,
+  lessons,
   preferences,
   settings,
   standard,
@@ -166,7 +167,20 @@ function seen(scope: string, id: string) {
     ?.split(',')
     .includes(id)
 }
-export function Hints({ room, seatId }: { room: Snapshot; seatId: string }) {
+export function Hints({
+  room,
+  seatId,
+  pipelines,
+}: {
+  room: Snapshot
+  seatId: string
+  pipelines?: () => void
+}) {
+  function explore(page: number) {
+    // Agreement chapters are configuration-dependent, unlike the base pipeline page.
+    if (pipelines && (page === 5 || (page >= 12 && lessons(room)[page - 12]?.id === 'agreement'))) pipelines()
+    else openHelp(page)
+  }
   const { key, prefs } = usePrefs(room)
   const target = useSession((s) => s.target)
   const [intro, show] = useState(
@@ -220,7 +234,7 @@ export function Hints({ room, seatId }: { room: Snapshot; seatId: string }) {
     const t = tips[room.turn % tips.length]
     return (
       <aside className="ko-hint">
-        <button onClick={() => openHelp(t.page)}>Tip · {t.text}</button>
+        <button onClick={() => explore(t.page)}>Tip · {t.text}</button>
         <button aria-label="Dismiss tip" onClick={() => dismiss(appearance)}>
           <X size={15} />
         </button>
@@ -230,7 +244,7 @@ export function Hints({ room, seatId }: { room: Snapshot; seatId: string }) {
   if (!prefs.hints && !expanded && !prefs.highlight) return null
   return (
     <aside className="ko-hint" data-testid="hint" data-highlight={prefs.highlight ? next.control : undefined}>
-      <button onClick={() => openHelp(next.page)}>
+      <button onClick={() => explore(next.page)}>
         <Lightbulb size={16} />
         <span>
           <b>

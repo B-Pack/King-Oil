@@ -20,6 +20,7 @@ export interface ScreenProps {
   rules: () => void
 }
 export interface BoardProps {
+  viewScope?: string
   room: Snapshot | null
   target: Preview
   animation: Strike | null

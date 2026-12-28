@@ -5,6 +5,7 @@ import { SlidersHorizontal, X, Check, Download, Upload, Bookmark, Trash2 } from 
 import type { GameSetup, GameConfig, Snapshot, Preset, Victory } from '@king/protocol'
 import {
   boardFor,
+  fieldPlan,
   gamePlan,
   presetConfig,
   validateSetup,
@@ -191,6 +192,7 @@ function Summary({ config, players, plan }: { config: GameConfig; players: numbe
         {config.turnSeconds ? config.turnSeconds + 's turns' : 'Unlimited turns'} · {config.auctionSeconds}s
         bids{config.autoBid ? ' · Maximum bids allowed' : ''}
       </p>
+      {config.finance && <p>Loans, gifts and bankruptcy recovery enabled</p>}
       {config.agreements && <p>Negotiated pipeline rates enabled</p>}
       {config.refineries && <p>Regional refineries enabled</p>}
       {config.portfolios && <p>Whole portfolios · one negotiated price for all holdings</p>}
@@ -643,6 +645,12 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
         set={(auctionSeconds) => set({ auctionSeconds })}
       />
       <Toggle
+        label="Loans, gifts and bankruptcy recovery · Experimental"
+        checked={!!c.finance}
+        onChange={(finance) => set({ finance })}
+      />
+      {c.finance && <p>Use Bank for credit and transfers. Interest is due before drawing. Bankrupt players can return while the game continues.</p>}
+      <Toggle
         label="Allow automatic maximum bids"
         checked={c.autoBid}
         onChange={(autoBid) => set({ autoBid })}
@@ -688,7 +696,55 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
   )
 }
 
-function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Plan }) {
+function BoardPreview({ config, players }: { config: GameConfig; players: number }) {
+  const map = boardFor(fieldPlan(config, players))
+  const variant = map.highlands ? 'Odd-shaped' : map.expanded ? 'Rectangular' : 'Classic'
+  return (
+    <figure style={{ margin: '0.75rem auto', textAlign: 'center' }}>
+      <svg
+        viewBox={[500 - map.width / 2, 500 - map.height / 2, map.width, map.height].join(' ')}
+        width="100%"
+        height="156"
+        role="img"
+        aria-label={variant + ' map preview'}
+      >
+        <rect
+          x={500 - map.width / 2}
+          y={500 - map.height / 2}
+          width={map.width}
+          height={map.height}
+          fill="#164832"
+          rx="25"
+        />
+        {map.plots.map(({ id, polygon }) => (
+          <polygon
+            key={id}
+            points={polygon.map((p) => p.join(',')).join(' ')}
+            fill={['#d9c484', '#b9ca75', '#deac70'][id % 3]}
+            stroke="#503d29"
+            strokeWidth="7"
+          />
+        ))}
+      </svg>
+      <figcaption>
+        {variant} · {players} players · {map.plots.length} plots
+        {map.highlands && <small> · Sample layout. The lobby shows the actual terrain.</small>}
+      </figcaption>
+    </figure>
+  )
+}
+
+function BoardEconomy({
+  c,
+  set,
+  plan,
+  players,
+}: {
+  c: GameConfig
+  set: Change
+  plan?: Plan
+  players: number
+}) {
   return (
     <>
       <Fold name="Board" note={c.properties !== null ? 'Manual' : c.density}>
@@ -746,6 +802,7 @@ function BoardEconomy({ c, set, plan }: { c: GameConfig; set: Change; plan?: Pla
               ? 'A plain grid with the corners trimmed, even at 12 players.'
               : 'Odd-shaped parcels at 12 players, rectangular otherwise.'}
         </p>
+        {plan && <BoardPreview config={c} players={players} />}
         <p>
           Three discs per region. A region holds up to 18 properties. The original map is used for exactly 18.
           Set drilling difficulty before play.
@@ -877,9 +934,10 @@ function OptionsDialog({ setup, players, close }: { setup: GameSetup; players?: 
           </label>
           <p>For reproducible tests only. Leave blank in competitive games.</p>
         </Fold>
+        {classic && plan && <BoardPreview config={c} players={atTable} />}
         {!classic && (
           <>
-            <BoardEconomy c={c} set={set} plan={plan} />
+            <BoardEconomy c={c} set={set} plan={plan} players={atTable} />
             <Fold name="Cards" note={c.deck}>
               <Deck key={version} c={c} set={set} plan={plan} />
             </Fold>
