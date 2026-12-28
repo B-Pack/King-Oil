@@ -46,6 +46,8 @@ export interface GameConfig {
   events: Partial<Record<EventId, { enabled: boolean; quantity: number; value: number }>>
   market: boolean
   computerOffers?: boolean
+  offerSeconds?: number
+  offerInterval?: number
   agreements?: boolean
   refineries?: boolean
   portfolios?: boolean

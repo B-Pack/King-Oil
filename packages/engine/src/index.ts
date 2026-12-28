@@ -1,5 +1,6 @@
-import { computerContacts, startNegotiation } from './negotiation'
+import { computerContacts, recordNegotiation, startNegotiation } from './negotiation'
 export { computerContacts }
+export { setOfferMute } from './negotiation'
 import { finance, insolvency } from './finance'
 import { handoff, takeSeat } from './handoff'
 import {
@@ -1192,7 +1193,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       }
     }
   }
-  if (!input.offer && game.offer && me?.bot) startNegotiation(game, me.id, game.offer, ctx)
+  if (input.offer) recordNegotiation(game, input.offer, actor, move)
+  else if (game.offer && me?.bot) startNegotiation(game, me.id, game.offer, ctx)
   if (game.contracts?.length)
     game.contracts = game.contracts.filter(
       (c) => game.pipes.filter((p) => p.from === c.from && p.to === c.to).length === c.count,

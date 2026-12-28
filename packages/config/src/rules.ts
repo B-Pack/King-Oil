@@ -107,6 +107,15 @@ export function openSites(
 }
 
 export const computerOfferSeconds = 45
+export const offerLimits = { minSeconds: 15, maxSeconds: 120, maxInterval: 4, repeatInterval: 3 }
+export function offerPacing(config: Snapshot['config']) {
+  const interval = config?.offerInterval ?? 1
+  return {
+    seconds: config?.offerSeconds ?? computerOfferSeconds,
+    interval,
+    repeat: Math.max(interval, offerLimits.repeatInterval),
+  }
+}
 
 export function routes(room: Board, transfer?: { plot: number; plots?: number[]; buyer: string }) {
   const who = (plot: number) =>
