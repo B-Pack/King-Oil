@@ -29,7 +29,7 @@ In solo play, **Settings → Back to home** keeps your save. **Settings → End 
 
 ## TV and account features
 
-1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. Use the separate six-character game code for players. Displays follow the game without using a seat. Solo games stay private.
+1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. While the lobby has room, the watching TV shows **Scan to join the game**. Players can scan the QR on their phones or enter the six-character player code. Select **Enlarge QR code** to scan from across the room. Displays follow the game without using a seat. Solo games stay private.
 2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.
 3. Sign in and open **Account & history → Friends → Edit profile** to save a name, company and logo. Exchange friend codes, accept the request, then invite a friend from an open lobby. See [friends and statistics](docs/SOCIAL.md) for privacy choices and **Stats & ranks**.
 4. To switch phones, sign in on the original player device first. On the new device sign in to that account, then select **Games → Resume here → Move seat**. This disconnects the previous controller. Guest recovery still needs the original browser.

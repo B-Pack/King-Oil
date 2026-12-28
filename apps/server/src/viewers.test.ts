@@ -106,6 +106,24 @@ async function enter(request: Access, login?: string) {
   }
 }
 
+it('updates the watch TV invitation on capacity changes and stops showing it on a partial start', async () => {
+  const tv = await enter({type:'create', publicCash:false})
+  const { code, watchCode } = tv.initial
+  const watch = {type:'watch',code:watchCode!} as const
+  const display = await enter(watch)
+  const first = await enter({type:'join',code:display.initial.joinCode!,colour:'red',name:'Ada'})
+  expect(first.initial.joinCode).toBeUndefined()
+  await first.move({type:'ready',ready:true})
+  for (let i=0;i<3;i++) await tv.move({type:'addBot',difficulty:'easy'})
+  const full = await display.sync()
+  expect(full.joinCode).toBeUndefined()
+  await tv.move({type:'remove',seatId:full.seats[3].id})
+  expect((await display.sync()).joinCode).toBe(code)
+  await tv.move({type:'start'})
+  expect((await display.sync()).joinCode).toBeUndefined()
+  expect((await enter(watch)).initial.joinCode).toBeUndefined()
+})
+
 it('keeps multiple watch displays synchronized and read-only at a full four-player table', async () => {
   const tv = await enter({ type: 'create', publicCash: false })
   const { code, watchCode } = tv.initial
@@ -116,6 +134,8 @@ it('keeps multiple watch displays synchronized and read-only at a full four-play
   expect(screen.seat).toBeUndefined()
   expect(screen.initial).toMatchObject({ code: watchCode, viewer: true, viewers: 1, seats: [], ledger: [] })
   expect(screen.initial.watchCode).toBeUndefined()
+  expect(screen.initial.joinCode).toBe(code)
+  expect(tv.initial.joinCode).toBeUndefined()
   expect((await connect().emitWithAck('access', { type: 'watch', code })).ok).toBe(false)
   expect(
     (
@@ -136,6 +156,7 @@ it('keeps multiple watch displays synchronized and read-only at a full four-play
   }
   const before = await screen.sync()
   expect(before.seats).toHaveLength(4)
+  expect(before.joinCode).toBeUndefined()
   expect(before.seats.every((s) => s.cash === null && s.mark === 'bolt')).toBe(true)
   expect(before.ledger).toEqual([])
   expect(JSON.stringify(before)).not.toMatch(/settings|deck|token|cursor|digest|watchCode/)
@@ -171,6 +192,7 @@ it('keeps multiple watch displays synchronized and read-only at a full four-play
     const next = await display.sync()
     expect(next.hold).toEqual(bought.hold)
     expect(next.code).toBe(display === tv ? code : watchCode)
+    expect(next.joinCode).toBeUndefined()
     expect(next.watchCode).toBe(display === tv ? watchCode : undefined)
     expect(next.ledger).toEqual([])
     expect(next.viewers).toBe(2)

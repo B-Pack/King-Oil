@@ -240,6 +240,8 @@ export interface Snapshot {
   viewer?: boolean
   viewers?: number
   watchCode?: string
+  /** Player invitation shown on a watch TV only while seats are available. */
+  joinCode?: string
   drilling?: Difficulty
   odds?: number
   inactivity?: boolean

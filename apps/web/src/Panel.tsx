@@ -2,7 +2,7 @@ import { TradeNotice } from './TradeNotice'
 import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
 import { useV5 } from './useV5'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
   ArrowRight,
@@ -136,7 +136,8 @@ export function Title({
   )
 }
 
-function Code({ code }: { code: string }) {
+function Code({ code, watch = false }: { code: string; watch?: boolean }) {
+  const enlarged = useRef<HTMLDialogElement>(null)
   const [src, setSrc] = useState('')
   const [url, setUrl] = useState('')
   useEffect(() => {
@@ -151,10 +152,11 @@ function Code({ code }: { code: string }) {
             .catch(() => undefined)
       const link = new URL(location.href)
       if (origin) link.host = new URL(origin).host
+      link.search = ''
       link.hash = '/join/' + code
       const png = await QR.toDataURL(link.href, {
-        width: 384,
-        margin: 3,
+        width: watch ? 960 : 384,
+        margin: 4,
         color: { dark: '#133e32', light: '#fffdf1' },
       })
       if (live) {
@@ -162,11 +164,33 @@ function Code({ code }: { code: string }) {
         setUrl(link.href)
       }
     }
-    void generate()
+    void generate().catch(() => {}) // The manual room code still works offline.
     return () => {
       live = false
     }
-  }, [code])
+  }, [code, watch])
+  if (watch)
+    return (
+      <div className="watch-join" data-testid="watch-join">
+        <h2>Scan to join the game</h2>
+        {src && (
+          <button className="watch-qr" aria-label="Enlarge join QR code"
+            aria-haspopup="dialog" onClick={() => enlarged.current?.showModal()}>
+            <img alt="Scan to join" src={src} />
+            <span>Enlarge QR code</span>
+          </button>
+        )}
+        <div>Player code <strong data-testid="room-code">{code}</strong></div>
+        <dialog ref={enlarged} aria-label="Join the game">
+          <form method="dialog">
+            <button aria-label="Close join QR code"><X /> Close</button>
+          </form>
+          <h2>Scan to join the game</h2>
+          {src && <img alt="Large player invitation" src={src} />}
+          <div>Player code <strong>{code}</strong></div>
+        </dialog>
+      </div>
+    )
   return (
     <div className="invite">
       {src && (
@@ -663,13 +687,15 @@ export function GamePanel({
       )}
       {phase === 'lobby' && room.viewer ? (
         <>
-          <h2>Waiting for play</h2>
-          <p>The host or first player will start the game. Your view follows the table automatically.</p>
+          {connected && room.joinCode ? (
+            <Code key={room.joinCode} code={room.joinCode} watch />
+          ) : (
+            <h2>{seats.length >= (room.config?.maxPlayers ?? 4) ? 'Table full' : 'Waiting for play'}</h2>
+          )}
+          <p>The host or first player can start when everyone is ready.</p>
           <TableSummary room={room} />
           {!compact && <Roster room={room} />}
-          <p>
-            TV code <strong>{code}</strong>
-          </p>
+          <small>Watch only · TV code {code}</small>
         </>
       ) : phase === 'lobby' ? (
         <>

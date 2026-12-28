@@ -155,7 +155,11 @@ export function snapshot(
   const party = offer && (actor === offer.seller || actor === offer.buyer)
   const finished = phase === 'finished' && !game.hold
   return {
-    // A viewer sees only the watch invitation, never the player join code.
+    // Keep the watch URL and session read-only. A separate invitation
+    // may be displayed only while a new seat can be claimed.
+    joinCode:
+      actor === viewer && phase === 'lobby' && !game.solo && !game.passPlay &&
+      game.seats.length < (game.config?.maxPlayers ?? 4) ? code : undefined,
     code: actor === viewer ? watchCode! : code,
     viewer: actor === viewer || undefined,
     viewers,
