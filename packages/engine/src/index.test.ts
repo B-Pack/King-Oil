@@ -149,7 +149,14 @@ it.each(Object.entries(drillPrice))(
     const { entries } = f.turn({ type: 'drill', siteId: '1-01' })
     expect(prior.strikes).toHaveLength(0)
     expect(f.game).toMatchObject({ turn: 1, active: 'a', remaining: 1, hold: { kind: 'drill' } })
-    expect(entries.map((e) => e.amount)).toEqual([-cost, cost])
+    expect(entries).toEqual([])
+    expect(f.game.seats[0].cash).toBe(prior.seats[0].cash)
+    expect(() => f.play('system', { type: 'settleDrill' })).toThrow()
+    f.ctx.at = f.game.drillDueAt!
+    const settlement = f.play('system', { type: 'settleDrill' })
+    expect(settlement.entries.map((e) => e.amount)).toEqual([-cost, cost])
+    expect(f.game.hold?.kind).toBe('drill')
+    expect(() => f.play('system', { type: 'settleDrill' })).toThrow()
     f.ctx.at += 86400000
     for (const a of ['b', host, 'system']) expect(() => f.play(a, { type: 'continue' })).toThrow()
     expect(() => f.turn({ type: 'end' })).toThrow()
@@ -508,7 +515,7 @@ it('settles every outstanding invoice before the penalty and separates incoming 
   ])
 })
 
-it('cancels an offer on timeout and bankrupts a debtor who still cannot cover the drill bill', () => {
+it('protects a pending debt sale until withdrawal before allowing a timeout', () => {
   const f = table(3)
   f.play(host, timed)
   f.setup()
@@ -517,6 +524,12 @@ it('cancels an offer on timeout and bankrupts a debtor who still cannot cover th
   const due = f.game.idleDeadline
   f.play('b', { type: 'counter', price: 9000 })
   expect(f.game.idleDeadline).toBe(due)
+  const frozen = f.game.idlePausedAt!
+  expect(f.game.salePending).toBe(true)
+  expect(() => f.timeout()).toThrow()
+  f.turn({ type: 'cancelOffer' })
+  expect(f.game.idleDeadline).toBe(due! + f.ctx.at - frozen)
+  expect(f.game.salePending).toBeUndefined()
   const { entries } = f.timeout()
   expect(entries).toMatchObject([{ participant: 'a', amount: -500, category: 'bankruptcy' }, { amount: 500 }])
   expect(f.game).toMatchObject({

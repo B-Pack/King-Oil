@@ -7,6 +7,18 @@ export const pipePrice = 25000
 export const wellValue = 4000
 export const noSiteFee = 10000
 export const bidStep = 500
+export const bankruptcyMinimum = 15_000
+export const recoveryRollNeeded = 11
+export const baseInterestPercent = 10
+export const interestTier = 10_000
+export const interestStepPercent = 1
+export const maxInterestPercent = 25
+// Price the combined bank balance so splitting a request cannot avoid a tier.
+export function bankTerms(principal: number) {
+  const tiers = Math.max(0, Math.ceil(principal / interestTier) - 1)
+  const percent = Math.min(maxInterestPercent, baseInterestPercent + tiers * interestStepPercent)
+  return { percent, due: Math.round((principal * percent) / 100) }
+}
 export const auctionMs = 15000
 export const inactivityMs = 300000
 export const inactivityFee = 10000
@@ -38,6 +50,7 @@ export const inventory: Card[] = [
 
 type Holdings = Pick<Seat, 'id' | 'plots'>
 export const contractDiscount = 500
+export const drillDuration = { normal: 5000, fast: 1800 }
 export const refineryPrice = 15000
 export const refiningBonus = 500
 type Board = Pick<
@@ -52,6 +65,34 @@ export const wells = (room: Pick<Board, 'strikes'>, plot: number) =>
   room.strikes.filter((s) => !s.capped && s.outcome !== 'dry' && plotOfSite(s.siteId) === plot).length
 export function suspended(room: Pick<Snapshot, 'modifiers'>, region = 0) {
   return room.modifiers?.some((m) => m.id === 'moratorium' && m.region === region) ?? false
+}
+
+type Fields = Pick<Board, 'seats' | 'strikes' | 'plotCount' | 'modifiers'> & Pick<Snapshot, 'closed'>
+export function landAvailable(room: Fields) {
+  return boardFor(room).plots.some(({ id }) => !owner(room, id) && !room.closed.includes(id))
+}
+
+// Eligibility depends on public tests and ownership only. Sampling stays in the engine.
+export function surveyFields(room: Fields, id: string, previous: Snapshot['surveys']) {
+  const used = new Set(room.strikes.map((s) => s.siteId))
+  const fields = new Map<number, BoardMap['sites'][number][]>()
+  for (const site of boardFor(room).sites) {
+    if (used.has(site.id) || suspended(room, site.region)) continue
+    const field = fields.get(site.plot) ?? []
+    field.push(site)
+    fields.set(site.plot, field)
+  }
+  for (const [plot, sites] of fields) {
+    const company = owner(room, plot)
+    if (
+      sites.length < 4 ||
+      (company && company.id !== id) ||
+      room.closed.includes(plot) ||
+      previous?.some((s) => s.plot === plot)
+    )
+      fields.delete(plot)
+  }
+  return fields
 }
 
 export function openSites(
@@ -144,10 +185,16 @@ function crossing(a: number, b: number, { edges, sites, plots, expanded }: Board
     const len = Math.hypot(dx, dy)
     const x = (-10 * dy) / len,
       y = (10 * dx) / len
-    return anchors.map(([cx, cy]) => [
-      [cx + x, cy + y],
-      [cx - x, cy - y],
-    ])
+    // A narrow Voronoi edge can end near an acute corner. Retain a straight
+    // crossing while reducing the reach until both tips are in their parcels.
+    return anchors.map(([cx, cy]) => {
+      for (let scale = 1; ; scale /= 2) {
+        const start: Point = [cx + x * scale, cy + y * scale]
+        const end: Point = [cx - x * scale, cy - y * scale]
+        if (contains(plots[a - 1].polygon, start) && contains(plots[b - 1].polygon, end)) return [start, end]
+        if (scale < 1e-10) throw new Error('Invalid generated pipeline border')
+      }
+    })
   }
   const candidates: { segment: Segment; clearance: number; edge: number; mid: Point }[] = []
   border.forEach(({ from: [x, y], to: [tx, ty] }, edge) => {

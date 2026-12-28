@@ -1,6 +1,10 @@
+import { finance, insolvency } from './finance'
 import { handoff, takeSeat } from './handoff'
 import {
   drawsAgain,
+  drillDuration,
+  bankTerms,
+  landAvailable,
   rosterTeams,
   teamNumber,
   boardFor,
@@ -212,10 +216,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   const me = seats.find((p) => p.id === actor && !p.eliminated)
   const current = () => activePlayer(game, actor)
   function next(p: Player) {
-    return clockwise(seats, p.id).find((s) => !s.eliminated)!
+    const order = clockwise(seats, p.id).filter((s) => !s.eliminated)
+    // A returning company joins the next complete round.
+    return order.find((s) => game.roundRemaining?.includes(s.id)) ?? order[0]
   }
   function afterDrills() {
-    game.phase = game.card?.purchase ? 'purchase' : 'end'
+    game.phase = game.card?.purchase && landAvailable(game) ? 'purchase' : 'end'
   }
   function charge(p: Player, bill: Debt) {
     if (p.cash < bill.amount) {
@@ -244,6 +250,10 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     game.phase = 'draw'
     const bill = game.queue.shift()
     if (bill && charge(p, bill)) {
+      if (bill.category === 'interest') {
+        wait('payment', p.name + ' paid ' + money(bill.amount) + ' in bank interest.')
+        return
+      }
       wait(
         'payment',
         p.name +
@@ -285,6 +295,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         rate: r.rate,
         wells: r.wells,
       }))
+    const credit = game.loans?.find((l) => l.borrower === p.id && l.lender === bank)
+    if (credit)
+      game.queue.unshift({
+        category: 'interest',
+        to: bank,
+        plot: null,
+        amount: bankTerms(credit.principal).due,
+      })
     if (game.config?.planSeconds && game.round !== previousRound && !game.passPlay) {
       game.phase = 'draw'
       game.planUntil = ctx.at + game.config.planSeconds * 1000
@@ -422,6 +440,15 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     const winner = ranked.find((group) => group.length === 1)?.[0] ?? ranked[0][ctx.random(ranked[0].length)]
     begin(winner)
   }
+  // Old saves already paid for their strike. The pending timestamp is
+  // also the exactly-once marker, consumed by the timer, skip or forfeit.
+  function settleDrill(p: Player) {
+    if (game.drillDueAt === undefined) return
+    const strike = game.strikes.at(-1)
+    check(strike && strike.seatId === p.id && hold?.kind === 'drill', 'No drilling bill.')
+    delete game.drillDueAt
+    charge(p, { to: bank, category: 'drill', plot: plotOfSite(strike.siteId), amount: strike.cost })
+  }
   function advance(p: Player, h: Hold) {
     game.hold = null
     switch (h.kind) {
@@ -431,6 +458,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         afterPurchase(p)
         break
       case 'drill':
+        settleDrill(p)
         if (!game.debt && !game.remaining) afterDrills()
         break
       case 'payment':
@@ -462,7 +490,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
 
   function bankrupt(p: Player) {
-    if (p.cash) pay(p.id, { to: bank, amount: p.cash, category: 'bankruptcy', plot: null })
+    if (game.config?.finance) insolvency(game, p, pay)
+    else if (p.cash) pay(p.id, { to: bank, amount: p.cash, category: 'bankruptcy', plot: null })
     if (game.contracts)
       game.contracts = game.contracts.filter((c) => !p.plots.includes(c.from) && !p.plots.includes(c.to))
     p.eliminated = true
@@ -478,6 +507,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     )
       finish(game, 'solvent')
     else {
+      if (!game.bank) return finish(game, 'bank')
       game.nextTurn = next(p).id
       startLot([...p.plots], 0)
     }
@@ -525,7 +555,13 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
 
   check(phase !== 'finished', 'The game is over.')
-  if (!game.paused && move.type !== 'timeout' && game.idleDeadline !== undefined)
+  if (
+    !game.paused &&
+    game.idlePausedAt === undefined &&
+    move.type !== 'timeout' &&
+    move.type !== 'settleDrill' &&
+    game.idleDeadline !== undefined
+  )
     check(ctx.at < game.idleDeadline, 'The turn has expired.')
   const seatedHuman = seats.some((s) => s.id === actor && !s.bot)
   const controlsTable = actor === host || ((game.solo || game.passPlay) && seatedHuman)
@@ -552,9 +588,25 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     check(controlsTable && seats.some((s) => s.bot), 'Only the host can set the computer pace.')
     check(move.speed === 'fast' || move.speed === 'normal', 'Invalid computer pace.')
     game.botSpeed = move.speed
+  } else if (move.type === 'pauseTimer') {
+    check(
+      !game.paused &&
+        game.idleDeadline !== undefined &&
+        !game.auction &&
+        me &&
+        !me.bot &&
+        actor !== game.active &&
+        !!game.timerPausedBy !== move.paused,
+      'Only another player can pause or resume the turn timer.',
+    )
+    if (move.paused) game.timerPausedBy = actor
+    else delete game.timerPausedBy
   } else if (move.type === 'pause') {
     check(
-      (controlsTable || (game.inactivity && seatedHuman)) && phase !== 'lobby' && game.paused !== move.paused,
+      (controlsTable || (game.inactivity && seatedHuman)) &&
+        (!move.paused || actor !== game.active || game.idleDeadline === undefined || !!auction) &&
+        phase !== 'lobby' &&
+        game.paused !== move.paused,
       'You cannot pause or resume this table.',
     )
     if (auction && !hold) {
@@ -589,6 +641,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         actor === 'system' &&
           (game.inactivity || game.config?.turnSeconds) &&
           game.idleDeadline !== undefined &&
+          game.idlePausedAt === undefined &&
           ctx.at >= game.idleDeadline &&
           p &&
           !p.bot &&
@@ -596,6 +649,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         'No inactivity deadline has passed.',
       )
       forfeit(p)
+    } else if (move.type === 'settleDrill') {
+      check(
+        actor === 'system' && game.drillDueAt !== undefined && ctx.at >= game.drillDueAt,
+        'The rig is still drilling.',
+      )
+      settleDrill(activePlayer(game, game.active!))
     } else if (hold) {
       check(move.type === 'continue', 'The active player must press Continue.')
       advance(current(), hold)
@@ -680,39 +739,56 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         } else closeLot()
       } else {
         check(ctx.at < auction.deadline, 'Bidding has closed.')
-        check(me && actor !== auction.leader && !auction.passed.includes(actor), 'You cannot bid or pass.')
-        check(!auction.bidder || auction.bidder === actor, 'Wait for your bidding turn.')
-        if (move.type === 'bid' || move.type === 'maxBid') {
-          const amount = auction.bid + bidStep
-          if (move.type === 'maxBid') {
-            check(game.config?.autoBid && auction.bidder === actor, 'Automatic bidding is disabled.')
-            check(
-              Number.isSafeInteger(move.amount) &&
-                move.amount % bidStep === 0 &&
-                move.amount >= amount &&
-                move.amount <= me.cash,
-              'Choose a maximum in bid increments within your cash balance.',
-            )
-            ;(game.maxBids ??= {})[actor] = move.amount
-          } else
-            check(
-              move.amount === amount && amount <= me.cash,
-              'Bid exactly the next amount with available cash.',
-            )
-          auction.leader = actor
-          auction.bid = amount
-          // Previously saved lots with a shared deadline keep that clock.
-          if (!auction.bidder && auction.deadline - ctx.at <= extensionMs) auction.deadline += extensionMs
-          say(me.name + ' bid ' + money(amount) + lot)
-        } else {
-          check(move.type === 'pass', 'The auction is in progress.')
-          auction.passed.push(actor)
-          say(me.name + ' passed' + lot)
+        const amount = auction.bid + bidStep
+        check(me && !auction.passed.includes(actor), 'You cannot bid or pass.')
+        if (move.type === 'maxBid') {
+          check(game.config?.autoBid && auction.bidder, 'Automatic bidding is disabled.')
+          check(
+            Number.isSafeInteger(move.amount) &&
+              move.amount % bidStep === 0 &&
+              move.amount >= amount &&
+              move.amount <= me.cash,
+            'Choose a maximum in bid increments within your cash balance.',
+          )
+          ;(game.maxBids ??= {})[actor] = move.amount
         }
-        if (auction.bidder) rotateBidder()
-        else if (seats.every((s) => s.eliminated || s.id === auction.leader || auction.passed.includes(s.id)))
-          closeLot()
+        // Queuing a ceiling cannot advance another bidder's window.
+        if (move.type !== 'maxBid' || auction.bidder === actor) {
+          check(actor !== auction.leader, 'You cannot bid or pass.')
+          check(!auction.bidder || auction.bidder === actor, 'Wait for your bidding turn.')
+          if (move.type === 'bid' || move.type === 'maxBid') {
+            if (move.type === 'bid')
+              check(
+                move.amount === amount && amount <= me.cash,
+                'Bid exactly the next amount with available cash.',
+              )
+            auction.leader = actor
+            auction.bid = amount
+            // Previously saved lots with a shared deadline keep that clock.
+            if (!auction.bidder && auction.deadline - ctx.at <= extensionMs) auction.deadline += extensionMs
+            say(me.name + ' bid ' + money(amount) + lot)
+          } else {
+            check(move.type === 'pass', 'The auction is in progress.')
+            auction.passed.push(actor)
+            say(me.name + ' passed' + lot)
+          }
+          if (auction.bidder) rotateBidder()
+          else if (
+            seats.every((s) => s.eliminated || s.id === auction.leader || auction.passed.includes(s.id))
+          )
+            closeLot()
+        }
       }
+    } else if (
+      move.type === 'borrow' ||
+      move.type === 'transfer' ||
+      move.type === 'loanReply' ||
+      move.type === 'withdrawLoan' ||
+      move.type === 'repay' ||
+      move.type === 'buyBack'
+    ) {
+      finance(game, actor, move, ctx, pay)
+      if (!game.bank && !game.debt && !game.remaining) finish(game, 'bank')
     } else if (phase === 'lobby') {
       switch (move.type) {
         case 'options':
@@ -835,6 +911,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           }
           const card = (game.card =
             game.deck[game.config?.reshuffle === 'each' ? ctx.random(game.deck.length) : game.cursor++])
+          if (card.purchase && !landAvailable(game)) game.card = { ...card, purchase: false }
           const n = production(game, p)
           if (card.kind === 'fire') {
             const loss = fireLoss(n)
@@ -903,7 +980,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           const cost = drillingCost(game, p, baseCost)
           game.strikes.push({ siteId: site.id, seatId: actor, at: ctx.at, outcome, cost })
           game.remaining--
-          const paid = charge(p, { to: bank, category: 'drill', plot: site.plot, amount: cost })
+          const fast = p.bot ? game.botSpeed === 'fast' : move.fast
+          game.drillDueAt = ctx.at + (fast ? drillDuration.fast : drillDuration.normal)
           wait(
             'drill',
             p.name +
@@ -913,7 +991,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
               site.id +
               ' · ' +
               money(cost) +
-              (paid ? '' : ' due'),
+              (p.cash >= cost ? '' : ' due'),
             { plot: site.plot },
           )
           break
@@ -1045,7 +1123,9 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           check(phase === 'debt' && due, 'Nothing to settle.')
           pay(actor, due)
           game.debt = null
-          if (due.category === 'payment')
+          if (due.category === 'interest')
+            wait('payment', p.name + ' settled ' + money(due.amount) + ' in bank interest.')
+          else if (due.category === 'payment')
             wait('payment', p.name + ' settled ' + money(due.amount) + ' in pipeline charges.', {
               plot: due.plot!,
               fromPlot: due.fromPlot,
@@ -1055,7 +1135,8 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
             if (game.remaining) game.phase = 'drill'
             else afterDrills()
             say(p.name + ' settled the drilling bill.')
-          } else if (due.category === 'fee') finePaid(p)
+          } else if (due.category === 'event') afterCard(p)
+          else if (due.category === 'fee') finePaid(p)
           else afterDrills()
           break
         }

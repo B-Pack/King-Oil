@@ -3,6 +3,7 @@ import { places } from './activity'
 import {
   boardFor,
   gamePlan,
+  fieldPlan,
   setupSchema,
   supply,
   wellValue,
@@ -34,6 +35,7 @@ export function check(condition: unknown, message: string): asserts condition {
 }
 export type Player = Omit<Seat, 'connected' | 'cash'> & { cash: number }
 export type Game = Omit<Snapshot, 'seats' | 'ledger' | 'surveys' | 'maxBid'> & {
+  lobbyTerrain?: number
   seats: Player[]
   deck: Card[]
   cursor: number
@@ -42,6 +44,8 @@ export type Game = Omit<Snapshot, 'seats' | 'ledger' | 'surveys' | 'maxBid'> & {
   openingSkipped?: string[]
   roundRemaining?: string[]
   matchPausedAt?: number
+  timing?: { startedAt: number; lastAt: number; turnMs: Record<string, number> }
+  drillDueAt?: number
   maxBids?: Record<string, number>
   privateSurveys?: Record<string, Survey[]>
   history: Frame[]
@@ -50,6 +54,7 @@ export type Game = Omit<Snapshot, 'seats' | 'ledger' | 'surveys' | 'maxBid'> & {
 export type Move =
   | Action
   | { type: 'join'; mark?: Seat['mark']; name: string; colour: Colour; company?: string }
+  | { type: 'settleDrill' }
   | { type: 'expire' }
   | { type: 'timeout' }
 export interface Context {
@@ -148,13 +153,11 @@ export function prepareTable(game: Game, entries: Posting[], random: Context['ra
   check(!plan.errors.length, plan.errors.join(' '))
   check(plan.reserve >= 0 && plan.reserve <= game.bank, 'Invalid opening reserve.')
   game.plotCount = plan.plotCount
-  // Map shape: 'odd' forces the irregular basin/highlands terrain on any
-  // expanded table; 'rectangular' forces the default grid even at 12 seats;
-  // 'auto' keeps the previous behaviour (odd-shaped only at 12 seats).
-  // Classic (18 plots) never takes terrain, whatever the setting.
-  const mapShape = config.mapShape ?? 'auto'
-  const odd = mapShape === 'odd' || (mapShape === 'auto' && game.seats.length === 12)
-  if (odd && game.plotCount !== 18) game.terrain = random(0x40000000)
+  // The same terrain is used in the lobby and during play. Old saves and
+  // simulations that did not allocate it in advance can still start.
+  if (fieldPlan(config, game.seats.length).terrain !== undefined)
+    game.terrain = game.lobbyTerrain ?? random(0x40000000)
+  delete game.lobbyTerrain
   if (game.bank !== plan.reserve) {
     entries.push({
       category: 'opening',
@@ -197,7 +200,16 @@ export function frame(game: Game, event: string, drills: Game['strikes'] = []): 
       pipes,
       netPipes: game.netPipes[s.id] ?? 0,
       unpaid: s.unpaid,
-      assets: land + n * wellValue + pipes * pipePrice,
+      // Outstanding principal offsets cash raised by borrowing. The lender
+      // retains a receivable until repayment or the debtor's bankruptcy.
+      assets:
+        land +
+        n * wellValue +
+        pipes * pipePrice +
+        (game.loans ?? []).reduce(
+          (sum, l) => sum + (l.lender === s.id ? l.principal : l.borrower === s.id ? -l.principal : 0),
+          0,
+        ),
       eliminated: s.eliminated,
     }
   })

@@ -11,27 +11,38 @@ export function bidDuration(game: Game) {
 // lot before comparing totals, and never charge the next round's invoices.
 export function openTurn(game: Game, seatId: string, at: number) {
   const rule = game.config
-  if (rule) {
-    const solvent = game.seats.filter((s) => !s.eliminated).map((s) => s.id)
-    const pending = game.roundRemaining?.filter((id) => solvent.includes(id))
-    if (!pending?.length) {
-      if (rule.victory === 'rounds' && (game.round ?? 0) >= rule.target) {
-        finish(game, 'rounds')
+  const solvent = game.seats.filter((s) => !s.eliminated).map((s) => s.id)
+  // Old Classic games did not persist a round. Reconstruct the current
+  // circuit once from the surviving seats and the next clockwise player.
+  if (game.turn && !game.round && !game.roundRemaining) {
+    game.round = Math.ceil(game.turn / solvent.length)
+    const index = solvent.indexOf(seatId)
+    const order = [...solvent.slice(index), ...solvent.slice(0, index)]
+    game.roundRemaining = order.slice(0, game.round * solvent.length - game.turn)
+  }
+  const pending = game.roundRemaining?.filter((id) => solvent.includes(id))
+  if (!pending?.length) {
+    if (rule?.victory === 'rounds' && (game.round ?? 0) >= rule.target) {
+      finish(game, 'rounds')
+      return false
+    }
+    if (rule?.victory === 'minutes') {
+      game.endsAt ??= at + rule.target * 60_000
+      if (at >= game.endsAt) {
+        finish(game, 'minutes')
         return false
       }
-      if (rule.victory === 'minutes') {
-        game.endsAt ??= at + rule.target * 60_000
-        if (at >= game.endsAt) {
-          finish(game, 'minutes')
-          return false
-        }
-      }
-      game.round = (game.round ?? 0) + 1
-      game.roundRemaining = solvent
-    } else game.roundRemaining = pending
-    check(game.roundRemaining.includes(seatId), 'This company has already played this round.')
-    game.roundRemaining = game.roundRemaining.filter((id) => id !== seatId)
+    }
+    game.round = (game.round ?? 0) + 1
+    game.roundRemaining = solvent
+    game.turnInRound = 1
+  } else {
+    game.roundRemaining = pending
+    game.turnInRound = (game.turnInRound ?? solvent.length - pending.length) + 1
   }
+  check(game.roundRemaining.includes(seatId), 'This company has already played this round.')
+  game.roundRemaining = game.roundRemaining.filter((id) => id !== seatId)
+  game.roundSize = game.turnInRound + game.roundRemaining.length
   game.turn++
   if (game.modifiers) game.modifiers = game.modifiers.filter((m) => m.through >= game.turn)
   return true
@@ -75,10 +86,29 @@ export function checkTarget(game: Game) {
     finish(game, rule.victory)
 }
 
-// The original opt-in inactivity limit restarts on activity. An expanded
-// turn budget runs from entry to exit, including offers, holds and reading
-// help. No player input can reset it. Auction bids have their own clock.
+// Attribute each interval to the state in effect before the command.
+// Wall time includes breaks. Only regular turns belong to players, so
+// setup, planning, auctions and full pauses remain shared time.
+function recordTime(game: Game, input: Game, move: Move, at: number) {
+  if (move.type === 'start') game.timing = { startedAt: at, lastAt: at, turnMs: {} }
+  const timing = game.timing
+  if (!timing) return // Do not invent times for games started before tracking.
+  const elapsed = Math.max(0, at - timing.lastAt)
+  timing.lastAt += elapsed
+  if (input.turn && input.active && !input.paused && !input.auction && !input.planUntil) {
+    const id = input.active
+    timing.turnMs[id] = (timing.turnMs[id] ?? 0) + elapsed
+  }
+  if (game.report) {
+    game.report.timing = { gameMs: timing.lastAt - timing.startedAt, turnMs: timing.turnMs }
+    delete game.timing
+  }
+}
+
+// The opt-in inactivity limit restarts on activity. Fixed turn budgets
+// never renew on input. Only emergency sales suspend negotiations' clock.
 export function updateClocks(game: Game, input: Game, actor: string, move: Move, at: number) {
+  recordTime(game, input, move, at)
   const active = game.seats.find((s) => s.id === game.active)
   if (!active?.bot || game.auction || game.offer) delete game.skipping
   if (move.type === 'pause' && game.endsAt !== undefined) {
@@ -91,6 +121,7 @@ export function updateClocks(game: Game, input: Game, actor: string, move: Move,
   const seconds = game.config?.turnSeconds
   const changed =
     input.active !== game.active || input.turn !== game.turn || !!input.auction !== !!game.auction
+  if (changed) delete game.timerPausedBy
   if (
     game.planUntil ||
     (!game.inactivity && !seconds) ||
@@ -102,17 +133,25 @@ export function updateClocks(game: Game, input: Game, actor: string, move: Move,
   ) {
     delete game.idleDeadline
     delete game.idlePausedAt
-  } else if (move.type === 'pause') {
-    if (move.paused) game.idlePausedAt = at
-    else {
-      if (game.idleDeadline !== undefined) game.idleDeadline += at - (game.idlePausedAt ?? at)
-      delete game.idlePausedAt
-    }
-  } else if (
-    game.idleDeadline === undefined ||
-    changed ||
-    move.type === 'timeout' ||
-    (!seconds && actor === game.active)
-  )
+    delete game.timerPausedBy
+    delete game.salePending
+    return
+  }
+
+  if (game.phase === 'debt' && game.offer?.seller === active.id) game.salePending = true
+  else delete game.salePending
+  if (changed || game.idleDeadline === undefined) {
     game.idleDeadline = at + (seconds ? seconds * 1000 : inactivityMs)
+    delete game.idlePausedAt
+  }
+  // Overlapping pauses share a single suspension boundary. Resuming one
+  // reason cannot restart the clock or credit the same interval twice.
+  if (game.paused || game.timerPausedBy || game.salePending) {
+    game.idlePausedAt ??= at
+  } else if (game.idlePausedAt !== undefined) {
+    game.idleDeadline += Math.max(0, at - game.idlePausedAt)
+    delete game.idlePausedAt
+  } else if (!seconds && actor === game.active) {
+    game.idleDeadline = at + inactivityMs
+  }
 }

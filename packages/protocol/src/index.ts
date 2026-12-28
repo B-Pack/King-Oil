@@ -100,7 +100,24 @@ export interface Offer {
   price: number
   by: string
 }
+export interface Loan {
+  borrower: string
+  lender: string
+  principal: number
+}
+export type FinanceAction =
+  | { type: 'borrow'; amount: number }
+  | { type: 'transfer'; recipient: string; amount: number; loan: boolean }
+  | { type: 'loanReply'; lender: string; accept: boolean }
+  | { type: 'withdrawLoan'; borrower: string }
+  | { type: 'repay'; lender: string; amount: number }
+  | { type: 'buyBack'; plot: number }
+
 export type Category =
+  | 'loan'
+  | 'repayment'
+  | 'interest'
+  | 'bailout'
   | 'event'
   | 'gift'
   | 'contract'
@@ -183,6 +200,7 @@ export interface Frame {
   drills?: Pick<Strike, 'seatId' | 'outcome'>[]
 }
 export interface Report {
+  timing?: { gameMs: number; turnMs: Record<string, number> }
   places?: Record<string, number>
   reason: 'bank' | 'solvent' | 'rounds' | 'minutes' | 'worth' | 'production'
   teams?: { members: string[]; worth: number; producing: number; place: number }[]
@@ -201,6 +219,9 @@ export interface Activity {
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
 export interface Snapshot {
+  loans?: Loan[]
+  loanOffers?: Loan[]
+  recoveryRolls?: Record<string, { round: number; roll: number }>
   config?: GameConfig
   plotCount?: number
   terrain?: number
@@ -209,6 +230,8 @@ export interface Snapshot {
   waivedTurn?: number
   giftTurn?: number
   round?: number
+  turnInRound?: number
+  roundSize?: number
   endsAt?: number
   modifiers?: Modifier[]
   surveys?: Survey[]
@@ -222,6 +245,8 @@ export interface Snapshot {
   inactivity?: boolean
   idleDeadline?: number
   idlePausedAt?: number
+  timerPausedBy?: string
+  salePending?: boolean
   skipping?: boolean
   activity?: Activity[]
   solo?: boolean
@@ -238,6 +263,8 @@ export interface Snapshot {
   pipes: Pipe[]
   debt: Debt | null
   auction: Auction | null
+  // Host sees only the two names, never terms, plots or price.
+  tradeNotice?: { from: string; to: string }
   offer: Offer | null
   ledger: LedgerRow[]
   report: Report | null
@@ -251,6 +278,7 @@ export interface Snapshot {
   turn: number
 }
 export type Action =
+  | FinanceAction
   | { type: 'maxBid'; amount: number }
   | { type: 'gift'; recipient: string; amount: number }
   | { type: 'refine'; plot: number }
@@ -279,9 +307,10 @@ export type Action =
   | { type: 'ready'; ready: boolean }
   | { type: 'start' }
   | { type: 'pause'; paused: boolean }
+  | { type: 'pauseTimer'; paused: boolean }
   | { type: 'remove'; seatId: string }
   | { type: 'buy'; plot: number }
-  | { type: 'drill'; siteId: string }
+  | { type: 'drill'; siteId: string; fast?: true }
 export type Command = { id: string; revision: number; action: Action }
 export type Access =
   | {

@@ -28,7 +28,9 @@ export function nextDeadline(game: Game) {
   if (game.paused || game.phase === 'finished' || game.phase === 'lobby') return
   if (game.phase === 'auction' && !game.hold)
     return game.passPlay?.locked ? undefined : game.auction?.deadline
-  return game.planUntil ?? game.idleDeadline
+  const turn = game.planUntil ?? (game.idlePausedAt === undefined ? game.idleDeadline : undefined)
+  if (turn === undefined) return game.drillDueAt
+  return game.drillDueAt === undefined ? turn : Math.min(turn, game.drillDueAt)
 }
 
 function context(
@@ -197,7 +199,7 @@ export class Store {
     return this.db
       .prepare(
         `SELECT code FROM rooms WHERE simulation = ? AND map_revision = ?
-                AND (json_extract(snapshot, '$.phase') = 'auction' OR json_extract(snapshot, '$.planUntil') IS NOT NULL OR json_extract(snapshot, '$.idleDeadline') IS NOT NULL)`,
+                AND (json_extract(snapshot, '$.phase') = 'auction' OR json_extract(snapshot, '$.planUntil') IS NOT NULL OR json_extract(snapshot, '$.drillDueAt') IS NOT NULL OR json_extract(snapshot, '$.idleDeadline') IS NOT NULL)`,
       )
       .all(discs.version, String(mapRevision))
       .map((row) => String(row.code))
@@ -212,7 +214,11 @@ export class Store {
       const deadline = nextDeadline(game)
       if (deadline === undefined || at < deadline) return { game, settled: false }
       const action =
-        game.auction && !game.hold ? ({ type: 'expire' } as const) : ({ type: 'timeout' } as const)
+        game.drillDueAt === deadline
+          ? ({ type: 'settleDrill' } as const)
+          : game.auction && !game.hold
+            ? ({ type: 'expire' } as const)
+            : ({ type: 'timeout' } as const)
       const result = apply(game, 'system', action, context(at, connected, settings, game))
       this.record(
         result.game,
@@ -367,6 +373,9 @@ export class Store {
           : undefined
         const settings = regionalSettings(opening.game.plotCount ?? 18, request.setup?.seed, key)
         game = opening.game
+        // Public geometry has its own stream, independent of hidden geology.
+        if (game.config && game.config.preset !== 'classic')
+          game.lobbyTerrain = dice(settings, 'terrain')(0x40000000)
         if (request.type === 'solo') {
           game.solo = true
           game.drilling = request.drilling ?? 'hard'
@@ -414,7 +423,7 @@ export class Store {
     return this.transaction(() => {
       const { game, settings } = this.load(code)
       const payload =
-        command.action.type === 'maxBid'
+        command.action.type === 'maxBid' || command.action.type === 'transfer'
           ? digest(JSON.stringify(command.action))
           : JSON.stringify(command.action)
       const prior = this.db
@@ -425,7 +434,15 @@ export class Store {
         return { game, revision: Number(prior.revision), replay: true }
       }
       const at = Date.now()
-      if (game.revision !== command.revision) {
+      // A scheduled debit leaves the exact same drill reveal open.
+      const sameReveal =
+        command.action.type === 'continue' &&
+        game.hold?.kind === 'drill' &&
+        game.revision === command.revision + 1 &&
+        this.db
+          .prepare("SELECT 1 FROM events WHERE room=? AND revision=? AND actor='system' AND action_id=?")
+          .get(code, game.revision, 'settleDrill-' + command.revision)
+      if (game.revision !== command.revision && !sameReveal) {
         // A slow frame can leave a solo pause chasing every fast computer move.
         // Accept only that explicit pause, across recent computer commits only.
         // A human action, a timeout or even a pause/resume cycle invalidates it.

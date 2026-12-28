@@ -91,13 +91,30 @@ test('private state is unnecessary to find open sockets, restrictions and valid 
 
 test('twelve-seat basins preserve each drilling template and usable straight routes across randomized parcels', () => {
   expect(boardFor({ plotCount: 18, terrain: 47 })).toBe(boardFor({ plotCount: 18 }))
-  for (let plotCount = 12; plotCount <= 81; plotCount++) {
+  for (let plotCount = 7; plotCount <= 81; plotCount++) {
     if (plotCount === 18) continue
     for (const terrain of [0, 47, 83052227, 1073741823]) {
       const room = { plotCount, terrain },
         map = boardFor(room)
       const graph = map.plots.map(() => new Set<number>())
+      // Audit against the polygons themselves. Omitting a small border
+      // must fail even when the rest of the field is still connected.
+      const vertex = ([x, y]: number[]) => [Math.round(x * 1e6), Math.round(y * 1e6)].join(',')
+      const mirrored = new Map<string, number>()
+      const pairs = new Set<string>()
+      for (const { id, polygon } of map.plots) {
+        polygon.forEach((point, i) => {
+          const u = vertex(point)
+          const v = vertex(polygon[(i + 1) % polygon.length])
+          if (u === v) return
+          const other = mirrored.get(v + '/' + u)
+          if (other) pairs.add(other + '-' + id)
+          mirrored.set(u + '/' + v, id)
+        })
+      }
+      expect(map.edges.map(({ a, b }) => a + '-' + b).sort()).toEqual([...pairs].sort())
       for (const { a, b, anchors } of map.edges) {
+        if (anchors.length !== 3) throw Error('Missing parallel crossing')
         graph[a - 1].add(b)
         graph[b - 1].add(a)
         for (let i = 0; i < anchors.length; i++) {
@@ -112,7 +129,13 @@ test('twelve-seat basins preserve each drilling template and usable straight rou
       expect(graph.every((g) => g.size >= 2)).toBe(true)
       expect(map.plots.every((p) => p.polygon.length >= 4)).toBe(true)
       for (const { label, polygon } of map.plots) {
-        for (const [dx, dy] of [[-36, -18], [37, -18], [-36, 24], [37, 24], [96, 3]]) {
+        for (const [dx, dy] of [
+          [-36, -18],
+          [37, -18],
+          [-36, 24],
+          [37, 24],
+          [96, 3],
+        ]) {
           if (!contains(polygon, [label[0] + dx, label[1] + dy])) throw Error('clipped marker')
         }
       }
@@ -134,3 +157,30 @@ test('twelve-seat basins preserve each drilling template and usable straight rou
     }
   }
 }, 20000)
+
+test('the eight-unit southern border of plot 9 takes three pipelines and excludes non-neighbours', () => {
+  const shape = { plotCount: 54, terrain: 0 }
+  const map = boardFor(shape)
+  const edge = map.edges.find((e) => e.a === 9 && e.b === 18)!
+  expect(Math.hypot(edge.from[0] - edge.to[0], edge.from[1] - edge.to[1])).toBeLessThan(9)
+  const field = {
+    ...shape,
+    seats: [
+      { id: 'origin', plots: [9] },
+      { id: 'other', plots: [18, 54] },
+    ],
+    strikes: map.sites
+      .filter((s) => s.plot === 9)
+      .slice(0, 6)
+      .map((s) => ({
+        siteId: s.id,
+        seatId: 'origin',
+        outcome: 'shallow' as const,
+        cost: 2000,
+        at: 1,
+      })),
+  }
+  const pipes = Array.from({ length: 3 }, (_, i) => ({ id: 'line' + i, from: 9, to: 18 }))
+  expect(canPipe({ ...field, pipes: [] }, 9, 54)).toBe(false)
+  for (let n = 0; n <= 3; n++) expect(canPipe({ ...field, pipes: pipes.slice(0, n) }, 9, 18)).toBe(n < 3)
+})

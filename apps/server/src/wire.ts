@@ -1,7 +1,7 @@
 import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
-import { bidStep, setupSchema } from '@king/config'
+import { fieldPlan, bidStep, setupSchema } from '@king/config'
 import { host, type Game } from '@king/engine'
 import { companyMarks, personalities, playerColours, type LedgerRow, type Snapshot } from '@king/protocol'
 
@@ -87,8 +87,9 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
     z.strictObject({ type: z.literal('remove'), seatId: z.uuid() }),
     z.strictObject({ type: z.literal('pause'), paused: z.boolean() }),
+    z.strictObject({ type: z.literal('pauseTimer'), paused: z.boolean() }),
     z.strictObject({ type: z.literal('buy'), plot }),
-    z.strictObject({ type: z.literal('drill'), siteId }),
+    z.strictObject({ type: z.literal('drill'), siteId, fast: z.literal(true).optional() }),
     z.strictObject({ type: z.literal('declare'), count: z.number().int().min(1).max(4) }),
     z.strictObject({ type: z.literal('pipe'), from: plot, to: plot }),
     z.strictObject({ type: z.literal('fire'), sites: z.array(siteId).min(1).max(3).refine(distinct) }),
@@ -104,6 +105,16 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('counter'), portfolio: z.literal(true).optional(), price }),
     z.strictObject({ type: z.literal('bid'), amount: price }),
     z.strictObject({ type: z.literal('maxBid'), amount: price }),
+    z.strictObject({ type: z.literal('borrow'), amount: price }),
+    z.strictObject({
+      type: z.literal('repay'),
+      lender: z.union([z.literal('bank'), z.uuid()]),
+      amount: price,
+    }),
+    z.strictObject({ type: z.literal('transfer'), recipient: z.uuid(), amount: price, loan: z.boolean() }),
+    z.strictObject({ type: z.literal('loanReply'), lender: z.uuid(), accept: z.boolean() }),
+    z.strictObject({ type: z.literal('withdrawLoan'), borrower: z.uuid() }),
+    z.strictObject({ type: z.literal('buyBack'), plot }),
     z.strictObject({ type: z.literal('gift'), recipient: z.uuid(), amount: price }),
     z.strictObject({ type: z.literal('refine'), plot }),
     z.strictObject({ type: z.literal('proposeRate'), from: plot, to: plot, price }),
@@ -141,6 +152,7 @@ export function snapshot(
   includeOdds = true,
 ): Snapshot {
   const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
+  const party = offer && (actor === offer.seller || actor === offer.buyer)
   const finished = phase === 'finished' && !game.hold
   return {
     // A viewer sees only the watch invitation, never the player join code.
@@ -151,13 +163,19 @@ export function snapshot(
     passPlay: game.passPlay,
     solo: game.solo,
     config: game.config,
-    plotCount: game.plotCount,
-    terrain: game.terrain,
+    ...(phase === 'lobby' && game.config
+      ? fieldPlan(game.config, Math.max(2, game.seats.length), game.lobbyTerrain)
+      : { plotCount: game.plotCount, terrain: game.terrain }),
     round: game.round,
+    turnInRound: game.turnInRound,
+    roundSize: game.roundSize,
     planUntil: game.planUntil,
     planPausedAt: game.planPausedAt,
     waivedTurn: game.waivedTurn,
     giftTurn: game.giftTurn,
+    loans: game.loans?.filter((l) => l.borrower === actor || l.lender === actor),
+    loanOffers: game.loanOffers?.filter((l) => l.borrower === actor || l.lender === actor),
+    recoveryRolls: game.recoveryRolls,
     endsAt: game.endsAt,
     modifiers: game.modifiers,
     surveys: game.privateSurveys?.[actor],
@@ -167,10 +185,18 @@ export function snapshot(
     inactivity: game.inactivity,
     idleDeadline: game.idleDeadline,
     idlePausedAt: game.idlePausedAt,
+    timerPausedBy: game.timerPausedBy,
+    salePending: game.salePending,
     skipping: game.skipping,
     activity: game.activity?.map((row) => ({
       ...row,
-      payments: row.payments.filter((p) => p.category !== 'bankruptcy' || publicCash || p.from === actor),
+      payments: row.payments.filter(
+        (p) =>
+          (p.category !== 'bankruptcy' && p.category !== 'bailout') ||
+          publicCash ||
+          p.from === actor ||
+          p.to === actor,
+      ),
     })),
     botSpeed: game.botSpeed,
     revision,
@@ -189,7 +215,11 @@ export function snapshot(
     plants: game.plants,
     debt: game.debt,
     auction: game.auction,
-    offer: offer && (actor === offer.seller || actor === offer.buyer) ? offer : null,
+    tradeNotice:
+      offer && (actor === host || party)
+        ? { from: offer.by, to: offer.by === offer.seller ? offer.buyer : offer.seller }
+        : undefined,
+    offer: party ? offer : null,
     ledger,
     report: finished ? game.report : null,
     seats: game.seats.map(
