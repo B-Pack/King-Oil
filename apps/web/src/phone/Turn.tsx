@@ -1,3 +1,4 @@
+import { DiscoveryChoice, PurchaseSurvey, SurveyReport } from './Survey'
 import { Settlement } from '../Settlement'
 import { RegionNotice } from '../RegionNotice'
 import { regionalDraw } from '@king/config'
@@ -71,11 +72,24 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
       : hold.kind === 'pipe'
         ? room.pipes.at(-1)
         : undefined
+  const discovery =
+    mine && hold.kind === 'card' && room.card?.event === 'discovery'
+      ? room.surveys?.find((s) => s.discoveryAt === hold.at)
+      : undefined
+  const choosing = mine && hold.freeSurvey
+  const statement = hold.kind === 'payment' && room.pipelineBills?.length
   const regional = regionalDraw(room)
   const canContinue = !awaitingDraw && !animation
   return (
     <section className="ph-section ph-hold">
-      {order ? (
+      {statement ? (
+        <Intro
+          label={'Turn ' + room.turn + ' · ' + (active?.company || active?.name)}
+          title="Pipeline payments"
+        >
+          <p>{hold.message}</p>
+        </Intro>
+      ) : order ? (
         <DrawOrder room={room} />
       ) : (
         <>
@@ -105,7 +119,11 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
               )}
             </>
           )}
-          {regional ? (
+          {choosing ? (
+            <DiscoveryChoice {...{ room, me, act, disabled }} />
+          ) : discovery ? (
+            <SurveyReport reading={discovery} />
+          ) : regional ? (
             <RegionNotice room={room} viewer={me} />
           ) : (
             <div role="status" className="ph-stack">
@@ -127,11 +145,12 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
         (mine ? (
           <button
             data-testid="continue"
-            className="ph-action"
+            className={choosing ? 'ph-link' : 'ph-action'}
             disabled={disabled}
             onClick={() => act({ type: 'continue' })}
           >
-            {hold.kind === 'fee' ? 'Acknowledge' : 'Continue'} <ChevronRight size={20} />
+            {choosing ? 'Skip free survey' : hold.kind === 'fee' ? 'Acknowledge' : 'Continue'}{' '}
+            <ChevronRight size={20} />
           </button>
         ) : active?.bot ? (
           <p>{room.paused ? 'Computer turn paused.' : 'The computer will continue automatically.'}</p>
@@ -374,7 +393,13 @@ export function Selector({
         title={buying ? 'Choose a property' : 'Drill plot ' + current}
       >
         {buying ? (
-          <p>{!choices.length ? 'No vacant properties remain.' : 'Tap a vacant plot to check its price.'}</p>
+          <p>
+            {!choices.length
+              ? 'No vacant properties remain.'
+              : optional && selected && room.config?.surveys
+                ? 'Use the arrows to compare vacant plots.'
+                : 'Tap a vacant plot to check its price.'}
+          </p>
         ) : available.length > 1 ? (
           <label className="ph-field">
             Drill on
@@ -444,6 +469,9 @@ export function Selector({
               <ChevronRight />
             </button>
           </div>
+          {optional && selected && room.config?.surveys && (
+            <PurchaseSurvey room={room} me={me} act={act} disabled={disabled} plot={selected.plot} />
+          )}
           {short && (
             <p className="ph-loss">You need {money(price - (me.cash ?? 0))} more to buy this plot.</p>
           )}

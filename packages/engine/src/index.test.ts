@@ -228,11 +228,11 @@ it('prices each source independently, debits before draw, idles and reactivates 
   expect(routes(f.game, { plot: 2, buyer: 'a' }).map((r) => r.amount)).toEqual([0, 0])
   f.game.phase = 'end'
   f.turn({ type: 'end' })
-  expect(f.game.seats[1].cash).toBe(63000)
+  expect(f.game.seats[1].cash).toBe(60000)
+  expect(f.game.pipelineBills?.map((bill) => bill.amount)).toEqual([9000, 3000])
   expect(() => f.turn({ type: 'draw' })).toThrow()
   f.ack()
-  expect(f.game.seats[1].cash).toBe(60000)
-  f.ack()
+  expect(f.game.pipelineBills).toBeUndefined()
   expect(f.game.phase).toBe('draw')
   expect(f.game.netPipes).toEqual({ a: 12000, b: -12000 })
   f.turn({ type: 'offer', buyer: 'a', seller: 'b', plot: 2, price: 500 })
@@ -492,13 +492,13 @@ it('settles every outstanding invoice before the penalty and separates incoming 
   strike(f.game, 5, 1)
   f.game.pipes.push({ id: 'other', from: 2, to: 5 })
   f.game.phase = 'end'
-  f.turn({ type: 'end' })
+  const settled = f.turn({ type: 'end' })
   expect(f.game.hold?.kind).toBe('payment')
-  expect(f.game.queue).toHaveLength(2)
+  expect(f.game.queue).toHaveLength(0)
+  expect(f.game.pipelineBills?.map((b) => b.fromPlot)).toEqual([1, 3, 6])
+  expect(settled.entries.filter((e) => e.amount < 0).map((e) => e.amount)).toEqual([-4000, -4000, -4000])
   const { entries } = f.timeout()
   expect(entries.filter((e) => e.amount < 0)).toMatchObject([
-    { turn: 2, participant: 'b', amount: -4000, fromPlot: 3 },
-    { turn: 2, participant: 'b', amount: -4000, fromPlot: 6 },
     { turn: 2, participant: 'b', amount: -10000, category: 'inactivity' },
     { participant: 'a', amount: -1000, fromPlot: 2 },
   ])
@@ -510,7 +510,7 @@ it('settles every outstanding invoice before the penalty and separates incoming 
     netPipes: { a: 11000, b: -11000 },
   })
   expect(f.game.activity?.slice(-2)).toMatchObject([
-    { turn: 2, seatId: 'b', payments: [{ amount: 4000 }, { amount: 4000 }, { amount: 10000 }] },
+    { turn: 2, seatId: 'b', payments: [{ amount: 10000 }] },
     { turn: 3, seatId: 'a', payments: [{ amount: 1000 }] },
   ])
 })
@@ -666,4 +666,34 @@ it.each([2, 3])('stops skipping immediately at bankruptcy with %i seats', (n) =>
   expect(f.game.phase).toBe(n === 2 ? 'finished' : 'auction')
   expect(f.game.skipping).toBeFalsy()
   expect(() => f.play('b', { type: 'skipBots' })).toThrow()
+})
+
+it('stops a statement at the first shortfall and preserves every frozen invoice through a sale', () => {
+  const f = table()
+  f.setup()
+  f.game.seats[0].plots.push(3, 6)
+  for (const from of [1, 3, 6]) {
+    strike(f.game, from, 4)
+    f.game.pipes.push({ id: String(from), from, to: 2 })
+  }
+  strike(f.game, 2, 4)
+  f.game.bank += f.game.seats[1].cash - 5000
+  f.game.seats[1].cash = 5000
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game.pipelineBills).toHaveLength(3)
+  expect(f.game.seats[1].cash).toBe(1000)
+  expect(f.game.debt?.fromPlot).toBe(3)
+  expect(f.game.queue[0].fromPlot).toBe(6)
+  f.turn({ type: 'offer', seller: 'b', buyer: 'a', price: 10000, plot: 2 })
+  f.play('a', { type: 'accept' })
+  f.ack()
+  expect(routes(f.game).every((r) => r.idle)).toBe(true)
+  const paid = f.turn({ type: 'pay' })
+  expect(paid.entries.filter((e) => e.amount < 0).map((e) => e.fromPlot)).toEqual([3, 6])
+  expect(f.game.seats[1].cash).toBe(3000)
+  expect(f.game.hold?.message).toContain('$12,000')
+  f.ack()
+  expect(f.game.pipelineBills).toBeUndefined()
+  expect(f.game.phase).toBe('draw')
 })

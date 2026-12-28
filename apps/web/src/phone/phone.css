@@ -1443,3 +1443,51 @@
   flex: none;
   font-size: 14px;
 }
+
+.ph-survey-offer,
+.ph-survey-report {
+  display: grid;
+  gap: 5px;
+}
+.ph-survey-offer .ph-secondary,
+.ph-survey-report strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.ph-survey-report {
+  padding: 10px 12px;
+  color: var(--ph-green);
+  background: #e6eed9;
+  border: 1px solid #a6b995;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.ph-survey-report strong {
+  font: 700 17px/1.1 var(--ph-display);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.ph-survey-report p {
+  margin: 0;
+}
+.ph-projection span {
+  display: block;
+}
+.ph-auction .ph-values small.ph-projection {
+  display: block;
+  color: #146039;
+  text-transform: none;
+  font: 700 13px/1.3 'DM Sans', sans-serif;
+  letter-spacing: normal;
+  padding: 1px 3px;
+}
+.ph-survey-offer label {
+  display: grid;
+  gap: 4px;
+}
+.ph-survey-offer select {
+  width: 100%;
+}

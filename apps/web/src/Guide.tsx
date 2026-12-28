@@ -142,13 +142,13 @@ function chapters(room: Snapshot | null) {
           '. For one, two or three parallel lines, collect ' +
           pipeRates.slice(1).map(cash).join(', ') +
           ' respectively per well on the destination. Count each originating property separately.',
-        'Start-of-turn payments are due from the destination owner to the source owner. Common ownership makes the line idle and worth $0 in payments. It reactivates if ownership separates. A retained idle line still scores.',
+        'At the start of a turn, one statement lists all pipeline payments from the destination owner to the source owners. Bills settle in order until one exceeds available cash. Review the remaining bills before selling land. Common ownership makes the line idle and worth $0 in payments. It reactivates if ownership separates. A retained idle line still scores.',
       ],
     },
     {
       title: 'Sales and bankruptcy',
       text: [
-        'During your turn, send a private offer to buy or sell a property. Include the wells, caps and pipelines. Use $500 increments. The other party can counter, accept or decline.',
+        'During a bankruptcy auction, green figures show your total pipeline receipts and bills if you win, along with each change in income or cost. A higher bill means more money owed. During your turn, send a private offer to buy or sell a property. Include the wells, caps and pipelines. Use $500 increments. The other party can counter, accept or decline.',
         'If a bill exceeds your cash, sell land to raise funds. You still owe the bill. If you cannot pay, declare bankruptcy. Creditors receive nothing for the unpaid bill.',
         ...(c.finance
           ? [
@@ -212,7 +212,7 @@ function chapters(room: Snapshot | null) {
     )
   if (events.length)
     current[4].text.push(
-      'Events marked Draw again take effect immediately. Press Continue, pay any outstanding bill and draw another Wildcat on this turn. Only Pipeline inspection ends the chain.',
+      'Resolve events marked Draw again before your next card. Press Continue, pay any outstanding bill and draw another Wildcat on this turn. Only Pipeline inspection ends the chain.',
       ...events,
     )
   current[7].text.unshift(

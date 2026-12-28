@@ -427,6 +427,7 @@ export class Store {
       const payload =
         command.action.type === 'maxBid' ||
         command.action.type === 'transfer' ||
+        command.action.type === 'freeSurvey' ||
         command.action.type === 'configure'
           ? digest(JSON.stringify(command.action))
           : JSON.stringify(command.action)

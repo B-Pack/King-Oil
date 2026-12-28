@@ -79,6 +79,7 @@ export interface Hold {
   plot?: number
   fromPlot?: number
   sites?: string[]
+  freeSurvey?: boolean
 }
 export interface Auction {
   bidder?: string
@@ -264,6 +265,7 @@ export interface Snapshot {
   contracts?: { from: number; to: number; count: number }[]
   plants?: number[]
   pipes: Pipe[]
+  pipelineBills?: Debt[]
   debt: Debt | null
   auction: Auction | null
   // Host sees only the two names, never terms, plots or price.
@@ -288,6 +290,7 @@ export type Action =
   | { type: 'proposeRate'; from: number; to: number; price: number }
   | { type: 'counterRate'; price: number }
   | { type: 'acceptRate' }
+  | { type: 'freeSurvey'; plot: number }
   | { type: 'survey'; plot: number }
   | { type: 'takeSeat' }
   | { type: 'payFine' }

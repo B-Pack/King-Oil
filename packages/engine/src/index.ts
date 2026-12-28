@@ -17,6 +17,7 @@ import {
   noSiteFee,
   openSites,
   suspended,
+  surveyFields,
   owner,
   pipePrice,
   refineryPrice,
@@ -249,25 +250,23 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
   function settle(p: Player) {
     game.phase = 'draw'
-    const bill = game.queue.shift()
-    if (bill && charge(p, bill)) {
-      if (bill.category === 'interest') {
-        wait('payment', p.name + ' paid ' + money(bill.amount) + ' in bank interest.')
-        return
-      }
-      wait(
-        'payment',
-        p.name +
-          ' paid ' +
-          money(bill.amount) +
-          ' for pipelines from ' +
-          bill.fromPlot +
-          ' to ' +
-          bill.plot +
-          '.',
-        { plot: bill.plot!, fromPlot: bill.fromPlot },
-      )
+    if (game.queue[0]?.category === 'interest') {
+      const bill = game.queue.shift()!
+      if (charge(p, bill)) wait('payment', p.name + ' paid ' + money(bill.amount) + ' in bank interest.')
+      return
     }
+    // Keep the turn-entry terms for the statement even after a sale to cover debt.
+    // Stop at the first shortfall. Later invoices stay queued in their original order.
+    if (!game.queue.length && !game.pipelineBills) return
+    const bills = (game.pipelineBills ??= game.queue.slice())
+    while (game.queue.length) {
+      if (!charge(p, game.queue.shift()!)) return
+    }
+    const total = bills.reduce((sum, bill) => sum + bill.amount, 0)
+    wait('payment', p.name + ' paid ' + money(total) + ' in pipeline charges.', {
+      plot: bills[0].plot!,
+      fromPlot: bills[0].fromPlot,
+    })
   }
   function begin(p: Player) {
     // A final lot or a timeout can complete a target without another
@@ -463,6 +462,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         if (!game.debt && !game.remaining) afterDrills()
         break
       case 'payment':
+        delete game.pipelineBills
         settle(p)
         break
       case 'fee':
@@ -496,6 +496,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     if (game.contracts)
       game.contracts = game.contracts.filter((c) => !p.plots.includes(c.from) && !p.plots.includes(c.to))
     p.eliminated = true
+    delete game.pipelineBills
     game.debt = null
     game.queue = []
     game.remaining = 0
@@ -533,6 +534,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
 
     // Pay committed bills first, including gross invoices still waiting for
     // confirmation. No drilling, trading or optional buying for an absent seat.
+    delete game.pipelineBills
     const bills = game.debt ? [game.debt, ...game.queue] : [...game.queue]
     if (game.phase === 'fine') bills.push(fee)
     if (penalty) bills.push({ amount: inactivityFee, category: 'inactivity', plot: null, to: bank })
@@ -656,6 +658,19 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
         'The rig is still drilling.',
       )
       settleDrill(activePlayer(game, game.active!))
+    } else if (hold && move.type === 'freeSurvey') {
+      const p = current()
+      check(
+        hold.kind === 'card' && hold.freeSurvey && game.card?.event === 'discovery',
+        'No free survey is available.',
+      )
+      check(
+        survey(game, p, ctx, move.plot, hold.at),
+        'Choose an unsurveyed holding or vacant plot with at least four open sites.',
+      )
+      delete hold.freeSurvey
+      hold.message = p.name + ' received a private survey.'
+      say(hold.message)
     } else if (hold) {
       check(move.type === 'continue', 'The active player must press Continue.')
       advance(current(), hold)
@@ -928,10 +943,14 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
                 : 'Fire! No producing wells to lose.',
             )
           } else if (card.kind === 'event') {
-            wait(
-              'card',
-              resolveEvent(game, p, card, ctx, charge, (due, category) => award(p, due, category)),
+            const message = resolveEvent(game, p, card, ctx, charge, (due, category) =>
+              award(p, due, category),
             )
+            if (card.event === 'discovery') {
+              const eligible = surveyFields(game, p.id, game.privateSurveys?.[p.id])
+              if (eligible.size) wait('card', message, { freeSurvey: true })
+              else wait('card', 'Geological discovery. No eligible plot. Draw again after Continue.')
+            } else wait('card', message)
           } else {
             const due = card.kind === 'depletion' ? card.rate : productionAward(game, p, card.rate, n)
             const detail =
@@ -1131,12 +1150,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
           game.debt = null
           if (due.category === 'interest')
             wait('payment', p.name + ' settled ' + money(due.amount) + ' in bank interest.')
-          else if (due.category === 'payment')
-            wait('payment', p.name + ' settled ' + money(due.amount) + ' in pipeline charges.', {
-              plot: due.plot!,
-              fromPlot: due.fromPlot,
-            })
-          else if (due.category === 'drill') {
+          else if (due.category === 'payment') {
+            // A pre-upgrade save may only have the outstanding bill and queue.
+            game.pipelineBills ??= [due, ...game.queue]
+            settle(p)
+          } else if (due.category === 'drill') {
             game.remaining = Math.min(game.remaining, openSites(game, actor).length)
             if (game.remaining) game.phase = 'drill'
             else afterDrills()

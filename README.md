@@ -1,4 +1,4 @@
-# King Oil · v0.6.10 local review
+# King Oil · v0.6.11 local review
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -8,6 +8,12 @@ Use **Game options** before creating a table or **Edit game settings** above the
 - The same server runs every mode. SQLite saves private state, disc positions, transactions and pending decisions. See the [configuration and inventory](docs/EXPANSION.md), [expanded rules](docs/EXPANDED_ENGINE.md), [balance tests](docs/BALANCE.md) and [status](DEVELOPMENT_STATUS.md).
 
 For v0.6.10, all expansion events except Pipeline inspection allow another draw after resolution. Enable **Loans, gifts and bankruptcy recovery** under **Game options → Gameplay** on an expanded table to try the proposed [credit rules](docs/EXPANDED_ENGINE.md#finance-and-recovery--experimental). Open **Bank** for transfers and borrowing.
+
+## Geological surveys
+
+Oil Tycoon enables surveys by default. In Sandbox, turn on **Experimental modules → Geological surveys**. A **Geological discovery** Wildcat lets you choose one eligible plot you own or one that's still for sale. Select **Survey plot … free** to see the private result, then press **Continue**. You draw again even if you skip or no plot qualifies. A survey leaves vacant land available to everyone.
+
+During an optional land purchase, select a vacant plot and choose **Survey plot** to get a private reading before deciding whether to buy. The default fee is $2,500. You can also order a survey from **Properties** during your regular turn. Check **Properties → Private surveys** to reread reports. Each company gets one reading per plot, including free discoveries. You need at least four open sites. A stronger signal can still lead to dry holes, and a weaker one can still hide oil.
 
 ## Pipeline agreements and regional refineries
 

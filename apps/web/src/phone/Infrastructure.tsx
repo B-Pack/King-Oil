@@ -1,3 +1,4 @@
+import { refineryForecast } from './forecast'
 import { Refinery } from '../board/Refinery'
 import { useState } from 'react'
 import {
@@ -7,9 +8,7 @@ import {
   refineryIncome,
   refineryReach,
   refiningBonus,
-  refinedPlots,
   routes,
-  wells,
   owner,
 } from '@king/config'
 import { type Controls, money, tradingPhase } from './shared'
@@ -118,12 +117,7 @@ export function Infrastructure(props: Controls) {
     ? me.plots.filter((id) => !room.plants?.includes(id) && refineryReach(room, id).length)
     : []
   const hub = sites.includes(selected) ? selected : sites[0]
-  const reach = hub ? refineryReach(room, hub) : []
-  const covered = refinedPlots(room)
-  const extra = reach.filter((id) => !covered.has(id))
-  const bonus = extra
-    .filter((id) => me.plots.includes(id))
-    .reduce((sum, id) => sum + wells(room, id) * refiningBonus, 0)
+  const { extra, bonus, draws, others } = refineryForecast(room, me.id, hub)
   return (
     <>
       {room.config?.agreements && (
@@ -184,6 +178,22 @@ export function Infrastructure(props: Controls) {
                 <br />
                 Your extra income · {money(bonus)} per royalty card
               </p>
+              <div className="ph-callout" data-testid="refinery-payback">
+                <b>
+                  {draws
+                    ? 'Break even in ' + draws + (draws === 1 ? ' royalty draw' : ' royalty draws')
+                    : 'No payback at current production'}
+                </b>
+                <p>
+                  Counts only your newly covered producing wells at today’s output. Late in the game, consider
+                  how many royalty cards you might still draw.
+                </p>
+                {others.map(({ seat, bonus }) => (
+                  <p key={seat.id}>
+                    {seat.company || seat.name} also earns {money(bonus)} on each of their royalty draws.
+                  </p>
+                ))}
+              </div>
               <button
                 className="ph-secondary"
                 data-testid="refine"

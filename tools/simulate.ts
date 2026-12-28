@@ -288,7 +288,8 @@ export function simulate(
         continue
       }
       const id = game.hold ? game.active! : (game.auction?.bidder ?? game.active!)
-      const choice = game.hold
+      // Discovery is a private decision before the usual acknowledgement.
+      const choice = game.hold && !game.hold.freeSurvey
         ? { type: 'continue' as const }
         : decide(
             snapshot(game, { actor: id }, connected, [], 0, false),

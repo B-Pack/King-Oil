@@ -111,7 +111,7 @@ export const eventRegistry = [
   event(
     'discovery',
     'Geological discovery',
-    'Receive a free private regional indication on eligible land. No individual socket is identified.',
+    'Choose your own or vacant land for one free private survey. Requires four open sites.',
     0,
     '',
     'self',

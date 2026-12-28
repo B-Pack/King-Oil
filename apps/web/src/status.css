@@ -161,3 +161,41 @@
   from {box-shadow:inset 0 0 0 4px #bd5029}
   to {box-shadow:inset 0 0 0 0 transparent}
 }
+
+.ko-invoices {
+  text-align: left;
+  color: #163f33;
+  background: #f7efd4;
+  border: 1px solid #bdb691;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: 500 15px/1.35 'DM Sans', sans-serif;
+  width: 100%;
+}
+.ko-invoices header, .ko-invoices li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.ko-invoices header {
+  font: 700 21px/1.2 'Barlow Condensed', sans-serif;
+  padding-bottom: 6px;
+}
+.ko-invoices ul {
+  max-height: 41dvh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+}
+.ko-invoices li {
+  border-top: 1px solid #cfc9aa;
+  padding: 8px 0;
+}
+.ko-invoices li span:last-child {
+  text-align: right;
+}
+.ko-invoices li small {
+  display: block;
+  font-size: 13px;
+}

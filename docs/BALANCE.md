@@ -69,3 +69,9 @@ Repeated the ten-seed v0.6.5 team check with the new event rules and team-aware 
 ## v0.6.10 Wildcat and timing check
 
 `pnpm simulate events 3 .local/ev610` completed 36 six-company games in 12 scenarios. No stalls, rejected actions, invalid boards, deck errors or money conservation errors were recorded. The combined scenario averaged 148.67 turns over three seeds. This is a regression check only. Finance is optional and the simulations do not model borrowing. Use a larger sample before changing event frequencies or prices.
+
+### v0.6.11 discovery and settlement check
+
+The headless runner now gives a pending Geological discovery to the normal computer decision function. The computer prefers one of its eligible properties and otherwise surveys eligible vacant land. Pipeline invoices remain separate ledger entries even though one acknowledgement covers the whole statement. These changes can alter random draws and action counts relative to earlier simulations.
+
+`pnpm simulate events 3 .local/add22-discovery` completed 36 games across 12 six-company scenarios with no stalls, rejected actions, invalid boards, money discrepancies or deck errors. This small run checks execution only. It does not revise the historical balancing recommendations above.

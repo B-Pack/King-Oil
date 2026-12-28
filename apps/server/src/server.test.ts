@@ -652,13 +652,17 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
     count: 2,
     wells: 3,
   }
-  expect(payer.room.ledger[0]).toMatchObject({
+  expect(payer.room.pipelineBills).toMatchObject([
+    { amount: 9000, fromPlot: 1 },
+    { amount: 3000, fromPlot: 3 },
+  ])
+  expect(payer.room.ledger[1]).toMatchObject({
     ...first,
     counterparty: a.seatId,
     amount: -9000,
     balance: 63000,
   })
-  expect(firstBill.ledger[0]).toMatchObject({
+  expect(firstBill.ledger[1]).toMatchObject({
     ...first,
     counterparty: b.seatId,
     amount: 9000,
@@ -674,7 +678,9 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
   const phone = await enter({ type: 'resume', code, token: b.token })
   const owner = await enter({ type: 'resume', code, token: a.token })
   expect(await phone.command('advance', revision, action)).toEqual(receipt)
-  expect(phone.room.hold).toMatchObject({ kind: 'payment', fromPlot: 3, plot: 2 })
+  expect(phone.room.hold).toBeNull()
+  expect(phone.room.pipelineBills).toBeUndefined()
+  expect(phone.room.ledger.filter((e) => e.category === 'payment')).toHaveLength(2)
   const second = { category: 'payment', turn: 2, plot: 2, fromPlot: 3, rate: 1000, count: 1, wells: 3 }
   expect(phone.room.ledger[0]).toMatchObject({
     ...second,
@@ -688,7 +694,7 @@ it('recovers separate pipeline invoices after lost connections and stops chargin
     amount: 3000,
     balance: 30000,
   })
-  expect((await move(phone, action)).phase).toBe('draw')
+  expect(phone.room.phase).toBe('draw')
   await move(phone, { type: 'offer', buyer: a.seatId!, seller: b.seatId!, plot: 2, price: 500 })
   const sold = await move(owner, { type: 'accept' })
   expect(routes(sold).map((r) => [r.idle, r.amount])).toEqual([

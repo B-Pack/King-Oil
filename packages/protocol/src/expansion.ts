@@ -77,6 +77,9 @@ export interface Modifier {
   seatId?: string
 }
 export interface Survey {
+  /** Only on the recipient's private report. Legacy reports lack provenance. */
+  discoveryAt?: number
+  price?: number
   plot: number
   message: string
 }
