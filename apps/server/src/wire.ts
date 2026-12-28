@@ -121,6 +121,7 @@ export const command = z.strictObject({
     z.strictObject({ type: z.literal('proposeRate'), from: plot, to: plot, price }),
     z.strictObject({ type: z.literal('counterRate'), price }),
     z.strictObject({ type: z.literal('acceptRate') }),
+    z.strictObject({ type: z.literal('freeSurvey'), plot }),
     z.strictObject({ type: z.literal('survey'), plot }),
     z.strictObject({
       type: z.enum([
@@ -224,6 +225,7 @@ export function snapshot(
     pipes: game.pipes,
     contracts: game.contracts,
     plants: game.plants,
+    pipelineBills: game.pipelineBills,
     debt: game.debt,
     auction: game.auction,
     tradeNotice:

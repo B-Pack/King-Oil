@@ -111,7 +111,7 @@ export const eventRegistry = [
   event(
     'discovery',
     'Geological discovery',
-    'Get a free private survey of your first unsurveyed property with at least four open sites.',
+    'Choose your own or vacant land for one free private survey. Requires four open sites.',
     0,
     '',
     'self',

@@ -1,4 +1,4 @@
-import { PurchaseSurvey, SurveyReport } from './Survey'
+import { DiscoveryChoice, PurchaseSurvey, SurveyReport } from './Survey'
 import { Settlement } from '../Settlement'
 import { RegionNotice } from '../RegionNotice'
 import { regionalDraw } from '@king/config'
@@ -76,11 +76,20 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
     mine && hold.kind === 'card' && room.card?.event === 'discovery'
       ? room.surveys?.find((s) => s.discoveryAt === hold.at)
       : undefined
+  const choosing = mine && hold.freeSurvey
+  const statement = hold.kind === 'payment' && room.pipelineBills?.length
   const regional = regionalDraw(room)
   const canContinue = !awaitingDraw && !animation
   return (
     <section className="ph-section ph-hold">
-      {order ? (
+      {statement ? (
+        <Intro
+          label={'Turn ' + room.turn + ' · ' + (active?.company || active?.name)}
+          title="Pipeline payments"
+        >
+          <p>{hold.message}</p>
+        </Intro>
+      ) : order ? (
         <DrawOrder room={room} />
       ) : (
         <>
@@ -110,7 +119,9 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
               )}
             </>
           )}
-          {discovery ? (
+          {choosing ? (
+            <DiscoveryChoice {...{ room, me, act, disabled }} />
+          ) : discovery ? (
             <SurveyReport reading={discovery} />
           ) : regional ? (
             <RegionNotice room={room} viewer={me} />
@@ -134,11 +145,12 @@ export function Intermission({ room, me, act, disabled, awaitingDraw, animation 
         (mine ? (
           <button
             data-testid="continue"
-            className="ph-action"
+            className={choosing ? 'ph-link' : 'ph-action'}
             disabled={disabled}
             onClick={() => act({ type: 'continue' })}
           >
-            {hold.kind === 'fee' ? 'Acknowledge' : 'Continue'} <ChevronRight size={20} />
+            {choosing ? 'Skip free survey' : hold.kind === 'fee' ? 'Acknowledge' : 'Continue'}{' '}
+            <ChevronRight size={20} />
           </button>
         ) : active?.bot ? (
           <p>{room.paused ? 'Computer turn paused.' : 'The computer will continue automatically.'}</p>

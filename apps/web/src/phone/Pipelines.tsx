@@ -1,4 +1,4 @@
-import { lineForecast } from './forecast'
+import { lineForecast, pipelineTotals } from './forecast'
 import { Infrastructure } from './Infrastructure'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -44,9 +44,16 @@ export function FlowSummary({
   me,
   transfer,
 }: Panel & { transfer?: { plot: number; plots?: number[]; buyer: string } }) {
-  const lines = routes(room, transfer).filter((r) => r.source === me.id || r.target === me.id)
-  const income = lines.reduce((sum, r) => sum + (r.source === me.id ? r.amount : 0), 0)
-  const expenses = lines.reduce((sum, r) => sum + (r.target === me.id ? r.amount : 0), 0)
+  const { lines, income, expenses } = pipelineTotals(room, me.id, transfer)
+  const current = transfer && room.phase === 'auction' ? pipelineTotals(room, me.id) : undefined
+  function projection(after: number, before: number, label: 'income' | 'cost') {
+    return (
+      <small className="ph-projection">
+        If won {money(after)}
+        <span>{after === before ? 'No change' : signed(after - before) + ' ' + label}</span>
+      </small>
+    )
+  }
   const idle = lines.filter((r) => r.idle)
   const newlyIdle = transfer ? idle.filter((r) => r.from === transfer.plot || r.to === transfer.plot) : []
   return (
@@ -54,11 +61,13 @@ export function FlowSummary({
       <div className="ph-values">
         <div>
           <small>To receive</small>
-          <b>{money(income)}</b>
+          <b>{money(current?.income ?? income)}</b>
+          {current && projection(income, current.income, 'income')}
         </div>
         <div>
           <small>To pay</small>
-          <b>{money(expenses)}</b>
+          <b>{money(current?.expenses ?? expenses)}</b>
+          {current && projection(expenses, current.expenses, 'cost')}
         </div>
       </div>
       {!!newlyIdle.length && (
@@ -115,15 +124,32 @@ export function LinePreview({ room, me, from, to }: Panel & { from: number; to: 
   return (
     <div className="ko-forecast" data-testid="line-preview">
       <b>After building · all your routes</b>
-      <div>Receive {money(income)} · Pay {money(bills)} · Net {signed(income-bills)}</div>
+      <div>
+        Receive {money(income)} · Pay {money(bills)} · Net {signed(income - bills)}
+      </div>
       <small>Per cycle at current production. Each company pays on its own turn.</small>
       {old?.contracted && <strong>Adding a line cancels the current rate agreement.</strong>}
-      {unused > 0 && <label>What if plot {to} adds {added} producing {added === 1 ? 'well' : 'wells'}?
-        <input type="range" min={0} max={unused} step={1} value={added}
-          aria-label="Extra producing wells" onChange={e => setExtra(Number(e.target.value))} />
-      </label>}
+      {unused > 0 && (
+        <label>
+          What if plot {to} adds {added} producing {added === 1 ? 'well' : 'wells'}?
+          <input
+            type="range"
+            min={0}
+            max={unused}
+            step={1}
+            value={added}
+            aria-label="Extra producing wells"
+            onChange={(e) => setExtra(Number(e.target.value))}
+          />
+        </label>
+      )}
       <div data-testid="line-impact">Extra per payment · {signed(projected)}</div>
-      <small>{projected > 0 ? Math.ceil(pipePrice / projected) + ' payments to recover ' + money(pipePrice) : 'No payback at this production level'}. Estimate only.</small>
+      <small>
+        {projected > 0
+          ? Math.ceil(pipePrice / projected) + ' payments to recover ' + money(pipePrice)
+          : 'No payback at this production level'}
+        . Estimate only.
+      </small>
     </div>
   )
 }

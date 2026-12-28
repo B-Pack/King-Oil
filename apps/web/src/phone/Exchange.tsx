@@ -1,5 +1,5 @@
 import { Finance } from './Finance'
-import { Lots } from '../Settlement'
+import { Lots, PipelineStatement } from '../Settlement'
 import { RateReply } from './Infrastructure'
 import { Survey } from './Survey'
 import { useRef, useState } from 'react'
@@ -364,6 +364,7 @@ export function Debt(props: Controls) {
           </small>
         )}
       </Intro>
+      {debt.category === 'payment' && <PipelineStatement room={room} />}
       {shortage <= 0 ? (
         <button
           className="ph-action"
@@ -519,16 +520,16 @@ export function Auction({ room, me, act, disabled, now }: Table) {
           </button>
         </details>
       )}
-      <FieldMap room={room} target={{ plot }} />
       {!me.eliminated &&
         (room.pipes.length ? (
-          <div className="ph-stack">
-            <b>Your pipelines if you win</b>
+          <div className="ph-stack" data-testid="auction-pipelines">
+            <b>Pipeline totals · now vs. winning plot {plot}</b>
             <FlowSummary room={room} me={me} transfer={{ plot, buyer: me.id }} />
           </div>
         ) : (
           <small>No pipeline commitments on this lot</small>
         ))}
+      <FieldMap room={room} target={{ plot }} />
       <div className="ph-sticky">
         <small>{status}</small>
         {!me.eliminated && (

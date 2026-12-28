@@ -123,7 +123,7 @@ const eventAdvice = {
   grant: 'The subsidy goes into cash immediately. You can keep it for a later drill or bill.',
   technology:
     'Only the next drill uses the discount. A second technology card refreshes it. Unused savings do not turn into cash.',
-  discovery: 'Revisit your private readings in Properties. A weak signal can still hide oil.',
+  discovery: 'A free survey never reserves vacant land. Review saved readings in Properties.',
   rebate:
     'Check the bank reserve before counting on the full rebate. An unpaid balance counts at scoring but cannot pay bills.',
   shortage: 'Check the region of each producing well. Only wells there earn extra production royalties.',
@@ -181,7 +181,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
         money(c.surveyPrice) +
         ' and leaves the purchase up to you. Opening picks and auctions do not allow surveys. You need at least four open sites outside any drilling suspension. Each company gets one report per plot.' +
         (cards.some((card) => card.event === 'discovery')
-          ? ' A free Geological discovery counts toward this limit.'
+          ? ' On Geological discovery, choose your own or vacant land for free, or skip. This counts toward the same report limit. Draw again either way.'
           : '') +
         ' Only your company sees the report. A stronger signal suggests more oil across the plot, but a dry hole is still possible. A weaker signal can still hide oil. Neither reveals a site or depth.',
       'A survey can help you compare plots. Save enough cash to buy the land afterward.',
@@ -210,8 +210,12 @@ export function lessons(room: Snapshot | null): Lesson[] {
         money(refineryPrice) +
         ' on a connected plot. The hub and direct neighbours in the same 18-plot region earn ' +
         money(refiningBonus) +
-        ' extra per producing well on royalty draws. Idle lines count, bonuses never stack and a disconnected plant goes dormant. It follows the land and has no separate scoring value.',
-      'Check the owners of neighbouring wells. A competitor may benefit from your refinery too.',
+        ' extra per producing well on royalty draws. Idle lines count, bonuses never stack and a disconnected plant goes dormant. It follows the land and has no separate scoring value. Parallel lines to one plot add no extra coverage. At current rates, two newly covered wells of your own recover the cost after ' +
+        Math.ceil(refineryPrice / (2 * refiningBonus)) +
+        ' royalty draws, while ten need only ' +
+        Math.ceil(refineryPrice / (10 * refiningBonus)) +
+        '. Each company collects only on its own royalty draws. Pipeline bills do not increase.',
+      'Late in the game, compare the break-even draw count with the royalty cards you expect to draw. Competitors keep the bonus on their own wells.',
     )
   if (c.portfolios)
     add(
@@ -549,7 +553,9 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       6,
       'Auction',
       'Bid or pass before time runs out.',
-      'Review cash, producing wells and pipeline obligations. Passing lasts for this lot.',
+      room.pipes.length
+        ? 'Compare today’s receipts and bills with the green amounts if you win. Passing lasts for this lot.'
+        : 'Review your cash and the plot’s wells. Passing lasts for this lot.',
       'bid',
       true,
     )
@@ -574,12 +580,12 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
         'royalty',
         5,
         'Pipeline bill',
-        'This payment is already settled.',
-        'Each connected group charges separately before the draw.',
+        'Review the settled routes, then continue to your draw.',
+        'Each route keeps its own rate and ledger entry.',
         'continue',
       )
     if (h.kind === 'card' && room.card?.event) {
-      return lesson(room.card.event, 'continue')
+      return lesson(room.card.event, h.freeSurvey ? 'free-survey' : 'continue')
     }
     if (h.kind === 'drill' && room.strikes.at(-1)?.outcome !== 'dry')
       return make(

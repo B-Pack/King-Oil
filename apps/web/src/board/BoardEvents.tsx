@@ -407,7 +407,10 @@ export function BoardEvents({
         />
       ))}
       {bars.map((bar) => {
-        const paid = hold?.kind === 'payment' && bar.from === hold.fromPlot && bar.to === hold.plot
+        const paid =
+          hold?.kind === 'payment' &&
+          (room.pipelineBills?.some((bill) => bill.fromPlot === bar.from && bill.plot === bar.to) ??
+            (bar.from === hold.fromPlot && bar.to === hold.plot))
         return (
           <Pipeline
             key={bar.key}

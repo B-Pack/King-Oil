@@ -1,8 +1,51 @@
+import { useBoardSelection } from '../BoardSelection'
 import { useState } from 'react'
 import { surveyFields } from '@king/config'
 import { LockKeyhole, ScanLine } from 'lucide-react'
 import type { Survey as Reading } from '@king/protocol'
 import { type Controls, money, plotOf, tradingPhase } from './shared'
+
+export function DiscoveryChoice({ room, me, act, disabled }: Omit<Controls, 'navigate'>) {
+  const [choice, select] = useState<number>()
+  const fields = surveyFields(room, me.id, room.surveys)
+  const owned = me.plots.filter((id) => fields.has(id))
+  const vacant = [...fields.keys()].filter((id) => !me.plots.includes(id))
+  const plot = choice && fields.has(choice) ? choice : (owned[0] ?? vacant[0])
+  useBoardSelection(({ plot }) => {
+    if (disabled || !fields.has(plot)) return false
+    select(plot)
+    return true
+  })
+  if (!plot) return <p>No eligible plot. Continue to draw again.</p>
+  return (
+    <div className="ph-survey-offer">
+      <label>
+        Survey property
+        <select
+          data-testid="discovery-plot"
+          disabled={disabled}
+          value={plot}
+          onChange={(e) => select(Number(e.target.value))}
+        >
+          {[...owned, ...vacant].map((id) => (
+            <option key={id} value={id}>
+              Plot {id} · {me.plots.includes(id) ? 'Owned' : 'Vacant'} · {fields.get(id)!.length} open
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        data-testid="free-survey"
+        className="ph-action"
+        disabled={disabled}
+        onClick={() => act({ type: 'freeSurvey', plot })}
+      >
+        Survey plot {plot} free
+      </button>
+      <small>Only you see the reading. Vacant land stays for sale.</small>
+    </div>
+  )
+}
 
 export function SurveyReport({ reading }: { reading: Reading }) {
   const source =

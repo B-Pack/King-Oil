@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { presetConfig } from '@king/config'
 import type { Snapshot } from '@king/protocol'
-import { lineForecast } from './forecast'
+import { lineForecast, pipelineTotals, refineryForecast } from './forecast'
 import { effectLabels } from '../board/Regions'
 
 const config = presetConfig('sandbox')
@@ -51,7 +51,10 @@ it('compares additional line payments after a discount expires without changing 
   r.strikes.push({ siteId: '2-01', seatId: 'b', outcome: 'deep', at: 1, cost: 6000 })
   const original = structuredClone(r)
   expect(lineForecast(r, 'a', 1, 2, 0)).toMatchObject({
-    income: 3000, bills: 0, projected: 2500, old: { contracted: true },
+    income: 3000,
+    bills: 0,
+    projected: 2500,
+    old: { contracted: true },
   })
   expect(lineForecast(r, 'a', 1, 2, 1)?.projected).toBe(5000)
   expect(r).toEqual(original)
@@ -75,4 +78,47 @@ it('counts the current turn and hides expired or non-timed events', () => {
   ]
   expect(effectLabels(r)).toEqual(['R2 +25% · 2 turns left', 'Global −20% · Final turn'])
   expect(effectLabels({ ...r, turn: 4 })).toEqual([])
+})
+
+it('previews auction income, charges and idle lines from the bidder’s perspective', () => {
+  const r = room()
+  r.seats.push({ ...r.seats[1], id: 'c', plots: [3], eliminated: true })
+  for (const [from, to] of [
+    [1, 3],
+    [2, 3],
+    [3, 2],
+    [3, 2],
+  ])
+    r.pipes.push({ id: String(r.pipes.length), from, to })
+  for (const n of [2, 3])
+    r.strikes.push({ siteId: n + '-01', seatId: n === 2 ? 'b' : 'c', outcome: 'deep', at: 1, cost: 6000 })
+  const before = structuredClone(r)
+  expect(pipelineTotals(r, 'a')).toMatchObject({ income: 1000, expenses: 0 })
+  expect(pipelineTotals(r, 'a', { plot: 3, buyer: 'a' })).toMatchObject({ income: 3000, expenses: 1000 })
+  expect(r).toEqual(before)
+})
+
+it('counts newly served wells once and separates refinery payback from rival income', () => {
+  const r = room()
+  r.config = { ...presetConfig('tycoon'), refineries: true }
+  r.seats[0].plots.push(3)
+  for (const [from, to] of [
+    [1, 3],
+    [1, 3],
+    [2, 1],
+    [3, 4],
+  ])
+    r.pipes.push({ id: String(r.pipes.length), from, to })
+  for (const n of [1, 2, 3])
+    for (let i = 1; i <= 5; i++)
+      r.strikes.push({
+        siteId: n + '-0' + i,
+        seatId: n === 2 ? 'b' : 'a',
+        outcome: 'shallow',
+        at: 1,
+        cost: 2000,
+      })
+  expect(refineryForecast(r, 'a', 1)).toMatchObject({ bonus: 5000, draws: 3, others: [{ bonus: 2500 }] })
+  r.plants = [2]
+  expect(refineryForecast(r, 'a', 1)).toMatchObject({ bonus: 2500, draws: 6, others: [] })
 })

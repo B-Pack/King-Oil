@@ -694,6 +694,12 @@ it('waives the no-sites fee only when unused sites are under a regional moratori
 it('stores only one imprecise private survey per owned field and blocks ineligible targets before sampling', () => {
   const f = experiment('discovery')
   expect(f.drawEvent('discovery')).toEqual([])
+  expect(f.game.hold?.freeSurvey).toBe(true)
+  expect(f.game.privateSurveys).toBeUndefined()
+  expect(() => f.play('blue', { type: 'freeSurvey', plot: 2 })).toThrow()
+  expect(() => f.act({ type: 'freeSurvey', plot: 2 })).toThrow()
+  expect(f.act({ type: 'freeSurvey', plot: 1 })).toEqual([])
+  expect(() => f.act({ type: 'freeSurvey', plot: 3 })).toThrow()
   expect(f.game.privateSurveys?.red[0].discoveryAt).toBe(f.game.hold?.at)
   f.ack()
   expect(f.game.privateSurveys?.red).toMatchObject([{ plot: 1 }])
@@ -1189,15 +1195,22 @@ it('recovers with a bailout or a single legal vacant purchase', () => {
 
 it('skips previously surveyed holdings and redraws without spending when none qualify', () => {
   const f = experiment('discovery')
-  f.game.seats[0].plots.push(3)
+  f.game.closed = boardFor(f.game)
+    .plots.filter((p) => p.id > 3)
+    .map((p) => p.id)
   f.act({ type: 'survey', plot: 1 })
   const cash = f.game.seats[0].cash
   f.drawEvent('discovery')
+  expect(() => f.act({ type: 'freeSurvey', plot: 1 })).toThrow()
+  expect(() => f.act({ type: 'freeSurvey', plot: 4 })).toThrow()
+  f.reload()
+  expect(f.act({ type: 'freeSurvey', plot: 3 })).toEqual([])
+  expect(owner(f.game, 3)).toBeUndefined()
   expect(f.game.privateSurveys?.red.map((s) => s.plot)).toEqual([1, 3])
   f.ack()
   f.ctx.at += 1
   f.drawEvent('discovery')
-  expect(f.game.hold?.message).toContain('No eligible holding')
+  expect(f.game.hold?.message).toContain('No eligible plot')
   expect(f.game.privateSurveys?.red).toHaveLength(2)
   expect(f.game.privateSurveys?.red.some((s) => s.discoveryAt === f.game.hold?.at)).toBe(false)
   f.ack()

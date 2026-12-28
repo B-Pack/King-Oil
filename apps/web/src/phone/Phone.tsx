@@ -154,7 +154,10 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
       if (!room.solo || !playing) return
     } else if (action.type === 'skipBots') {
       if (!live || !active?.bot || room.skipping || room.auction || room.offer) return
-    } else if (!live || (room.hold && (action.type !== 'continue' || !mine || animation))) return
+    } else {
+      const choosing = room.hold?.freeSurvey && action.type === 'freeSurvey'
+      if (!live || (room.hold && (!mine || animation || (action.type !== 'continue' && !choosing)))) return
+    }
     setPending(true)
     try {
       await send(action)
