@@ -1,5 +1,13 @@
 # Development status
 
+## v0.7.1 · Offer controls and private history
+
+Based on main at 1cdb9be after PR #23. The host can set a 15–120 second reply budget and a 1–4 round limit per recipient. The v0.7.0 defaults remain 45 seconds and one approach per round with two further rounds between approaches by the same computer. Classic and ordinary player trades keep their prior behaviour.
+
+Each player can switch off future approaches from computers under **Settings → Receive computer offers**. It follows the seat through reconnects, keeps the current offer intact and leaves other players’ turns and deadlines alone. **History → Computer offers** displays the last eight closed proposals for that player. The price sequence appears during counters. Older open offers show only the known steps. See [rules](docs/EXPANDED_ENGINE.md#computer-offers) and [privacy](docs/ARCHITECTURE.md#v071-private-offer-preferences-and-history).
+
+Local verification passed lint, strict TypeScript, 284 unit and integration tests, production web build, disc simulation, unchanged map calibration and Compose validation. All 28 Playwright cases passed, including phone and desktop negotiations, saved presets, multiple controllers and reconnects. All 400 [twelve-seat simulations](docs/BALANCE.md#v071-offer-pacing) finished with no stalls or money discrepancies. Next, review offer frequency and reply times on a large human table. Check GitHub CI before merging. Leave tagging and deployment to the existing release workflows.
+
 ## v0.7.0 · Computer negotiations and release numbers
 
 Resumed `v0.7.0-negotiators` from 96eb45a and merged main at 673459a after PR #22. Settings shows the loaded frontend and live server independently. The game remains usable during a version check. If they differ or the server version is unavailable, retry from Settings.
