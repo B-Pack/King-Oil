@@ -38,3 +38,15 @@ it('applies the configured timeouts rather than sending decisions after the dead
   )
   expect(row).toMatchObject({ stalled: 0, rejected: 0, reason: 'rounds', turns: 4 })
 })
+
+it('runs mixed tables through real negotiations and declines offers when a reply arrives too late', () => {
+  const mixed = scenarios('negotiators')
+  expect(mixed.map((s) => s.players)).toEqual([2, 6, 12])
+  const active = simulate(mixed[0], 2)
+  expect(active.deals).toBeGreaterThan(0)
+  const late = simulate({ ...mixed[0], seconds: 50 }, 2)
+  expect(late.expiredOffers).toBeGreaterThan(0)
+  expect(late.deals).toBe(0)
+  for (const result of [active, late])
+    expect(result).toMatchObject({ stalled: 0, rejected: 0, moneyErrors: 0, deckErrors: 0 })
+})

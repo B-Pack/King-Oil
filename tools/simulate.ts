@@ -141,6 +141,11 @@ export function simulate(
   const net = Array.from({ length: plan.plotCount }, () => 0)
   const counts = {
     actions: 0,
+    rescueOffers: 0,
+    landOffers: 0,
+    rateOffers: 0,
+    deals: 0,
+    expiredOffers: 0,
     lots: 0,
     cashMisses: 0,
     opportunities: 0,
@@ -168,7 +173,7 @@ export function simulate(
     if (playing) {
       ctx.at += seconds * 1000
       const bidDeadline = before.hold ? undefined : before.auction?.deadline
-      const limit = bidDeadline ?? before.idleDeadline
+      const limit = before.offer?.replyBy ?? bidDeadline ?? before.idleDeadline
       if (limit !== undefined && ctx.at >= limit) {
         ctx.at = limit
         move = bidDeadline !== undefined ? { type: 'expire' } : { type: 'timeout' }
@@ -188,6 +193,15 @@ export function simulate(
     if (!playing) {
       if (move.type === 'start' && deckKey(game.deck) !== cycle) counts.deckErrors++
       return
+    }
+    if (!before.offer && game.offer?.replyBy) {
+      if (game.offer.routeTo) counts.rateOffers++
+      else if (before.phase === 'debt') counts.rescueOffers++
+      else counts.landOffers++
+    }
+    if (before.offer?.replyBy && !game.offer) {
+      if (move.type === 'timeout') counts.expiredOffers++
+      if (move.type === 'accept' || move.type === 'acceptRate') counts.deals++
     }
     if (game.turn > before.turn) {
       firsts.first ??= game.active!
@@ -274,8 +288,21 @@ export function simulate(
     }
   }
   try {
-    for (const id of ids) {
-      step(id, { type: 'join', name: id, colour: id })
+    for (const [i, id] of ids.entries()) {
+      // Alternate real computer seats and scripted humans on mixed tables.
+      // Both consume filtered projections and act through the ordinary engine.
+      if (config.computerOffers && i % 2) {
+        ctx.newSeatId = () => id
+        step('host', { type: 'addBot', difficulty: seats[i].style === 'random' ? 'easy' : 'hard' })
+        continue
+      }
+      step(id, {
+        type: 'join',
+        name: id,
+        colour: config.computerOffers
+          ? playerColours.find((c) => !game.seats.some((s) => s.colour === c))!
+          : id,
+      })
       step(id, { type: 'ready', ready: true })
     }
     step(ids[0], { type: 'start' })
@@ -287,16 +314,24 @@ export function simulate(
         step('system', { type: 'timeout' })
         continue
       }
-      const id = game.hold ? game.active! : (game.auction?.bidder ?? game.active!)
+      const offer = game.offer
+      const id = offer
+        ? offer.by === offer.buyer
+          ? offer.seller
+          : offer.buyer
+        : game.hold
+          ? game.active!
+          : (game.auction?.bidder ?? game.active!)
       // Discovery is a private decision before the usual acknowledgement.
-      const choice = game.hold && !game.hold.freeSurvey
-        ? { type: 'continue' as const }
-        : decide(
-            snapshot(game, { actor: id }, connected, [], 0, false),
-            id,
-            seats.find((s) => s.id === id)!.style,
-            rnd,
-          )
+      const choice =
+        game.hold && !game.hold.freeSurvey
+          ? { type: 'continue' as const }
+          : decide(
+              snapshot(game, { actor: id }, connected, [], 0, false),
+              id,
+              seats.find((s) => s.id === id)!.style,
+              rnd,
+            )
       if (!choice) {
         error = 'Stalled at ' + game.phase
         break
@@ -372,6 +407,14 @@ export function scenarios(group: string): Scenario[] {
     return rates.map((purchasePercent, i) => experiment(12, { purchasePercent }, 'ABCD'[i]))
   if (group === 'spacious')
     return [experiment(12, { purchasePercent: Number(process.argv[5] ?? 30), density: 'spacious' }, 'E')]
+  if (group === 'negotiators')
+    return [2, 6, 12].map((n) =>
+      experiment(
+        n,
+        { ...presetConfig('sandbox'), maxPlayers: n, computerOffers: true, agreements: true },
+        'mixed-' + n,
+      ),
+    )
   if (group === 'events')
     return [...eventIds, 'surveyOnly', 'combined'].map((id) => {
       const config = presetConfig('tycoon')
