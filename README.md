@@ -9,6 +9,12 @@ Use **Game options** before creating a table or **Edit game settings** above the
 
 For v0.6.10, all expansion events except Pipeline inspection allow another draw after resolution. Enable **Loans, gifts and bankruptcy recovery** under **Game options → Gameplay** on an expanded table to try the proposed [credit rules](docs/EXPANDED_ENGINE.md#finance-and-recovery--experimental). Open **Bank** for transfers and borrowing.
 
+## Computer offers and version checks
+
+In Expanded, Oil Tycoon or Sandbox, open **Game options → Gameplay → Computer offers**. This optional rule lets computer opponents privately approach you about drilling land, a sale to pay a bill, or a discount if **Pipeline agreements** is enabled. You have 45 seconds for the whole negotiation. An accepted counteroffer is binding. Letting an offer expire leaves your property and money alone. See the [computer trading rules](docs/EXPANDED_ENGINE.md#computer-offers).
+
+Open **Settings** to compare the frontend loaded on your device with the live server. If the server cannot be reached or the versions differ, use **Check server again**. A refresh can wait until after your game.
+
 ## Geological surveys
 
 Oil Tycoon enables surveys by default. In Sandbox, turn on **Experimental modules → Geological surveys**. A **Geological discovery** Wildcat lets you choose one eligible plot you own or one that's still for sale. Select **Survey plot … free** to see the private result, then press **Continue**. You draw again even if you skip or no plot qualifies. A survey leaves vacant land available to everyone.

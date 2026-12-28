@@ -79,6 +79,16 @@ The server takes the plot list from the seller and shares the offer only with th
 
 Computers estimate printed land, productive wells, outgoing lines and net royalty changes from their own projected view. They preserve a cash reserve when buying and account for the no-site fee when selling.
 
+## Computer offers
+
+Enable **Computer offers** under **Gameplay** on an Expanded, Oil Tycoon or Sandbox table with computers. It defaults to off. Classic and earlier saves retain their existing trade responses. Computers initiate only with connected, solvent human opponents. A player can receive one approach per round. The same computer waits two further rounds before approaching them again. Each computer can open only one negotiation per turn. **Skip computers** suppresses new approaches while it runs.
+
+- **Buy drilling land.** After drilling and investment decisions, a computer low on sites can offer to buy a plot with three or more usable sites from an opponent with at least two plots. Aggressive companies start looking with four or fewer sites, conservative companies wait until they run out, and other companies start at two. The offer is capped at the computer’s valuation and available budget. Check which pipelines would change hands before selling.
+- **Sell to pay a bill.** A computer in debt can try to sell one plot before bankruptcy. It first considers cheaper holdings. The asking price is about 85% of printed land plus the scoring value of producing wells and outgoing lines, raised to cover the shortfall including outstanding pipeline bills. It skips offers above the asset value. Counters must cover the shortfall and about 70% of asset value. Prices use $500 steps. Private balances are unknown to the seller. If the deal fails and cash is still short, bankruptcy proceeds.
+- **Negotiate a pipeline discount.** With Pipeline agreements enabled, Medium and Hard computers may offer two bills’ worth of savings upfront for a lower rate. For three producing wells the $500 discount saves $1,500 per bill, so the offer is $3,000. Only active routes without a contract qualify. The ordinary ownership and line-count rules still apply.
+
+One 45-second window covers the whole exchange. A counter commits the sender if accepted. The computer can accept, decline or return a final price. A final offer can only be accepted or declined by the recipient. A table pause freezes the clock. Opening help, switching tabs, disconnecting or reloading does not renew it. Expiry cancels the offer with no payment, transfer or inactivity fine. The computer resumes its own turn. Player-initiated offers retain their existing timing.
+
 ## Pipeline statements and auction bids
 
 At turn start the destination owner sees a single statement of all positive pipeline bills, grouped by ordered pair of plots. Each row shows the recipient, route, number of lines, rate per well, producing wells and amount. Payments are automatic in route order. The first bill that exceeds cash stops settlement. Review paid, due and pending amounts before selling land. Paying the overdue bill resumes settlement. A sale cannot change bills already due this turn. Press Continue once on the settled statement. Optional bank interest remains a separate earlier payment.
