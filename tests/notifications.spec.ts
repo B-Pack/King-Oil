@@ -21,6 +21,7 @@ test('all seats fit on TV, offers reach both phones and a pipeline hint opens bu
         properties: 18,
         planning: true,
         refineries: true,
+        finance: true,
         assistance: 'standard',
       },
     },
@@ -117,6 +118,17 @@ test('all seats fit on TV, offers reach both phones and a pipeline hint opens bu
     await expect(b.getByTestId('drill-plot')).toHaveValue('2')
     await b.getByTestId('confirm-plan').tap()
     await expect(b.getByTestId('drill-plot')).toHaveValue('13')
+    await expect(b.getByTestId('cash')).toHaveText('$80,000')
+    await b.getByTestId('phone-bank').tap()
+    const finance = b.getByTestId('finance')
+    await finance.getByRole('spinbutton').fill('15000')
+    await expect(finance).toContainText('11% interest · $1,650')
+    await finance.getByTestId('borrow').tap()
+    await expect(b.getByTestId('cash')).toHaveText('$95,000')
+    await expect(finance).toContainText('Owed to Bank · $15,000')
+    if (process.env.CAPTURE_DIR)
+      await b.screenshot({ path: process.env.CAPTURE_DIR + '/finance-phone.png' })
+    await finance.getByRole('button', {name: 'Repay $15,000'}).tap()
     await expect(b.getByTestId('cash')).toHaveText('$80,000')
   } finally {
     await Promise.all(pages.map((p) => p.close()))
