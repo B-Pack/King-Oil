@@ -11,7 +11,7 @@ For v0.6.10, all expansion events except Pipeline inspection allow another draw 
 
 ## Geological surveys
 
-Oil Tycoon enables surveys by default. In Sandbox, turn on **Experimental modules → Geological surveys**. A **Geological discovery** Wildcat automatically surveys your first eligible holding for free. Read the result under the card, then press **Continue** and draw again, even when no property qualified.
+Oil Tycoon enables surveys by default. In Sandbox, turn on **Experimental modules → Geological surveys**. A **Geological discovery** Wildcat lets you choose one eligible plot you own or one that's still for sale. Select **Survey plot … free** to see the private result, then press **Continue**. You draw again even if you skip or no plot qualifies. A survey leaves vacant land available to everyone.
 
 During an optional land purchase, select a vacant plot and choose **Survey plot** to get a private reading before deciding whether to buy. The default fee is $2,500. You can also order a survey from **Properties** during your regular turn. Check **Properties → Private surveys** to reread reports. Each company gets one reading per plot, including free discoveries. You need at least four open sites. A stronger signal can still lead to dry holes, and a weaker one can still hide oil.
 

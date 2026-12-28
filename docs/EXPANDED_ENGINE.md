@@ -57,11 +57,11 @@ A circuit includes the current turn and one turn per other solvent company at dr
 | Improved drilling technology | Reduce the next drill bill, down to zero. The discount expires on that drill. |
 | Oil boom, oil market crash, regional oil shortage | With the market enabled, add the applicable percentage changes per property for one circuit. Apply them only to production royalties and round the total once to whole dollars. |
 | Drilling moratorium | Block affected sockets for one circuit. Waive the no-sites fee when the suspension alone prevents drilling. |
-| Geological discovery | With surveys enabled, give a free private signal for the first eligible holding. |
+| Geological discovery | With surveys enabled, choose one eligible owned or vacant plot for a free private signal. |
 
 Regional effects target the region of the drawer’s first remaining property, falling back to region one for a landless company. Each region contains up to 18 properties. Slashed circles mark suspended unused sites. When only those sites remain, production and any land purchase permission stand, drilling is skipped and there is no $10,000 no-site fine. An unused site elsewhere still requires drilling. A company that had no unused sites owes the ordinary fine. A fixed turn timeout skips optional buying and preserves the waiver. The separate inactivity penalty is unchanged.
 
-Geological discovery automatically surveys your first eligible owned property in acquisition order. The recipient sees the signal below the card and draws again after Continue. With no eligible holding the card still allows a redraw. A vacant plot never receives an automatic survey.
+Geological discovery lets the drawer pick one eligible property they own or one still for sale. Use the selector or tap the plot on the 3D board, then confirm the free survey. The signal appears privately below the card. A vacant plot stays available to everyone and buying still requires a purchase opportunity. Continue after the reading, skip the survey or continue when no plot qualifies. All three paths allow another draw on this turn.
 
 During an optional land purchase, the selected plot shows its previous reading or offers an eligible survey at the configured price. Payment and purchase are separate commands. The fee is spent even if the player declines the land. A player can review saved reports and order surveys in Properties. Opening picks, auctions, suspended drilling sites and outstanding mandatory payments are excluded.
 
@@ -79,6 +79,12 @@ The server takes the plot list from the seller and shares the offer only with th
 
 Computers estimate printed land, productive wells, outgoing lines and net royalty changes from their own projected view. They preserve a cash reserve when buying and account for the no-site fee when selling.
 
+## Pipeline statements and auction bids
+
+At turn start the destination owner sees a single statement of all positive pipeline bills, grouped by ordered pair of plots. Each row shows the recipient, route, number of lines, rate per well, producing wells and amount. Payments are automatic in route order. The first bill that exceeds cash stops settlement. Review paid, due and pending amounts before selling land. Paying the overdue bill resumes settlement. A sale cannot change bills already due this turn. Press Continue once on the settled statement. Optional bank interest remains a separate earlier payment.
+
+During a bankruptcy auction, compare current pipeline receipts and payments with the smaller green totals if you win. A positive change under **To pay** increases expenses. These are gross amounts at today's production. Receipts arrive on other companies’ turns and cannot fund your bid in advance. Acquiring both ends of a line idles it, and a change of owner ends any negotiated discount on that route.
+
 ## Pipeline agreements and regional refineries
 
 These independent Oil Tycoon and Sandbox options start off. Hosts can enable either or both. The following prices and effects are experimental. The original deck, pipeline eligibility, site costs and victory valuation remain unchanged.
@@ -94,6 +100,8 @@ For example, two wells on a single line normally cost $2,000 per bill. A $3,000 
 Spend $15,000 from **Pipelines** to build on a plot you own with a direct pipeline link in its region. Each consecutive set of 18 plots forms a region, with a possible partial final region. The refinery serves its hub and immediate same-region neighbours in either direction. Even an idle physical line qualifies. The refinery becomes dormant without a qualifying link.
 
 On a production royalty card, each served producing well owned by the drawing company earns an extra $500 from the finite bank after market adjustments. This includes competitors on their own draws. Overlapping coverage counts once. Fire, capped wells, depletion and event draws earn no refining bonus. The refinery follows its land through trades and auctions and disappears on permanent closure. It has no separate scoring value. The extra production payment never increases pipeline invoices.
+
+Late in a game, compare connected plots by **newly covered producing wells you own**. Two wells add $1,000 per production royalty draw and need 15 of your draws to recover $15,000. Ten add $5,000 and need three. A fourth would put you $5,000 ahead if production holds and the bank can pay. Parallel pipes to the same neighbour add no coverage. The preview excludes the cost of any extra lines, shows competitors’ benefits separately and assumes unchanged output. Consider how many royalty draws you might still get before the game ends.
 
 ## Teams and private round planning
 

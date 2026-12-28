@@ -120,6 +120,14 @@ The controller computes line forecasts from two calls to the public route calcul
 
 Only the recipient gets the report in the existing role-filtered surveys array. A new report carries either the paid price or the timestamp of the discovery hold. The active seat can match the current card on reload without placing its result in shared card data, activity or replay. Existing reports without those fields remain readable in Properties. The purchase selector uses the same public eligibility function and server command as Properties. Only the server samples the field. A purchase requires a separate confirmation.
 
+The discovery hold carries an optional `freeSurvey` flag. Only the active seat can redeem it once using a distinct command. The engine checks the selected plot against the same eligible fields as a paid survey and removes the flag on success. Continue skips any unclaimed survey. Legacy holds without the flag grant no additional report. Bots use their own projection, preferring an eligible holding and then vacant land.
+
+## v0.6.11 pipeline settlement and previews
+
+At turn entry the engine freezes the ordered route amounts. After any bank interest, it retains `pipelineBills` for the statement while draining the payment queue in a single transition. Each payment still has its own paired ledger entries. The first shortfall leaves a debt and the unpaid tail. Financing or selling assets cannot reprice the statement. Continue clears it after settlement. Earlier snapshots can resume from the current debt and queue. Timeouts settle only outstanding obligations.
+
+Auction previews call the shared `routes` calculation with and without the prospective transfer. Refinery forecasts subtract `refinedPlots` from the proposed hub’s `refineryReach` and count producing wells by owner. Both calculations use public data and issue no commands.
+
 ## v0.6.10 persistence
 
 The normal deadline scheduler now wakes at the earliest applicable auction, planning, drilling or turn deadline. A suspended turn deadline cannot fire. A private pending drill timestamp survives restart and is cleared atomically with the posting. A Continue that races only that same system debit may cross the single intervening revision. Other stale commands are still rejected. No browser can send a system settlement.
