@@ -102,7 +102,7 @@ export function TableStatus({ room, tv = false }: { room: Snapshot; tv?: boolean
           )
         })}
         {c?.planning && !room.passPlay && <p>Plan actions in Company. Each requires confirmation.</p>}
-        {c?.surveys && <p>Find private surveys in Properties.</p>}
+        {c?.surveys && <p>Check Properties for surveys or survey a plot before an optional purchase.</p>}
       </div>
     </details>
   )

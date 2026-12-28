@@ -137,3 +137,30 @@ it('plans one private plot choice alongside individual sites and checks ownershi
   me.plots.pop()
   expect(available(r, me, plan)).toBe(false)
 })
+
+it('offers the configured survey only for an eligible regular purchase and links to the active rule', () => {
+  const r = room()
+  r.config = { ...config, surveys: true, surveyPrice: 3400 }
+  const plot = { plot: 9 }
+  r.phase = 'land'
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  expect(hintFor(r, 'a', null)?.text).toMatch(/regular turns/)
+  r.phase = 'purchase'
+  const hint = hintFor(r, 'a', plot)!
+  expect(hint.control).toBe('survey-before-buy')
+  expect(hint.text).toContain('$3,400')
+  expect(lessons(r)[hint.page - 12].id).toBe('survey')
+  expect(hintFor(r, 'b', plot)).toBeUndefined()
+  r.surveys = [{ plot: 9, message: 'private signal' }]
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  expect(JSON.stringify(hintFor(r, 'a', plot))).not.toContain('private signal')
+  r.surveys = []
+  r.seats[0].cash = 3399
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  r.seats[0].cash = 50000
+  r.modifiers = [{ id: 'moratorium', region: 0, through: 6, value: 0 }]
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+  r.modifiers = []
+  r.config.surveys = false
+  expect(hintFor(r, 'a', plot)?.control).toBe('buy')
+})

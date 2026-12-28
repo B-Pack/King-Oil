@@ -121,6 +121,7 @@
 }
 .ph-controller:has([data-highlight='draw']) [data-testid='draw'],
 .ph-controller:has([data-highlight='buy']) [data-testid='buy'],
+.ph-controller:has([data-highlight='survey-before-buy']) [data-testid='survey-before-buy'],
 .ph-controller:has([data-highlight='drill']) [data-testid='drill'],
 .ph-controller:has([data-highlight='pipe']) [data-testid='pipe'],
 .ph-controller:has([data-highlight='continue']) [data-testid='continue'],

@@ -8,6 +8,7 @@ import {
   drillPrice,
   drawsAgain,
   landAvailable,
+  surveyFields,
   eventRegistry,
   gamePlan,
   noSiteFee,
@@ -122,8 +123,7 @@ const eventAdvice = {
   grant: 'The subsidy goes into cash immediately. You can keep it for a later drill or bill.',
   technology:
     'Only the next drill uses the discount. A second technology card refreshes it. Unused savings do not turn into cash.',
-  discovery:
-    'Look in Properties for a private reading. The first eligible owned plot needs four open sites and no earlier reading. A weak signal can still hide oil.',
+  discovery: 'Revisit your private readings in Properties. A weak signal can still hide oil.',
   rebate:
     'Check the bank reserve before counting on the full rebate. An unpaid balance counts at scoring but cannot pay bills.',
   shortage: 'Check the region of each producing well. Only wells there earn extra production royalties.',
@@ -177,10 +177,14 @@ export function lessons(room: Snapshot | null): Lesson[] {
     add(
       'survey',
       'Geological surveys',
-      'In Properties pay ' +
+      'On your regular turn, choose your own or vacant land in Properties, or select a vacant plot during an optional land purchase. A survey costs ' +
         money(c.surveyPrice) +
-        ' for an uncertain reading on your own or unowned land with at least four open sites. Each company can survey each plot once.',
-      'A reading covers the whole plot. It never identifies a particular drilling site.',
+        ' and leaves the purchase up to you. Opening picks and auctions do not allow surveys. You need at least four open sites outside any drilling suspension. Each company gets one report per plot.' +
+        (cards.some((card) => card.event === 'discovery')
+          ? ' A free Geological discovery counts toward this limit.'
+          : '') +
+        ' Only your company sees the report. A stronger signal suggests more oil across the plot, but a dry hole is still possible. A weaker signal can still hide oil. Neither reveals a site or depth.',
+      'A survey can help you compare plots. Save enough cash to buy the land afterward.',
     )
   if (c.market && cards.some((card) => ['boom', 'crash', 'shortage'].includes(card.event ?? '')))
     add(
@@ -321,7 +325,7 @@ export function guideData(room: Snapshot | null) {
       : '',
     c.finance ? 'Experimental loans, gifts and bankruptcy recovery in Bank.' : '',
     c.surveys
-      ? 'Survey your own or vacant land once with at least four open sites for ' +
+      ? 'On a regular turn, survey owned or vacant land once per plot with at least four open sites for ' +
         money(c.surveyPrice) +
         '. The private signal is uncertain and never identifies a socket.'
       : '',
@@ -621,6 +625,38 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
     const selected = target && boardFor(room).plots[target.plot - 1]
     const available = boardFor(room).plots.filter((p) => !room.closed.includes(p.id) && !owner(room, p.id))
     if (!available.length) return
+    if (room.phase === 'purchase' && room.config?.surveys) {
+      const price = room.config.surveyPrice
+      const eligible = surveyFields(room, id, room.surveys)
+      if (!selected && room.surveys?.some((s) => available.some((p) => p.id === s.plot))) {
+        const tip = lesson('survey')
+        if (tip)
+          return {
+            ...tip,
+            title: 'Compare plots',
+            text: 'Select a surveyed plot to see its private reading again at no charge.',
+            detail: 'A stronger signal still leaves a risk of dry holes.',
+          }
+      }
+      const canSurvey = selected
+        ? available.includes(selected) && eligible.has(selected.id)
+        : available.some((p) => eligible.has(p.id))
+      if (canSurvey && (me.cash ?? 0) >= price) {
+        const tip = lesson('survey', selected ? 'survey-before-buy' : undefined)
+        if (tip)
+          return {
+            ...tip,
+            title: 'Before you buy',
+            text: selected
+              ? 'Survey plot ' +
+                selected.id +
+                (price ? ' for ' + money(price) : ' for free') +
+                ' to check its oil potential.'
+              : 'You can survey eligible vacant plots before deciding.',
+            detail: 'A survey covers the whole plot. Oil is never guaranteed.',
+          }
+      }
+    }
     if (selected && available.includes(selected))
       return make(
         'price',
@@ -638,7 +674,9 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       'land',
       1,
       'Choose land',
-      room.phase === 'land' ? 'Choose an opening property.' : 'You may buy one available plot or skip.',
+      room.phase === 'land'
+        ? 'Choose an opening property.' + (room.config?.surveys ? ' Surveys unlock on regular turns.' : '')
+        : 'You may buy one available plot or skip.',
       'Each site adds $1,000 to the price. Check your remaining cash.',
       'buy',
       room.phase === 'land',
