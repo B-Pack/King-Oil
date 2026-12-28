@@ -75,6 +75,7 @@ export const command = z.strictObject({
   id: z.string().regex(/^[\w.:-]{1,96}$/),
   revision: z.number().int().nonnegative(),
   action: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('configure'), setup: setupSchema, publicCash: z.boolean() }),
     z.strictObject({ type: z.literal('options'), drilling: difficulty, inactivity: z.boolean() }),
     z.strictObject({ type: z.literal('addBot'), difficulty, personality: personality.optional() }),
     z.strictObject({
@@ -158,12 +159,18 @@ export function snapshot(
     // Keep the watch URL and session read-only. A separate invitation
     // may be displayed only while a new seat can be claimed.
     joinCode:
-      actor === viewer && phase === 'lobby' && !game.solo && !game.passPlay &&
-      game.seats.length < (game.config?.maxPlayers ?? 4) ? code : undefined,
+      actor === viewer &&
+      phase === 'lobby' &&
+      !game.solo &&
+      !game.passPlay &&
+      game.seats.length < (game.config?.maxPlayers ?? 4)
+        ? code
+        : undefined,
     code: actor === viewer ? watchCode! : code,
     viewer: actor === viewer || undefined,
     viewers,
     watchCode: actor === host ? watchCode : undefined,
+    canConfigure: (actor === host && phase === 'lobby' && !game.solo && !game.passPlay) || undefined,
     passPlay: game.passPlay,
     solo: game.solo,
     config: game.config,

@@ -6,6 +6,8 @@
 
 The engine validates setup at room creation, then computes the actual board, money supply and deck when 2–12 companies start. Players and computers share the seat limit. At least one seat must be human. Legacy games without a setup retain their four-seat limit and original deck.
 
+The host may revise setup until play starts. A capacity reduction cannot evict companies or leave an all-computer lobby with no space for a person. To change starting cash, the engine first returns any excess player cash, adjusts the provisional supply through an opening entry, then allocates any increases. Existing ledger history remains intact. Everyone sees the updated rules before confirming readiness again.
+
 The bank initially holds enough for the configured capacity. Joining, leaving and rejoining move the starting balance between the company and bank. On Start, the bank retires any excess capacity funding in a single opening entry. From then on, the bank and all company cash balances sum to the locked supply. Every transfer has two postings. An award larger than the bank pays only the remaining cash. The score includes the shortfall separately.
 
 Opening land selection precedes the first round. If the optional inactivity penalty bankrupts an opening buyer, settle the auction before resuming opening choices. Winning a lot counts as a holding for a company still waiting to choose. If everyone skips, the first seat in the draw order begins. A zero-reserve bank can receive opening land payments. If it remains empty after opening choices, score immediately.

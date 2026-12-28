@@ -496,6 +496,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
           2–{room.config?.maxPlayers ?? 4} players · {room.seats.length} joined
         </p>
       </Intro>
+      {!me.ready && room.events.length > 0 && <p role="status">{room.events.at(-1)}</p>}
       <TableSummary room={room} />
       <FieldMap room={room} target={null} />
       <div className="ph-roster">

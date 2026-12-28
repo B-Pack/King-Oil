@@ -1019,7 +1019,7 @@ test('two TVs, four touch controllers, spectator reconnect and synchronized anim
     await expect(view.getByTestId('share-tv')).toHaveCount(0)
     const invite = view.getByTestId('watch-join')
     const qr = invite.getByAltText('Scan to join')
-    await expect(qr).toBeInViewport({ratio:1})
+    await expect(qr).toBeInViewport({ ratio: 1 })
     await expect(invite.getByTestId('room-code')).toHaveText(room)
     const image = PNG.sync.read(Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64'))
     const decoded = jsQR(new Uint8ClampedArray(image.data), image.width, image.height)
@@ -1027,10 +1027,10 @@ test('two TVs, four touch controllers, spectator reconnect and synchronized anim
     const link = new URL(decoded!.data)
     expect(link.hash).toBe('#/join/' + room)
     expect(link.search).toBe('')
-    await capture(view,'watch-join')
-    await view.getByRole('button',{name:'Enlarge join QR code'}).click()
-    await expect(view.getByRole('dialog',{name:'Join the game'})).toBeVisible()
-    await capture(view,'watch-join-large')
+    await capture(view, 'watch-join')
+    await view.getByRole('button', { name: 'Enlarge join QR code' }).click()
+    await expect(view.getByRole('dialog', { name: 'Join the game' })).toBeVisible()
+    await capture(view, 'watch-join-large')
     const colours = ['red', 'blue', 'yellow', 'white']
     for (const [i, p] of players.entries()) {
       await p.goto(origin + link.pathname + link.hash)

@@ -1,3 +1,4 @@
+import { presetConfig } from '@king/config'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -106,20 +107,106 @@ async function enter(request: Access, login?: string) {
   }
 }
 
-it('updates the watch TV invitation on capacity changes and stops showing it on a partial start', async () => {
-  const tv = await enter({type:'create', publicCash:false})
+it('reconfigures a live lobby atomically and keeps the host seed and settings private', async () => {
+  const tv = await enter({ type: 'create', publicCash: true })
   const { code, watchCode } = tv.initial
-  const watch = {type:'watch',code:watchCode!} as const
+  const watch = await enter({ type: 'watch', code: watchCode! })
+  const person = await enter({ type: 'join', code, colour: 'red', name: 'Ada' })
+  await person.move({ type: 'ready', ready: true })
+  await tv.move({ type: 'addBot', difficulty: 'medium' })
+  const before = await tv.move({ type: 'options', drilling: 'easy', inactivity: true })
+  const seed = 'private-lobby-test'
+  const config = {
+    ...presetConfig('tycoon'),
+    maxPlayers: 12,
+    properties: 54,
+    startingCash: 90000,
+    turnSeconds: 45,
+  }
+  const edit = { type: 'configure', setup: { config, seed }, publicCash: false } as const
+  const attempt = async (client: typeof tv, action: Action) => {
+    const { revision } = await client.sync()
+    const result = await client.socket.emitWithAck('command', { revision, id: randomUUID(), action })
+    expect(result.ok).toBe(false)
+    expect((await client.sync()).revision).toBe(revision)
+  }
+  expect(before.canConfigure).toBe(true)
+  expect(person.initial.canConfigure).toBeUndefined()
+  expect(watch.initial.canConfigure).toBeUndefined()
+  await attempt(watch, edit)
+  await attempt(person, edit)
+  await attempt(tv, { ...edit, setup: { config: { ...config, economy: 'custom', supply: 24000 } } })
+  const changed = await tv.move(edit)
+  expect(changed).toMatchObject({ code, watchCode, plotCount: 54, inactivity: false, drilling: 'easy' })
+  expect(changed.seats.map((s) => s.id)).toEqual(before.seats.map((s) => s.id))
+  expect(changed.seats.map((s) => s.ready)).toEqual([false, true])
+  expect((await person.sync()).seats.map((s) => s.cash)).toEqual([90000, null])
+  expect((await watch.sync()).seats.map((s) => s.cash)).toEqual([null, null])
+  expect(
+    JSON.stringify([
+      changed,
+      await person.sync(),
+      await watch.sync(),
+      db.prepare('SELECT action FROM events').all(),
+    ]),
+  ).not.toContain(seed)
+  const settings = () =>
+    JSON.parse(String(db.prepare('SELECT settings FROM rooms WHERE code=?').get(code)!.settings))
+  const first = settings()
+  expect(first.regions).toHaveLength(3)
+  await tv.move({ type: 'addBot', difficulty: 'easy' })
+  const small = {
+    ...config,
+    maxPlayers: 2,
+    properties: 12,
+    startingCash: 12000,
+    economy: 'custom' as const,
+    supply: 24000,
+  }
+  const shrink = { ...edit, setup: { config: small } }
+  await attempt(tv, shrink)
+  expect(settings()).toEqual(first)
+  const third = (await tv.sync()).seats[2]
+  await tv.move({ type: 'remove', seatId: third.id })
+  const reduced = await tv.move(shrink)
+  expect(reduced.bank).toBe(0)
+  expect((await person.sync()).seats[0].cash).toBe(12000)
+  expect((await watch.sync()).joinCode).toBeUndefined()
+  expect(settings().regions).toEqual(first.regions.slice(0, 1))
+  const resized = await tv.move({ ...edit, setup: { config }, publicCash: true })
+  expect((await watch.sync()).joinCode).toBe(code)
+  expect(settings()).toEqual(first)
+  const balances = db
+    .prepare('SELECT participant, sum(amount) AS total FROM ledger GROUP BY participant')
+    .all()
+  const totals = Object.fromEntries(balances.map((r) => [r.participant, r.total]))
+  expect(totals).toEqual({
+    bank: resized.bank,
+    [person.seat!]: 90000,
+    [before.seats[1].id]: 90000,
+    [third.id]: 0,
+  })
+  await person.move({ type: 'ready', ready: true })
+  const started = await tv.move({ type: 'start' })
+  expect(started.plotCount).toBe(54)
+  expect(started.canConfigure).toBeUndefined()
+  await attempt(tv, edit)
+})
+
+it('updates the watch TV invitation on capacity changes and stops showing it on a partial start', async () => {
+  const tv = await enter({ type: 'create', publicCash: false })
+  const { code, watchCode } = tv.initial
+  const watch = { type: 'watch', code: watchCode! } as const
   const display = await enter(watch)
-  const first = await enter({type:'join',code:display.initial.joinCode!,colour:'red',name:'Ada'})
+  const first = await enter({ type: 'join', code: display.initial.joinCode!, colour: 'red', name: 'Ada' })
   expect(first.initial.joinCode).toBeUndefined()
-  await first.move({type:'ready',ready:true})
-  for (let i=0;i<3;i++) await tv.move({type:'addBot',difficulty:'easy'})
+  await first.move({ type: 'ready', ready: true })
+  for (let i = 0; i < 3; i++) await tv.move({ type: 'addBot', difficulty: 'easy' })
   const full = await display.sync()
   expect(full.joinCode).toBeUndefined()
-  await tv.move({type:'remove',seatId:full.seats[3].id})
+  await tv.move({ type: 'remove', seatId: full.seats[3].id })
   expect((await display.sync()).joinCode).toBe(code)
-  await tv.move({type:'start'})
+  await tv.move({ type: 'start' })
   expect((await display.sync()).joinCode).toBeUndefined()
   expect((await enter(watch)).initial.joinCode).toBeUndefined()
 })

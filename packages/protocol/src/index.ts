@@ -242,6 +242,7 @@ export interface Snapshot {
   watchCode?: string
   /** Player invitation shown on a watch TV only while seats are available. */
   joinCode?: string
+  canConfigure?: boolean
   drilling?: Difficulty
   odds?: number
   inactivity?: boolean
@@ -291,6 +292,7 @@ export type Action =
   | { type: 'takeSeat' }
   | { type: 'payFine' }
   | { type: 'skipBots' }
+  | { type: 'configure'; setup: GameSetup; publicCash: boolean }
   | { type: 'options'; drilling: Difficulty; inactivity: boolean }
   | { type: 'addBot'; difficulty: Difficulty; personality?: Personality }
   | { type: 'setBot'; seatId: string; difficulty: Difficulty; personality?: Personality }

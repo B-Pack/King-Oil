@@ -42,6 +42,7 @@ import {
   host,
   money,
   post,
+  configureLobby,
   prepareTable,
   shuffle,
   type Game,
@@ -791,6 +792,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       if (!game.bank && !game.debt && !game.remaining) finish(game, 'bank')
     } else if (phase === 'lobby') {
       switch (move.type) {
+        case 'configure':
+          check(actor === host && !game.solo && !game.passPlay, 'Only the host may edit this lobby.')
+          configureLobby(game, entries, move)
+          say('The host updated the game settings. Review the rules before you ready up.')
+          break
         case 'options':
           check(actor === host, 'Only the host may change game options.')
           check(

@@ -143,6 +143,57 @@ export function upgrade(raw: Game): Game {
   return game
 }
 
+// Reprice only the provisional float. Keep the original ledger and every seat.
+// Return overpayments before reducing supply, then fund any increases.
+export function configureLobby(game: Game, entries: Posting[], move: Extract<Move, { type: 'configure' }>) {
+  const parsed = setupSchema.safeParse(move.setup)
+  check(parsed.success && typeof move.publicCash === 'boolean', 'Invalid lobby settings.')
+  const { config } = parsed.data
+  check(game.seats.length <= config.maxPlayers, 'Increase capacity to fit everyone already seated.')
+  check(
+    game.seats.some((s) => !s.bot) || game.seats.length < config.maxPlayers,
+    'Leave a seat for a human player.',
+  )
+  const plan = gamePlan(config, config.maxPlayers)
+  let total = game.bank
+  for (const seat of game.seats) {
+    total += seat.cash
+    if (seat.cash > config.startingCash)
+      post(game, entries, seat.id, {
+        to: bank,
+        amount: seat.cash - config.startingCash,
+        category: 'return',
+        plot: null,
+      })
+    seat.ready = !!seat.bot
+  }
+  const amount = plan.supply - total
+  if (amount) {
+    game.bank += amount
+    entries.push({
+      category: 'opening',
+      participant: bank,
+      counterparty: null,
+      plot: null,
+      amount,
+      balance: game.bank,
+    })
+  }
+  for (const seat of game.seats) {
+    if (seat.cash < config.startingCash)
+      post(game, entries, bank, {
+        to: seat.id,
+        amount: config.startingCash - seat.cash,
+        category: 'allocation',
+        plot: null,
+      })
+  }
+  game.config = config
+  game.plotCount = plan.plotCount
+  game.publicCash = move.publicCash
+  if (config.turnSeconds) game.inactivity = false
+}
+
 // Before the first turn only, retire any unused seat allotments in the
 // provisional lobby float. The opening adjustment has no player counterparty.
 // In play, bank and company postings are always paired.

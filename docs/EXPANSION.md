@@ -30,7 +30,7 @@ Each complete geological region uses the same three physical disc approximations
 
 ## Setting up a table
 
-Open **Game options** on the home screen, in solo setup or in pass & play. Apply the settings before creating the room. Each person joining a hosted game can use a phone or a desktop browser. A player can sign in or use a guest seat. The TV and other viewers do not consume seats. In a hosted lobby, choose the computer seats and check the actual preview before starting. In solo play choose the opponents directly. A local shared game uses human seats.
+Open **Game options** on the home screen, in solo setup or in pass & play. In a hosted lobby you can also choose **Edit game settings** above the join QR at any time before starting. The dialog opens with that room’s rules. Cancelling leaves everyone ready. Applying changes updates every screen in the same room, keeps existing seats and asks human players to ready up again. Keep enough capacity for everyone seated, including at least one human. Use **General** to change cash visibility. Leaving the seed field blank preserves the existing server settings unless you check **Generate a new random board seed**. Each person joining a hosted game can use a phone or a desktop browser. A player can sign in or use a guest seat. The TV and other viewers do not consume seats. In a hosted lobby, choose the computer seats and check the actual preview before starting. In solo play choose the opponents directly. A local shared game uses human seats.
 
 | Preset | Settings |
 | --- | --- |

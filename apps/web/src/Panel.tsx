@@ -174,20 +174,30 @@ function Code({ code, watch = false }: { code: string; watch?: boolean }) {
       <div className="watch-join" data-testid="watch-join">
         <h2>Scan to join the game</h2>
         {src && (
-          <button className="watch-qr" aria-label="Enlarge join QR code"
-            aria-haspopup="dialog" onClick={() => enlarged.current?.showModal()}>
+          <button
+            className="watch-qr"
+            aria-label="Enlarge join QR code"
+            aria-haspopup="dialog"
+            onClick={() => enlarged.current?.showModal()}
+          >
             <img alt="Scan to join" src={src} />
             <span>Enlarge QR code</span>
           </button>
         )}
-        <div>Player code <strong data-testid="room-code">{code}</strong></div>
+        <div>
+          Player code <strong data-testid="room-code">{code}</strong>
+        </div>
         <dialog ref={enlarged} aria-label="Join the game">
           <form method="dialog">
-            <button aria-label="Close join QR code"><X /> Close</button>
+            <button aria-label="Close join QR code">
+              <X /> Close
+            </button>
           </form>
           <h2>Scan to join the game</h2>
           {src && <img alt="Large player invitation" src={src} />}
-          <div>Player code <strong>{code}</strong></div>
+          <div>
+            Player code <strong>{code}</strong>
+          </div>
         </dialog>
       </div>
     )
@@ -631,7 +641,13 @@ export function GamePanel({
   const ended = phase === 'finished' && !hold
   const auction = phase === 'auction' && !hold ? room.auction : null
   const winners = seats.filter((s) => room.report?.winners.includes(s.id))
-  const heading = animation ? 'Drilling' : hold ? (hold.kind === 'payment' && !hold.fromPlot ? 'Bank interest' : headings[hold.kind]) : phases[phase]
+  const heading = animation
+    ? 'Drilling'
+    : hold
+      ? hold.kind === 'payment' && !hold.fromPlot
+        ? 'Bank interest'
+        : headings[hold.kind]
+      : phases[phase]
   const title = ended
     ? winners.map((s) => s.name).join(' & ') +
       (room.report?.teams ? ' · winning team members' : winners.length > 1 ? ' tie' : ' wins')
@@ -701,6 +717,15 @@ export function GamePanel({
         <>
           <h2>Join the table</h2>
           <p>Scan or enter the code on each phone or desktop.</p>
+          {room.canConfigure && (
+            <GameOptions
+              lobby={{
+                room,
+                disabled: !connected || busy,
+                apply: (setup, publicCash) => send({ type: 'configure', setup, publicCash }),
+              }}
+            />
+          )}
           <Code code={code} />
           <TableSummary room={room} />
           {!compact && <Roster room={room} />}

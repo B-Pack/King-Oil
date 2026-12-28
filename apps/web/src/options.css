@@ -241,3 +241,9 @@
     font-size: 16px;
   }
 }
+.opt-dialog .opt-body .lobby-edit-note {
+  border-left: 3px solid var(--green);
+  background: #1846310c;
+  padding: 0.65em 0.85em;
+  margin: 0 0 0.8em;
+}

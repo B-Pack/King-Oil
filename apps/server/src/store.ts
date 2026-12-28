@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Accounts } from './accounts'
 import { digest } from './accountAuth'
-import { dice, drillFor, regionalSettings, type Settings } from './regions'
+import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from './regions'
 import { mapRevision } from '@king/config'
 import { apply, host, openRoom, RuleError, upgrade, type Game, type Move, type Posting } from '@king/engine'
 import type { Access, Category, Command, LedgerRow } from '@king/protocol'
@@ -368,10 +368,7 @@ export class Store {
           code = invitation(6)
         } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
         const opening = openRoom(code, request.publicCash, request.setup?.config)
-        const key = request.setup?.seed
-          ? String(this.db.prepare('SELECT value FROM seed_namespace').get()!.value)
-          : undefined
-        const settings = regionalSettings(opening.game.plotCount ?? 18, request.setup?.seed, key)
+        const settings = this.newRegions(opening.game.plotCount ?? 18, request.setup?.seed)
         game = opening.game
         // Public geometry has its own stream, independent of hidden geology.
         if (game.config && game.config.preset !== 'classic')
@@ -419,11 +416,18 @@ export class Store {
     })
   }
 
+  private newRegions(count: number, seed?: string) {
+    const key = seed ? String(this.db.prepare('SELECT value FROM seed_namespace').get()!.value) : undefined
+    return regionalSettings(count, seed, key)
+  }
+
   command({ code, actor }: Session, command: Command, connected: ReadonlySet<string>) {
     return this.transaction(() => {
       const { game, settings } = this.load(code)
       const payload =
-        command.action.type === 'maxBid' || command.action.type === 'transfer'
+        command.action.type === 'maxBid' ||
+        command.action.type === 'transfer' ||
+        command.action.type === 'configure'
           ? digest(JSON.stringify(command.action))
           : JSON.stringify(command.action)
       const prior = this.db
@@ -473,6 +477,15 @@ export class Store {
       // successful action can never submit it again as the next player.
       const acting = actor === sharedDevice && game.passPlay ? game.passPlay.seat : actor
       const result = apply(game, acting, command.action, context(at, connected, settings, game))
+      if (command.action.type === 'configure') {
+        const { seed } = command.action.setup
+        const count = result.game.plotCount ?? 18
+        const next = seed === undefined ? resizeRegions(count, settings) : this.newRegions(count, seed)
+        if (result.game.config?.preset === 'classic') delete result.game.lobbyTerrain
+        else if (seed !== undefined || game.lobbyTerrain === undefined)
+          result.game.lobbyTerrain = dice(next, 'terrain')(0x40000000)
+        this.db.prepare('UPDATE rooms SET settings = ? WHERE code = ?').run(JSON.stringify(next), code)
+      }
       if (command.action.type === 'remove')
         this.db
           .prepare('DELETE FROM credentials WHERE room = ? AND actor = ?')
