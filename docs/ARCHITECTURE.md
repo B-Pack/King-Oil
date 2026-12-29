@@ -1,5 +1,11 @@
 # Local architecture
 
+## v0.8.3 same-origin delivery
+
+The native image jobs build the frontend at the root and copy just the public Vite output into the existing Express static directory. The same process serves the page, accounts, Socket.IO and version endpoints. Assets include the generated service worker, manifest, icons, local fonts and effects. The Docker context excludes the supplied simulation and photos. The server imports the unchanged simulation through a read-only runtime bind. See [deployment and rollback](DEPLOYMENT.md).
+
+Same-origin browser polling GETs can omit Origin. The production handshake accepts that case only with same-origin fetch metadata, an allowlisted Host, polling transport and no upgrade. Explicit foreign origins remain denied. WebSocket handshakes still require a permitted Origin. Authentication, room authority and the database stay unchanged.
+
 ## v0.8.2 mailbox matching
 
 The server derives an indexed comparison key from the original account address or the verified Google email claim. [Mailbox matching](ACCOUNTS.md#matching-your-email) also applies to code issuance and password attempt limits. Startup fills missing keys without rewriting addresses or account IDs. The index is deliberately non-unique so databases with older alias collisions can open. Both signup paths check for any matching key inside their immediate write transaction, including after an asynchronous password hash or an earlier Google signup prompt.

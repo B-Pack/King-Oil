@@ -34,7 +34,7 @@ Resending an accepted command with the same actor, ID and action returns its ori
 
 The hosted `options` command selects drilling difficulty and whether to enforce inactivity. The server requires at least two human seats at start for inactivity. On timed tables players may pause as well. Bids go to one eligible seat at a time. Only the server may expire a bid or a turn. See [rules](GAME_DESIGN.md).
 
-The process must remain available for solo play. On an authorized upgrade, update the API before serving the matching web build. The Milestone 2 API will reject the new commands.
+The process must remain available for solo play. From v0.8.3, [one image](DEPLOYMENT.md) serves both the web build and the matching API. Provide the private simulation as a read-only runtime mount.
 
 ## Backup and restore
 

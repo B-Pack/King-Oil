@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3 · Single-origin VPS release
+
+- One versioned image serves the frontend, game API and Socket.IO. [First-release preparation](docs/DEPLOYMENT.md) is required before merging.
+- Browser polling works on the shared hostname. Image checks cover web assets and both native architectures.
+
 ## 0.6.4 · Pipeline agreements and regional refineries
 
 - Either owner of an active pipeline can privately negotiate a fee for lower future royalty bills.
