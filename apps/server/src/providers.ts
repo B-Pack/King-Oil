@@ -4,6 +4,7 @@ import type { Express, Request, Response, Router } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { authenticated, createLogin } from './accountAuth'
+import { insertAccount, lookupMailbox } from './mailbox'
 import { ensureProfile } from './social'
 
 const googleAuth = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -145,7 +146,7 @@ async function googleIdentity(
     maxTokenAge: '5m',
     clockTolerance: 5,
   })
-  const address = z.string().trim().toLowerCase().max(254).email().safeParse(payload.email)
+  const address = z.string().trim().max(254).email().safeParse(payload.email)
   if (
     !address.success ||
     payload.email_verified !== true ||
@@ -157,7 +158,7 @@ async function googleIdentity(
     return
   // Google cannot vouch for continuing ownership of an external mailbox.
   const authoritative =
-    address.data.endsWith('@gmail.com') || (typeof payload.hd === 'string' && !!payload.hd)
+    address.data.toLowerCase().endsWith('@gmail.com') || (typeof payload.hd === 'string' && !!payload.hd)
   return { subject: payload.sub, email: address.data, authoritative }
 }
 
@@ -237,11 +238,12 @@ function attach(db: DatabaseSync, attempt: Attempt, identity: Identity, res: Res
     .prepare('SELECT account FROM provider_links WHERE provider=? AND subject=?')
     .get(provider, subject)
   if (account) {
-    if (
-      provider === 'google' &&
-      !db.prepare('SELECT 1 FROM accounts WHERE id=? AND email=?').get(account, email!)
-    )
-      return res.status(409).json({ error: 'Use the Google address that matches your King Oil account.' })
+    if (provider === 'google') {
+      const match = email && lookupMailbox(db, email)
+      if (match === 'ambiguous') return conflict(res)
+      if (!match || match.id !== account)
+        return res.status(409).json({ error: 'Use the Google address that matches your King Oil account.' })
+    }
     const result = db
       .prepare('INSERT OR IGNORE INTO provider_links(provider,subject,account) VALUES(?,?,?)')
       .run(provider, subject, account)
@@ -261,9 +263,7 @@ function createGoogle(db: DatabaseSync, res: Response, email: string, subject: s
   try {
     // No password until the owner sets one via verified email recovery.
     // A full-length random placeholder keeps normal login comparisons safe.
-    const row = db
-      .prepare("INSERT INTO accounts(email,salt,password_hash) VALUES(?,'',?) ON CONFLICT(email) DO NOTHING")
-      .run(email, randomBytes(64).toString('hex'))
+    const row = insertAccount(db, email, '', randomBytes(64).toString('hex'))
     if (!row.changes) {
       db.exec('ROLLBACK')
       return res
@@ -444,7 +444,8 @@ export function mountProviders(
       email &&
       !db.prepare("SELECT 1 FROM provider_links WHERE provider='google' AND subject=?").get(subject)
     ) {
-      const existing = db.prepare('SELECT id,salt FROM accounts WHERE email=?').get(email)
+      const existing = lookupMailbox(db, email)
+      if (existing === 'ambiguous') return conflict(res)
       if (
         existing &&
         (!existing.salt ||
