@@ -1,4 +1,6 @@
-# King Oil · v0.7.4 local review
+# King Oil · v0.8.0 local review
+
+Sign in and select **Host by invitation only** before hosting to restrict new seats to invited accounts. In **Friends**, enable online status to mark yourself **Ready to play**. At a team table, use **Company** to flag a plot privately for human teammates. After the game, select **Play again** on each player’s results screen to return to the same lineup with a fresh oil field. [Multiplayer guide](docs/SOCIAL.md)
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 

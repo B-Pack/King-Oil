@@ -1,5 +1,14 @@
 # Local architecture
 
+## v0.8.0 multiplayer sessions
+
+The providers response advertises `playTogether` so a separately published web build can hide unsupported controls. Existing rooms and open invitations retain their previous behaviour. SQLite creates all new tables on startup.
+
+- Private lobby creation requires a current login. Sending invitations requires both the host credential and the creator’s account. The account ID remains in `private_tables`. An opened invitation has a pending `admissions` row tied by foreign key to the invitation. The join transaction verifies the current socket login and consumes admission together with the seat allocation. A rejected name or colour rolls back both. A controller token alone never identifies the invite recipient. The host’s creator admission is single use.
+- A session’s `available` row depends on its opt-in presence heartbeat. Accepted contacts see availability only while the existing session and heartbeat are current. No profile or contact ID enters a game snapshot.
+- Signals use a rate-limited socket event. The server derives the sender, team and legal plots, then saves at most one signal per sender per round in the room. Like offer preferences, changes do not advance the revision. Only eligible team sockets receive the update. The projection filters by current team, solvency and round on every read. Stale notes are omitted and pruned on the next write.
+- The first authorized rematch request builds the room and its ledger inside one transaction. A unique source room in `rematches` serializes simultaneous requests. `return_seats` maps previous actors to new ones, including host or shared-device roles where applicable. No bot credentials exist. A per-rematch random nonce and the original capability yield a repeatable new token for lost acknowledgements. Retry requires the current digest to match. Removing or transferring a seat prevents reclaim. Seat links to account history are made only when a player returns. No previous settings stream, survey, bid, signal, debt or turn history is copied.
+
 ## Expanded tables
 
 The shared [setup contract](EXPANSION.md) is a strict, versioned input to the existing engine. The client previews the same pure allocation used by the server. Only the server commits the starting roster, effective field, reserve, deck order, regional rotations and random streams. A public property count and optional terrain number select a cached [board](EXPANDED_BOARD.md) across live and replay views. Legacy saves without a setup follow Classic.

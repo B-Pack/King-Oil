@@ -10,11 +10,29 @@
 
 **Edit profile → Replace friend code** invalidates the old code immediately after confirmation. Existing contacts and pending requests stay in place. Friend codes only start requests. Keep game credentials and account sessions private.
 
+## Private tables and availability · v0.8.0
+
+To find a game, enable **Show friends when I’m online or in a game** in **Edit profile**, then check **Ready to play** in Friends. Available players appear in their own group. A linked active game takes precedence over readiness. The choice applies to the current login session. Clear it when you finish looking for a table. Signing out or switching off online status clears it too.
+
+To host privately, sign in and select **Host by invitation only** before **Host game**. Only the host display can invite friends. Choose **Invite friends** and send individual invitations. The creator can take one seat on another device by signing in to the same account and entering the room code. The host display stays separate. For guest play, leave the checkbox clear.
+
+A recipient opens **Friends → Game invitations → Join lobby** while signed in. Finish choosing your name and colour before the displayed deadline. If you have to retry, use the same account and room code. Opening an invitation leaves it revocable until you actually join. Forwarding the code cannot admit another account. Withdrawing the invitation, unfriending or blocking cancels an unused admission. Once someone has joined, the host can remove them in the lobby. A shared TV is still watch-only and never advertises a player QR code at a restricted table.
+
+## Private team signals
+
+In a team game with at least two solvent humans on the same team using separate devices, open **Company**. Choose a plot to review, flag interest in buying or planning a pipeline, or signal that you’re saving cash. A dot on Company indicates a teammate has a signal. Each player can replace or clear their own note. Signals expire when the round changes. They never place an order, commit money, interrupt another player’s screen or extend a timer. Other teams, computers, spectators and the host display cannot read them.
+
+## Play again
+
+Select **Play again** before leaving the live results. Solo and pass-and-play start immediately. At shared tables the first returning player or host opens the rematch. Other players see **Join rematch** on their results screen. Each human uses their original device, returns to their reserved seat and chooses **Ready**. The host or first player starts as usual. The returning host can remove absent players and adjust options. To invite different people, host a new game instead.
+
+The lineup, team order, computer settings, drilling difficulty and table rules carry over. Everyone starts with fresh balances and no holdings. The server draws a new field, deck and opening order, even if the last table used a test seed. Use **Replay game** to review the old timeline. A saved replay or account history cannot claim a seat. A TV needs the new watch code.
+
 ## Privacy and scoring
 
 Sharing online status and leaderboard results are separate settings in **Edit profile**. Both start off. Steam discovery is a third, independent choice under **Connections**.
 
-- When you share status, accepted friends see **Online**, **In game** or **Offline**. In-game status requires a linked seat in an active game. Status reveals no room code or opponents. Turning it off clears your status immediately on the server.
+- When you share status, accepted friends see **Online**, **Ready to play**, **In game** or **Offline**. In-game status requires a linked seat in an active game. Status reveals no room code or opponents. Turning it off clears your status immediately on the server.
 - **Stats & ranks** includes every finished game recorded in your account history, including earlier releases. A shared first place counts as a win. Best net worth uses finished, solvent results. The leaderboard includes you and accepted friends who opted in. It ranks by wins, with equal wins sharing a rank. Players with no results have no rank.
 - Friends see only the nickname, logo, wins and number of games in the leaderboard. Your other statistics, financial results and game history stay private.
 
@@ -31,4 +49,4 @@ The account router mounts four authenticated JSON POST endpoints. All use the ex
 
 SQLite creates the social tables and indexes on startup. A unique unordered pair prevents duplicate and crossed requests. A list can contain up to 100 contacts including pending requests. Invitation creation requires an accepted friendship and the sender’s host or human credential for an open, shared lobby. Only the intended recipient can redeem the invitation for a room code, once. The server rechecks room eligibility, expiration and whether the recipient already has a linked seat. Removing the inviting seat invalidates its invitations. An invitation never reserves a seat.
 
-Run `pnpm exec vitest run apps/server/src/social.test.ts` from the repository root for isolated HTTP and SQLite tests. To check the interface manually, use two browser profiles with separate test accounts. Follow the five steps above, switch on sharing for one account, then remove the friendship and refresh. Both players should lose access to each other’s status, leaderboard row and pending invitations.
+Run `pnpm exec vitest run apps/server/src/social.test.ts apps/server/src/viewers.test.ts` from the repository root for isolated HTTP, socket and SQLite tests. After `pnpm build`, run `pnpm test:e2e tests/together.spec.ts` for private invitations, signals and shared rematches. To check the interface manually, use two browser profiles with separate test accounts. Follow the five steps above, switch on sharing for one account, then remove the friendship and refresh. Both players should lose access to each other’s status, leaderboard row and pending invitations.
