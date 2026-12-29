@@ -1,4 +1,4 @@
-# King Oil · v0.7.2 local review
+# King Oil · v0.7.3 local review
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -14,6 +14,12 @@ For v0.6.10, all expansion events except Pipeline inspection allow another draw 
 Open **History** on your phone or desktop. **Since my last turn** includes every intervening turn and the current one, even with 11 opponents. Switch to **All recent turns** to include your previous turn. Until the game has recorded a previous turn for you, the panel shows **Recent activity**.
 
 The top line shows your cash change. The four counts below cover all companies. Expand a turn in **Turn log** to see actions and payments or choose **My cash** to see only transfers involving your seat. The clock keeps running while you read. Closing History returns to your pending decision.
+
+### Find a change on the board
+
+In **History**, tap **Map** to outline changed plots in gold. The number counts distinct plots in your selected range. Expand a turn and choose a plot number to center it. Drilling entries take you to the specific well. The map shows the board as it is now, so a property may have changed hands. Select **Overview** to see the full field or close History to return to the pending action. You can do this from 2D controls or while already viewing the board.
+
+On a timed turn, the active player sees a final ten-second warning. The five-minute inactivity option also warns at one minute. Vibration follows your device setting and browser support. Opening History leaves the deadline unchanged.
 
 ## Computer offers and version checks
 

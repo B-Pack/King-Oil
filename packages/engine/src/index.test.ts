@@ -272,6 +272,7 @@ it('counts fire damage before losses, respects boundary cases and never uncaps s
   f.ack()
   expect(() => f.turn({ type: 'fire', sites: ['1-01', '1-01', '1-02'] })).toThrow()
   f.turn({ type: 'fire', sites: ['1-01', '1-02', '1-03'] })
+  expect(f.game.activity?.at(-1)).toMatchObject({ kind: 'fire', relatedPlots: [1] })
   f.ack()
   expect(wells(f.game, 1)).toBe(8)
   expect(openSites(f.game, 'a').map((s) => s.id)).toEqual(['1-12'])

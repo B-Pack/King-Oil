@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Activity } from '@king/protocol'
-import { highlights, recap } from './recap'
+import { changedPlots, locations, highlights, recap } from './recap'
 
 function row(turn: number, seatId: string, data: Partial<Activity> = {}): Activity {
   return { turn, seatId, revision: turn, at: turn, kind: 'turn', text: '', payments: [], ...data }
@@ -79,4 +79,24 @@ it('shows available history on older saves without guessing missing drilling res
   )
   expect(result).toMatchObject({ previous: undefined, oil: 1, dry: 0, unknown: 1 })
   expect(result.turns).toHaveLength(3)
+})
+
+it('outlines every changed endpoint while payment links only locate their route', () => {
+  const result = recap(
+    {
+      turn: 3,
+      strikes: [],
+      activity: [
+        row(1, 'me', { beginsTurn: true, kind: 'land', plot: 1 }),
+        row(2, 'other', { kind: 'fire', relatedPlots: [9, 6] }),
+        row(2, 'other', { kind: 'pipe', plot: 6, relatedPlots: [7] }),
+        row(3, 'me', { beginsTurn: true, kind: 'payment', plot: 4, relatedPlots: [5] }),
+        row(3, 'me', { kind: 'survey', text: 'Plot 8' }),
+      ],
+    },
+    'me',
+    false,
+  )
+  expect(changedPlots(result.turns)).toEqual([6, 7, 9])
+  expect(locations(result.turns[0][1].rows[0])).toEqual([4, 5])
 })

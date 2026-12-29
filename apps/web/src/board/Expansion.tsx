@@ -205,18 +205,42 @@ export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
 
 // Render public ownership and legal options as one transparent layer. It is
 // redrawn only when its content changes, never in the animation loop.
-export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Search; focus?: number }) {
+export function FieldGuide({
+  room,
+  search,
+  focus,
+  changes,
+}: {
+  room: Snapshot
+  search: Search
+  focus?: number
+  changes?: number[]
+}) {
   const showRegions = useRegions()
   const map = boardFor(room)
   const { width, height } = map
+  const buying = !room.hold && (room.phase === 'land' || room.phase === 'purchase')
+  const validTargets = pipeTargets(room, changes ? undefined : focus)
+  const drilling = !changes && room.phase === 'drill' && !room.hold ? room.active : null
+  // A new snapshot can represent a bid, cash transfer or clock change.
+  // Only redraw the large texture when a visible field actually changed.
+  const visualKey = JSON.stringify([
+    room.seats.map((s) => [s.id, s.colour, s.plots]),
+    room.closed,
+    room.modifiers,
+    buying,
+    [...validTargets],
+    drilling,
+    changes,
+    drilling || room.modifiers?.some((m) => m.id === 'moratorium') ? room.strikes.map((s) => s.siteId) : null,
+  ])
   const layer = useMemo(() => {
     const ctx = canvas(width, height)
     ctx.translate(width / 2 - 500, height / 2 - 500)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
-    const buying = !room.hold && (room.phase === 'land' || room.phase === 'purchase')
-    const validTargets = pipeTargets(room, focus)
+
     for (const {
       id,
       polygon,
@@ -252,6 +276,24 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
         shape(ctx, polygon)
         ctx.fillStyle = tint
         ctx.fill()
+      }
+      if (changes?.length && !changes.includes(id)) {
+        shape(ctx, polygon)
+        ctx.fillStyle = '#11261566'
+        ctx.fill()
+      }
+      if (changes?.includes(id)) {
+        shape(ctx, polygon)
+        ctx.fillStyle = '#ffcf4126'
+        ctx.fill()
+        ctx.strokeStyle = '#4d300b'
+        ctx.lineWidth = map.expanded ? 18 : 11
+        ctx.stroke()
+        ctx.setLineDash(map.expanded ? [32, 10] : [18, 6])
+        ctx.strokeStyle = '#ffce37'
+        ctx.lineWidth = map.expanded ? 11 : 7
+        ctx.stroke()
+        ctx.setLineDash([])
       }
       if (validTargets.has(id)) {
         shape(ctx, polygon)
@@ -309,8 +351,8 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
         ctx.stroke()
       }
     }
-    if (room.active && !room.hold && room.phase === 'drill') {
-      for (const s of openSites(room, room.active)) {
+    if (drilling) {
+      for (const s of openSites(room, drilling)) {
         ctx.beginPath()
         ctx.arc(s.x, s.y, 11, 0, TAU)
         ctx.lineWidth = 6
@@ -322,12 +364,19 @@ export function FieldGuide({ room, search, focus }: { room: Snapshot; search: Se
       }
     }
     return texture(ctx)
-  }, [room, search, focus, map, width, height, showRegions])
+  }, [visualKey, search.filter, map, width, height, showRegions])
   useEffect(() => () => layer.dispose(), [layer])
   return (
     <mesh position={[0, 0.35, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[width, height]} />
-      <meshBasicMaterial transparent depthWrite={false} map={layer} />
+      <meshBasicMaterial
+        transparent
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-2}
+        depthWrite={false}
+        map={layer}
+      />
     </mesh>
   )
 }

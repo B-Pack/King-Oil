@@ -28,6 +28,8 @@ function box({ x, y, span }: Viewport) {
 function locate(map: BoardMap, search: Search) {
   const plot = search.plot && map.plots[search.plot - 1]
   if (!plot) return extent(map)
+  const site = search.siteId && map.sites.find((s) => s.id === search.siteId)
+  if (site) return extent(map, 282, site.x, site.y)
   const [x, y] = plot.label
   return extent(map, map.highlands ? 432 : 282, x + 42, y + 63)
 }

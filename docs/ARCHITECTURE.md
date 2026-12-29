@@ -116,6 +116,12 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.7.3 local board review
+
+A committed entry can include additional public plot numbers in `relatedPlots`. The server adds both ends of lines, settled portfolios, pipeline statement routes and affected fire plots. Private proposals and survey targets do not supply links. Old entries use whatever structured plot data was saved. The client never parses messages for coordinates.
+
+Review uses the same map, camera and SVG fallback as live play. Its scope includes room and seat. The controller bypasses command pickers and public previews while inspecting the map. A handoff clears the review. It does not write over the regular view in local storage. The board layer reuses one texture while its visible inputs are unchanged. On compact expanded boards high quality limits the pixel ratio to 1.5. Low quality stays at 1. The overlay is depth-biased for distant views.
+
 ## v0.7.2 turn history
 
 The persisted activity window includes the current turn and the preceding `max(5, seats.length)` turns. Eliminated seats still count toward retention. Human controllers receive this window after the usual payment filtering. TVs, locked handoffs and computer projections keep the five-turn lookback. A recap consumes only the current seat’s projection and does not request a ledger or send commands.

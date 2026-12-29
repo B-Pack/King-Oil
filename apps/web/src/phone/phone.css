@@ -1669,3 +1669,37 @@
   color: var(--ph-mute);
   font-weight: 600;
 }
+.ph-locations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+.ph-shell .ph-map-toggle,
+.ph-locations button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #efe2bc;
+  color: var(--ph-green);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ph-shell .ph-map-toggle[aria-pressed='true'] {
+  color: var(--ph-paper);
+  background: var(--ph-green);
+}
+.ph-map-key {
+  border-left: 5px solid #e4a323;
+  padding: 5px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ph-shell .ph-return[data-mine='true'] {
+  background: #ffda82;
+  box-shadow: inset 5px 0 #b84421;
+  font-weight: 800;
+}

@@ -16,15 +16,24 @@ import { eventTarget, layout } from './layout'
 import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
-function Plan({ viewScope, room, onSelect, target, reduced, search, view }: BoardProps & { search: Search }) {
+function Plan({
+  review,
+  viewScope,
+  room,
+  onSelect,
+  target,
+  reduced,
+  search,
+  view,
+}: BoardProps & { search: Search }) {
   const showRegions = useRegions()
   const map = boardFor(room)
   const { plots, sites, height, width, expanded } = map
   const { gestures } = usePlan(map, search, view, viewScope ? viewScope + ':plan' : '')
   const { sheds, pieces, bars } = room ? layout(room) : { sheds: [], pieces: [], bars: [] }
   const marked = new Map(pieces.map((s) => [s.id, s]))
-  const selected = target ?? eventTarget(room)
-  const destinations = pipeTargets(room, selected?.plot)
+  const selected = review ? review.target : (target ?? eventTarget(room))
+  const destinations = pipeTargets(room, review ? undefined : selected?.plot)
   function pick(plot: number, siteId?: string) {
     if (!room || matches(room, plot, search.filter)) onSelect(siteId ? { plot, siteId } : { plot })
   }
@@ -44,7 +53,16 @@ function Plan({ viewScope, room, onSelect, target, reduced, search, view }: Boar
         const tint = room && !closed && regionalTint(room, id)
         const holder = room && expanded && owner(room, id)
         return (
-          <g key={id} opacity={room && !matches(room, id, search.filter) ? 0.35 : 1} onClick={() => pick(id)}>
+          <g
+            key={id}
+            opacity={
+              (room && !matches(room, id, search.filter)) ||
+              (review?.plots.length && !review.plots.includes(id))
+                ? 0.45
+                : 1
+            }
+            onClick={() => pick(id)}
+          >
             <polygon
               fill={
                 closed
@@ -59,6 +77,16 @@ function Plan({ viewScope, room, onSelect, target, reduced, search, view }: Boar
               strokeWidth="6"
               points={polygon.map((p) => p.join(',')).join(' ')}
             />
+            {review?.plots.includes(id) && (
+              <polygon
+                fill="#ffcf4126"
+                stroke="#ffce37"
+                strokeWidth="8"
+                strokeDasharray="18 6"
+                points={polygon.map((p) => p.join(',')).join(' ')}
+                pointerEvents="none"
+              />
+            )}
             {tint && (
               <polygon points={polygon.map((p) => p.join(',')).join(' ')} fill={tint} pointerEvents="none" />
             )}
@@ -191,21 +219,31 @@ export default function Board(props: BoardProps) {
   })
   const map = boardFor(props.room)
   const { sites, expanded } = map
-  const [search, change] = useSearch(props.room)
+  const [liveSearch, change] = useSearch(props.room)
   useEffect(() => {
     if (props.view.mode === 'reset' || props.view.mode === 'overhead') change(overview)
   }, [props.view.key, map])
+  const reviewing = !!props.review
+  const focus = props.review?.target
+  const search = useMemo(
+    () => (reviewing ? { filter: 'all', plot: focus?.plot, siteId: focus?.siteId } : liveSearch),
+    [reviewing, focus, liveSearch],
+  )
   const [placed, setPlaced] = useState<number>()
   const drill = props.reduced ? null : props.animation
   const site = sites.find((s) => s.id === drill?.siteId)
   const lobby = !expanded && props.room?.phase === 'lobby' ? props.room.code : null
   const started = useMemo(() => (lobby ? performance.now() : 0), [lobby])
-  const target = site
-    ? { plot: site.plot, siteId: site.id }
-    : (props.target ?? eventTarget(props.room) ?? (search.plot ? { plot: search.plot } : null))
+  const target = props.review
+    ? props.review.target
+    : site
+      ? { plot: site.plot, siteId: site.id }
+      : (props.target ?? eventTarget(props.room) ?? (search.plot ? { plot: search.plot } : null))
   return (
     <>
-      {expanded && props.room && <Finder floating room={props.room} search={search} change={change} />}
+      {!reviewing && expanded && props.room && (
+        <Finder floating room={props.room} search={search} change={change} />
+      )}
       {props.room && (
         <div className="ko-effect-float">
           <EffectStrip room={props.room} />
@@ -219,7 +257,7 @@ export default function Board(props: BoardProps) {
           frameloop="demand"
           shadows={props.quality === 'high'}
           camera={{ fov, position: [0, 2600, 1400], near: 2, far: 30000 }}
-          dpr={props.quality === 'high' ? [1, 2] : 1}
+          dpr={props.quality === 'high' ? [1, props.compact && expanded ? 1.5 : 2] : 1}
           gl={{ alpha: true, antialias: true }}
           onCreated={({ gl }) =>
             gl.domElement.addEventListener('webglcontextlost', () => setFallback(true), { once: true })
@@ -234,9 +272,15 @@ export default function Board(props: BoardProps) {
               <DiscWindow started={started} reduced={props.reduced || !lobby} />
             </>
           )}
-          {props.room && (expanded || props.room.modifiers?.some((m) => m.region !== undefined)) && (
-            <FieldGuide room={props.room} search={search} focus={target?.plot} />
-          )}
+          {props.room &&
+            (expanded || reviewing || props.room.modifiers?.some((m) => m.region !== undefined)) && (
+              <FieldGuide
+                room={props.room}
+                search={search}
+                focus={target?.plot}
+                changes={props.review?.plots}
+              />
+            )}
           {props.room && (
             <Pieces
               room={props.room}

@@ -135,7 +135,7 @@ export function Camera({
 
   // Looking up a plot is entirely local. It never selects a property for
   // purchase or changes the public preview on the host's table.
-  const lastSearch = useRef(search)
+  const lastSearch = useRef<Search | undefined>(undefined)
   useLayoutEffect(() => {
     if (lastSearch.current === search) return
     lastSearch.current = search
@@ -143,9 +143,12 @@ export function Camera({
     if (search === overview) return
     flight.current = null
     const target = search.plot && plots[search.plot - 1]
+    const site = search.siteId && sites.find((s) => s.id === search.siteId)
     const end = target
       ? viewAt(
-          new Vector3(...table(target.label[0] + 42, target.label[1] + 64)),
+          new Vector3(
+            ...(site ? table(site.x, site.y, 18) : table(target.label[0] + 42, target.label[1] + 64)),
+          ),
           map.highlands ? Math.max(1130, 1100 / aspect) : Math.max(880, 850 / aspect),
           1.2,
         )
