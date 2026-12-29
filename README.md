@@ -1,4 +1,4 @@
-# King Oil · v0.7.3 local review
+# King Oil · v0.7.4 local review
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -20,6 +20,12 @@ The top line shows your cash change. The four counts below cover all companies. 
 In **History**, tap **Map** to outline changed plots in gold. The number counts distinct plots in your selected range. Expand a turn and choose a plot number to center it. Drilling entries take you to the specific well. The map shows the board as it is now, so a property may have changed hands. Select **Overview** to see the full field or close History to return to the pending action. You can do this from 2D controls or while already viewing the board.
 
 On a timed turn, the active player sees a final ten-second warning. The five-minute inactivity option also warns at one minute. Vibration follows your device setting and browser support. Opening History leaves the deadline unchanged.
+
+## Computer strategy
+
+Choose a difficulty and personality for each computer in Solo or the hosted lobby. Conservative players favour a quick return. Aggressive players can commit more of their cash for longer. Strategic players favour pipeline connections. All styles leave room for known bills when choosing optional spending. A mandatory drill can still leave a company short.
+
+In a Sandbox or Oil Tycoon game, enable refineries and compare the decisions of two companies with similar cash but different connected wells. Computers now compare the extra royalty income from **new** coverage against a pipeline on the same turn. See [investment decisions](docs/GAME_DESIGN.md#computer-investments--v074).
 
 ## Computer offers and version checks
 

@@ -10,6 +10,8 @@ v0.7.2 extends History to cover a full circuit at a twelve-seat table. During li
 
 v0.7.3 adds local plot and well inspection from History, change outlines and timed decision warnings. Next, check touch targets, frame pacing and visibility on physical phones with large fields.
 
+v0.7.4 adds computer investment and reserve decisions. Follow up with human observations on negotiation pacing, plus larger simulation samples with varied decks, team sizes and bank reserves.
+
 1. **Local review complete.** Published the reviewed 3D table, two controllers, drill, recovery and survey as the separate [milestone-1 branch](https://github.com/B-Pack/King-Oil/tree/milestone-1).
 2. **Full local game implemented.** Two to four seats, animated first pick, active-player confirmation, Wildcat deck, finite cash, multi-property drilling, fire, trading, pipelines, auctions, bank history, rulebook and postgame report. The supplied simulator remains provisional pending measurements on a physical copy. See [design decisions](GAME_DESIGN.md) for the assumptions.
 3. **Solo play and mixed games.** The owner moved computer opponents forward. One person can play on one device with up to three computers. Hosted games can mix people and computers. Three levels use seat-visible information. Review on the matching web and server builds before release.

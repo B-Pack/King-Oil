@@ -116,6 +116,10 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.7.4 computer investments
+
+The engine’s `investment.ts` evaluates individual build candidates using a seat projection and the public card inventory. `bot.ts` creates at most one forecast per decision, then compares affordability and returns. A build goes through normal command validation. After settlement the next decision uses the updated ownership, coverage, pipeline rates and available cash. The estimates never enter a save or a shared projection. The simulation runner counts successful refinery builds and includes an investment scenario group.
+
 ## v0.7.3 local board review
 
 A committed entry can include additional public plot numbers in `relatedPlots`. The server adds both ends of lines, settled portfolios, pipeline statement routes and affected fire plots. Private proposals and survey targets do not supply links. Old entries use whatever structured plot data was saved. The client never parses messages for coordinates.

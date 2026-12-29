@@ -1,5 +1,13 @@
 # Development status
 
+## v0.7.4 · Computer investments and cash reserves
+
+Built on v0.7.3 (PR #26 at e0110f0). Merge the board review release first. Computer opponents estimate returns using the configured card mix, bank balance, remaining round limit and publicly visible network. They compare new refinery coverage and marginal pipeline earnings. Cash reserves protect upcoming invoices and limit extra drills. Emergency sales consider the last open drilling field. The rules, economy, negotiation permissions and visibility of private information are unchanged. See the [strategy notes](docs/GAME_DESIGN.md#computer-investments--v074).
+
+Verification passed lint, strict TypeScript, all 298 unit and integration tests, build, supplied disc simulation, map audit with unchanged calibration, Compose validation and all 29 browser scenarios. One account transfer and backup test exceeded five seconds during the first concurrent check. The full check passed on retry with the original limits. The [400-game comparison](docs/BALANCE.md#computer-investments--v074) had no stalls, rejections, money discrepancies, invalid fields or deck errors. The new strategies built fewer refineries. The small bankruptcy differences were inconclusive.
+
+Next, review investment choices with human players. Compare returns from new refineries under different decks and in team games. Verify GitHub checks before merging, then check both tagged native builds and the frontend version separately. No deployment or tags from these branches.
+
 ## v0.7.3 · History map and turn warnings
 
 Branched from 8df7f13 after PR #25. History now lists plot links and outlines all distinct board changes in the chosen range. The live board centers on a selected well or property without picking a game action. The active player gets a final ten-second warning on a timed turn and an additional last-minute alert under the inactivity rule. The mobile renderer limits high-quality pixel ratio on expanded fields and reuses the field overlay across unrelated snapshot changes. See [architecture](docs/ARCHITECTURE.md#v073-local-board-review).

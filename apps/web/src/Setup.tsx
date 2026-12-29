@@ -23,9 +23,9 @@ export { marks } from './PlayerKey'
 
 export const playStyle: Record<Personality, string> = {
   classic: 'Follows the selected difficulty.',
-  aggressive: 'Drills more and bids higher.',
-  conservative: 'Drills once and saves cash.',
-  strategic: 'Targets profitable pipelines.',
+  aggressive: 'Bids higher and backs longer-term investments.',
+  conservative: 'Drills once and favours quick payback.',
+  strategic: 'Targets connected plots and profitable pipelines.',
 }
 
 export function BotOptions({

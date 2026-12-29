@@ -102,3 +102,22 @@ Reproduce with `pnpm simulate offer-pacing 100 .local/v071-pacing-review`. We us
 All games finished with no rejected moves, invalid boards, money discrepancies or deck errors. Rates divide total proposals by total regular turns across the full batch. See the [CSV breakdown](balance/offer-pacing.csv) for emergency sales, land bids and rate proposals.
 
 **Try three rounds if a busy table finds offers distracting.** In this sample the rate dropped by 23% compared with the default. Four rounds reduced it by 33%, but the number of agreed deals also fell from 553 to 396 over 100 games. One player can turn off approaches independently. Keep the one-round default for now. Changing a proposal changes later decisions and can change game length. Scripted responses all arrived before expiry, so this study cannot recommend a human reading time.
+
+## Computer investments · v0.7.4
+
+We replayed seeds 0–99 at six and twelve seats on both v0.7.3 and v0.7.4, for 400 games. Half the seats are computers and half scripted players. The six simulation profiles rotate by seed. Sandbox uses standard density, a scaled deck, a 30% purchase target, computer offers, agreements and refineries. See the [per-game averages and reliability totals](balance/investment.csv). A turn is one company's opportunity. The simulation does not measure human reading time.
+
+| Seats | Version | Turns | First bankruptcy at turn | Bankruptcies | Pipelines built | Refineries built |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 6 | 0.7.3 | 139.61 | 51.72 | 4.25 | 9.63 | 2.52 |
+| 6 | 0.7.4 | 144.71 | 54.19 | 4.12 | 8.92 | 1.52 |
+| 12 | 0.7.3 | 258.78 | 86.88 | 8.75 | 26.35 | 6.14 |
+| 12 | 0.7.4 | 264.94 | 88.53 | 8.71 | 24.82 | 3.94 |
+
+Computers were more selective about refineries. Tables built about 40% fewer at six seats and 36% fewer at twelve. This counts construction decisions and does not establish a return on investment. The first bankruptcy occurred 2.47 turns later at six seats and 1.65 turns later at twelve. Only the six-seat estimate clearly separated from zero in this sample.
+
+Every game finished with zero rejected actions, invalid fields, deck errors or money discrepancies. Bankruptcy averages fell slightly, but the change is small relative to variation across seeds. Approximate 95% intervals for the paired differences in bankruptcies per game are −0.30 to +0.04 at six seats and −0.31 to +0.23 at twelve. These use the mean difference plus or minus 1.96 sample standard errors. First bankruptcy is averaged over games with an elimination. Turn counts increased by five to six on average. Neither table size gives strong evidence of a change in game length.
+
+**Recommendation.** Keep economic and card settings unchanged. Review actual choices on a table with several connected producers. Watch for a computer protecting its final open plot in a rescue sale, refusing an investment that cannot pay back before the last round, and avoiding a refinery that mostly benefits a competitor. Larger team and custom-deck studies would help establish how often these choices benefit the company.
+
+Reproduce with `pnpm simulate investment 100 .local/investment-review`. For the earlier engine, run the same v0.7.4 simulation script from a separate v0.7.3 checkout, placing it one directory below the root so its relative imports load that checkout's engine. The earlier runner lacked the refinery counter. Repeating the earlier runs with that counter matched all 200 original records after excluding CPU time and the new count. The main comparison used seeds 0–24 and 25–99 in separate batches with the same setup. No game rule or deck weight was changed from these results.
