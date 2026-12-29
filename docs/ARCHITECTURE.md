@@ -1,5 +1,14 @@
 # Local architecture
 
+## v0.8.1 account identity and saved setups
+
+The [Google integration](PROVIDERS.md) adds an interactive completion step to the existing server-verified provider flow. The API advertises protocol support with `googleSignup` and actual configuration with `google`. Older clients keep the previous completion response. New clients send `interactive: true` on signed-out completion. A linked Google subject signs in directly. For an unlinked subject the server consumes the popup proof and exchanges it for an opaque one-use ticket in the bounded attempt store. The ticket keeps the verified identity, trusted origin and original deadline on the server. It never goes into a URL, local storage or a room.
+
+- New accounts choose the existing profile nickname. The server creates the account, provider link, profile and login in one SQLite transaction. A conflicting claim rolls everything back. A Google account outside Gmail or Workspace needs a separate mailbox challenge with its own purpose and limits. Google-only accounts retain the existing password recovery and unlink safeguards.
+- Matching email never suffices to link. The current session can link through Connections, or the password login path can consume the ticket and check the existing password. The latter rechecks the deadline, password hash and provider uniqueness before committing a session and link together. A failed password attempt requires restarting Google sign-in. Account IDs and all existing associations stay in place.
+- `accountPresets` advertises a private HTTPS account API independent of the enabled providers. `POST /account/presets` accepts list, save, delete and latest actions. Authentication determines the owner. The larger JSON allowance is scoped to this endpoint. Validated [GameSetup](EXPANSION.md#account-presets) JSON is stored in `account_presets` keyed by account ID and name. Named writes enforce a per-owner limit and compare revisions before replacing or deleting. An empty name identifies the separate automatic slot, where the last successful write wins.
+- A loaded preset only changes the editor draft. The ordinary host validation still runs when applying settings. A lobby edit saves the automatic slot after host acknowledgement. An account service outage must not block table creation or roll back a committed edit. The setup library, profile links and account sessions are never room data. Browser-only saves remain separate and are never migrated in bulk.
+
 ## v0.8.0 multiplayer sessions
 
 The providers response advertises `playTogether` so a separately published web build can hide unsupported controls. Existing rooms and open invitations retain their previous behaviour. SQLite creates all new tables on startup.

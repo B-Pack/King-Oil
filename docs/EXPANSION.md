@@ -43,6 +43,14 @@ The default density and economy multiplier is 1. Crowded and Tight use 0.75, Spa
 
 In Cards, choose Custom to change the number of each payment and drilling combination, depletion or fire. Income, drilling and land can occur on the same draw, so category percentages overlap. The land selector independently changes the permission flags. The deck needs at least one drilling card and may contain at most 500 cards. The optional experiments have their own count and value controls. Market changes are 1–90%. See [event explanations and scoring](EXPANDED_ENGINE.md).
 
+### Account presets
+
+While signed in with Google or a password, open **Game options → My presets** before hosting or starting solo play. Hosts can also use **Edit game settings** in the join lobby. Enter a name and choose **Save to account**. On another device, sign in, select the name, review the setup and apply it. A load changes only the draft. Replace or delete a named preset with confirmation. If another device changed it, refresh and review the new version first.
+
+Each account has 24 named slots plus **Last applied settings**. Applying a setup updates that automatic slot unless you clear the checkbox for this application. A rejected lobby edit leaves the slot unchanged. A failed account save does not undo an accepted table change. A missing seed in a lobby edit leaves the live seed private and does not copy it to the library. An explicit seed is included in a saved setup, so protect exported JSON.
+
+To copy a device preset or an existing file, load or import it under **Testing & saved presets**, then name it under **My presets** and select **Save to account**. Signing in does not upload your browser's existing library. Local presets remain available to anyone using that browser.
+
 **Testing & saved presets** stores named versions in this browser, exports JSON and accepts files or pasted JSON. The source of truth for v1 is [GameConfig and GameSetup](../packages/protocol/src/expansion.ts), with strict [validation](../packages/config/src/options.ts). The root object holds `config` with `version: 1` and an optional `seed` beside it. A setup has no room credentials, seat identities, accounts, live board, private surveys or deck order. Roster, individual computer levels, drilling difficulty, cash visibility and the legacy inactivity option are separate room choices. Simulations and diagnostics use the [local command](BALANCE.md) so players cannot inspect the running engine. Unrecognized versions fail without replacing a valid selection. A missing legacy setup preserves the original defaults.
 
 ## Player guidance

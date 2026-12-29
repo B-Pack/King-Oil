@@ -1,6 +1,10 @@
 # Player accounts and game history
 
-Guest play stays available. In **Account & history** on the home screen or under **Settings** on the player device, create an account or sign in with email and password. Use 12–128 characters. The account stays signed in for the current tab for up to seven days. On shared devices, sign out when done.
+Guest play stays available. In **Account & history** on the home screen or under **Settings** on the player device, choose [Google](PROVIDERS.md) when enabled, or use an email address and a 12–128 character password. The account stays signed in for the current tab for up to seven days. On shared devices, sign out when done.
+
+## My presets
+
+When signed in, open **Game options → My presets** to save or load a private setup on any device. To copy an existing file, import its JSON under **Testing & saved presets**, then save it to your account. [See what is included](EXPANSION.md#account-presets).
 
 ## Which games count
 
@@ -20,9 +24,9 @@ This works for solo and shared player seats while the room is active. Hosts, spe
 
 ## Email verification and recovery
 
-On a server with mail configured, creating an account requires the latest eight-digit code sent to that address. For an existing account, select **Forgot password?**, request a reset code, then enter the code and a new password. A successful reset revokes every account session. Sign in again to see the same history.
+On a server with mail configured, creating a password account requires the latest eight-digit code sent to that address. Verified Gmail and Google Workspace signup skips this step. For Google accounts using other mailboxes, confirm the address within the five-minute Google sign-in window. For an existing account, select **Forgot password?**, request a reset code, then enter the code and a new password. A successful reset revokes every account session. Sign in again to see the same history.
 
-A code works for one purpose and one address. It expires after 15 minutes, five incorrect guesses, a new code for that purpose, successful use or a server restart. The server retains only a keyed digest in memory. There are no reset links or credentials in URLs. To protect account privacy, the request screen gives the same response for a known or unknown address. If no message arrives, check the address and spam folder or contact the host. A delivery error generates a generic server warning.
+A code works for one purpose and one address. It expires after 15 minutes (five for Google), five incorrect guesses, a new code for that purpose, successful use or a server restart. The server retains only a keyed digest in memory. There are no reset links or credentials in URLs. To protect account privacy, the request screen gives the same response for a known or unknown address. If no message arrives, check the address and spam folder or contact the host. A delivery error generates a generic server warning.
 
 ### Operator setup
 
@@ -33,9 +37,9 @@ A code works for one purpose and one address. It expires after 15 minutes, five 
 
 ### Data and safeguards
 
-The API accepts JSON POST bodies up to 2 KiB, allows exact origins in production and marks responses private through `Cache-Control: no-store`. For sign-in, the server trims and lowercases the address, preserves the password as entered and uses asynchronous scrypt with a random 16-byte salt, N = 32,768, r = 8 and p = 3. It limits concurrent password work to three hashes. Unknown accounts go through the same password work as a failed login.
+The API accepts JSON POST bodies up to 2 KiB (68 KiB on `/account/presets` for setup JSON), allows exact origins in production and marks responses private through `Cache-Control: no-store`. For sign-in, the server trims and lowercases the address, preserves the password as entered and uses asynchronous scrypt with a random 16-byte salt, N = 32,768, r = 8 and p = 3. It limits concurrent password work to three hashes. Unknown accounts go through the same password work as a failed login.
 
-A random 32-byte bearer token lives in browser session storage. The server saves its SHA-256 digest and expiry. Logout revokes the current session. Account credentials travel separately from seat credentials. Only an authenticated account can request its own history. The database and backups contain email addresses, password hashes, session digests and long-lived game summaries. Restrict file access and decide account and backup retention before public use. Restoring a backup can restore old sessions and passwords. Invalidate restored sessions and assess credential changes before reopening access.
+A random 32-byte bearer token lives in browser session storage. The server saves its SHA-256 digest and expiry. Logout revokes the current session. Account credentials travel separately from seat credentials. Only an authenticated account can request its own history. The database and backups contain email addresses, password hashes, session digests, linked identities, saved setup JSON including any supplied seeds, and long-lived game summaries. Restrict file access and decide account and backup retention before public use. Restoring a backup can restore old sessions and passwords. Invalidate restored sessions and assess credential changes before reopening access.
 
 The single server limits account requests to 60 per minute per direct peer, eight password operations per address and operation type per 15 minutes, and three code requests per address and purpose per 15 minutes. These counters and outstanding codes reset on restart. Behind the tunnel the direct peer can represent many players. Review traffic limits at the trusted edge before scaling. The server ignores untrusted forwarding headers. Multiple server processes would need shared challenge and rate-limit storage.
 

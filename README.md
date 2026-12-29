@@ -1,4 +1,6 @@
-# King Oil · v0.8.0 local review
+# King Oil · v0.8.1 local review
+
+Open **Account & history** to [sign up with Google or link an existing account](docs/PROVIDERS.md) on a configured server. Use the same email to keep your custom username, friends and games. In **Game options → My presets**, save a [private game configuration](docs/EXPANSION.md#account-presets) to reuse on another phone or computer. Password accounts can use the same library. Guest play and local JSON files still work.
 
 Sign in and select **Host by invitation only** before hosting to restrict new seats to invited accounts. In **Friends**, enable online status to mark yourself **Ready to play**. At a team table, use **Company** to flag a plot privately for human teammates. After the game, select **Play again** on each player’s results screen to return to the same lineup with a fresh oil field. [Multiplayer guide](docs/SOCIAL.md)
 
