@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { setSignal } from './signals'
 import { Accounts } from './accounts'
 import { accountFor, digest } from './accountAuth'
 import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from './regions'
@@ -129,6 +130,17 @@ export class Store {
 
   close() {
     this.db.close()
+  }
+
+  signal({ code, actor }: Session, round: unknown, intent: unknown) {
+    return this.transaction(() => {
+      const game = this.read(code)
+      setSignal(game, actor, round, intent)
+      this.db
+        .prepare("UPDATE rooms SET snapshot=json_set(snapshot, '$.teamSignals', json(?)) WHERE code=?")
+        .run(JSON.stringify(game.teamSignals), code)
+      return game
+    })
   }
 
   muteOffers({ code, actor }: Session, muted: boolean) {
@@ -485,6 +497,14 @@ export class Store {
       game.lobbyTerrain = dice(settings, 'terrain')(0x40000000)
 
     return { opening, settings }
+  }
+
+  rematchOpen(code: string) {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM rematches m JOIN rooms r ON m.destination=r.code WHERE m.source=? AND json_extract(r.snapshot,'$.phase')='lobby'",
+      )
+      .get(code)
   }
 
   // Only a finished game's existing controller can return. A report, room code

@@ -105,7 +105,7 @@ export function Title({
               type: 'create',
               publicCash,
               setup,
-              ...(signedIn && locked ? { inviteOnly: true as const } : {}),
+              ...(locked ? { inviteOnly: true as const } : {}),
             })
           }
         >
@@ -115,7 +115,7 @@ export function Title({
           <Smartphone /> Join game
         </a>
       </div>
-      {signedIn && (
+      {(signedIn || locked) && (
         <label className="idle-choice">
           <input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />
           Host by invitation only
@@ -733,12 +733,12 @@ export function GamePanel({
         </>
       ) : phase === 'lobby' ? (
         <>
-          <h2>Join the table</h2>
+          <h2>{room.rematchLobby ? 'Rematch' : room.inviteOnly ? 'Private table' : 'Join the table'}</h2>
           {room.rematchLobby ? (
-            <p>Rematch · Players return from their results screen. Everyone must ready up again.</p>
+            <p>Players return from their results screen. Everyone must ready up again.</p>
           ) : room.inviteOnly ? (
             <p>
-              Invite only · Open Friends to invite players. To play yourself, sign in on another device and
+              Use Invite friends to fill seats. To play, sign in with the host account on another device and
               enter this code.
             </p>
           ) : (

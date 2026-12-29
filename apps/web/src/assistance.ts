@@ -249,7 +249,7 @@ export function lessons(room: Snapshot | null): Lesson[] {
         '. Cash, land and debts stay separate. Only solvent members contribute to the team score. Everyone on a team shares its place. Last team standing wins immediately. ' +
         victoryLabel(c) +
         '.',
-      'Computer teammates pass when your team leads an auction and avoid building lines that bill your team. Keep cash for your own bills.',
+      'On Company, human teammates on separate devices can share one private signal each per round. Signals never commit a move. Computer teammates pass when your team leads an auction and avoid building lines that bill your team. Keep cash for your own bills.',
     )
   if (c.teamGifts)
     add(

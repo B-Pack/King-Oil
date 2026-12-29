@@ -254,10 +254,11 @@ function update(
       .prepare(
         `SELECT c.actor FROM credentials c JOIN rooms r ON c.room=r.code
       WHERE c.room=? AND c.digest=? AND ${openLobby}
-        AND (NOT coalesce(json_extract(r.snapshot,'$.inviteOnly'),0) OR c.actor='host')
+        AND (NOT coalesce(json_extract(r.snapshot,'$.inviteOnly'),0) OR (c.actor='host'
+          AND EXISTS(SELECT 1 FROM private_tables t WHERE t.room=r.code AND t.creator=?)))
         AND NOT EXISTS(SELECT 1 FROM seat_owners o WHERE o.account=? AND o.room=r.code)`,
       )
-      .get(data.room, digest(data.token), now - oldRoom, target)
+      .get(data.room, digest(data.token), now - oldRoom, account, target)
     if (!seat) throw new SocialError('Use an open lobby with a free seat for this friend.')
     inbox(db, account, now)
     const sent = db
@@ -339,7 +340,7 @@ export function mountSocial(router: Router, db: DatabaseSync, allow?: (account: 
             .get(pulse.data.room, account)
         db.prepare(
           'INSERT INTO friend_presence VALUES(?,?,?) ON CONFLICT(session) DO UPDATE SET seen=excluded.seen,playing=excluded.playing',
-        ).run(digest(bearer(req)!), now, Number(!!playing))
+        ).run(session, now, Number(!!playing))
       }
       return res.json({ count: inbox(db, account, now) })
     }

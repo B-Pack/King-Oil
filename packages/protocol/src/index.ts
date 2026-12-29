@@ -242,7 +242,16 @@ export interface Activity {
   siteId?: string
   payments: { from: string; to: string; amount: number; category: Category }[]
 }
+export const signalKinds = [
+  'Review this plot',
+  'Interested in buying',
+  'Planning a pipeline',
+  'Saving cash',
+] as const
+export type SignalIntent = { kind: (typeof signalKinds)[number]; plot?: number }
+export type TeamSignal = SignalIntent & { from: string; round: number }
 export interface Snapshot {
+  teamSignals?: TeamSignal[]
   /** Only the acting computer receives its eligible recipients. */
   computerContacts?: string[]
   // Only the receiving player gets their own preferences and closed offers.
@@ -272,6 +281,7 @@ export interface Snapshot {
   joinCode?: string
   inviteOnly?: boolean
   rematchLobby?: boolean
+  rematchOpen?: boolean
   canConfigure?: boolean
   drilling?: Difficulty
   odds?: number
@@ -383,6 +393,7 @@ export type Ack = (reply: Reply) => void
 export interface ClientEvents {
   resumable: (request: Extract<Access, { type: 'resume' }>, ack: (active: boolean) => void) => void
   access: (request: Access, ack: Ack) => void
+  signal: (code: string, round: number, intent: SignalIntent | null, ack: Ack) => void
   muteOffers: (code: string, muted: boolean, ack: Ack) => void
   endSolo: (code: string, ack: Ack) => void
   command: (command: Command, ack: Ack) => void

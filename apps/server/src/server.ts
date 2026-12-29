@@ -1,3 +1,4 @@
+import { signalTeam } from './signals'
 import manifest from '../package.json' with { type: 'json' }
 import { createServer } from 'node:http'
 import type { Socket as NetworkSocket } from 'node:net'
@@ -135,7 +136,16 @@ export function createGameServer(path: string, options = socketConfig({})) {
     // projection and ledger only after the handoff has been acknowledged.
     const shared = session.actor === sharedDevice && game.passPlay
     const actor = shared && !shared.locked ? shared.seat : session.actor
-    return wire.snapshot(game, { ...session, actor }, present, store.ledger(game.code, actor), viewers)
+    const snapshot = wire.snapshot(
+      game,
+      { ...session, actor },
+      present,
+      store.ledger(game.code, actor),
+      viewers,
+    )
+    if (game.phase === 'finished' && actor !== viewer && store.rematchOpen(game.code))
+      snapshot.rematchOpen = true
+    return snapshot
   }
 
   function publish(game: Game, audience = presence(game.code)) {
@@ -333,6 +343,24 @@ export function createGameServer(path: string, options = socketConfig({})) {
         publish(game, audience)
         const preview = previews.get(game.code)
         if (preview) client.emit('preview', preview.target)
+      } catch (error) {
+        reject(ack, error)
+      }
+    })
+
+    const signals = permit(12, 10_000)
+    client.on('signal', (code, round, intent, ack) => {
+      if (typeof ack !== 'function') return
+      const session = sessions.get(client)
+      if (!messages() || !session || session.code !== code || !signals())
+        return ack({ ok: false, error: 'Wait a moment and try again.' })
+      try {
+        const game = store.signal(session, round, intent)
+        const audience = presence(code)
+        const team = signalTeam(game, session.actor)
+        for (const [peer, seat] of audience.clients)
+          if (signalTeam(game, seat.actor) === team) peer.emit('snapshot', view(game, seat, audience))
+        ack({ ok: true, revision: game.revision })
       } catch (error) {
         reject(ack, error)
       }

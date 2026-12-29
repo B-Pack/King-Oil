@@ -430,6 +430,9 @@ function Game(props: GameProps) {
           >
             <Icon size={20} />
             {name}
+            {name === 'Company' && tab !== 'Company' && room.teamSignals?.some((s) => s.from !== me.id) && (
+              <span className="ph-turn-alert" aria-label="Team signal" />
+            )}
             {name === main && !following && alert && !awaitingDraw && (
               <span className="ph-turn-alert" aria-label="Action available" />
             )}

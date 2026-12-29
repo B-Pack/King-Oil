@@ -355,9 +355,10 @@ export function Report({ room }: { room: Snapshot }) {
       {together && !room.viewer && (
         <section className="rematch">
           <button className="cta" data-testid="rematch" disabled={!connected || busy} onClick={rematch}>
-            Play again
+            {room.rematchOpen ? 'Join rematch' : 'Play again'}
           </button>
-          <small>
+          <small aria-live="polite">
+            {room.rematchOpen && <strong>A rematch is waiting. </strong>}
             Same companies and rules · Fresh oil field and starting cash.
             {!room.solo && !room.passPlay && ' Each player returns here to claim their seat and ready up.'}
           </small>

@@ -3,7 +3,16 @@ import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
-import type { Action, Access, Preview, Snapshot, ClientEvents, ServerEvents, Reply } from '@king/protocol'
+import type {
+  SignalIntent,
+  Action,
+  Access,
+  Preview,
+  Snapshot,
+  ClientEvents,
+  ServerEvents,
+  Reply,
+} from '@king/protocol'
 
 const socket: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
   autoConnect: false,
@@ -153,6 +162,15 @@ socket.on('soloEnded', (code) => {
   if (saved()?.code === code) localStorage.removeItem(savedKey)
   leave()
 })
+export async function signal(code: string, round: number, intent: SignalIntent | null) {
+  if (!socket.connected || state().room?.code !== code) return 'Reconnect to send signals.'
+  try {
+    const reply = await socket.timeout(4000).emitWithAck('signal', code, round, intent)
+    return reply.ok ? '' : reply.error
+  } catch {
+    return 'Could not confirm the signal. Check your connection.'
+  }
+}
 export async function muteOffers(code: string, muted: boolean) {
   if (socket.connected && state().room?.code === code) {
     try {

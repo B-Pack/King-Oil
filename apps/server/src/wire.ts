@@ -1,3 +1,4 @@
+import { teamSignals } from './signals'
 import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
@@ -52,7 +53,12 @@ export const access = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('recover'), code }),
   z.strictObject({
-    type: z.enum(['resume', 'rematch']),
+    type: z.literal('rematch'),
+    code,
+    token: z.string().regex(/^[\w-]{43}$/),
+  }),
+  z.strictObject({
+    type: z.literal('resume'),
     code,
     token: z.string().regex(/^[\w-]{43}$/),
   }),
@@ -203,6 +209,7 @@ export function snapshot(
     recoveryRolls: game.recoveryRolls,
     endsAt: game.endsAt,
     modifiers: game.modifiers,
+    teamSignals: teamSignals(game, actor),
     surveys: game.privateSurveys?.[actor],
     maxBid: game.maxBids?.[actor],
     drilling: game.drilling ?? 'hard',

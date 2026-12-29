@@ -396,3 +396,24 @@ it('checks private admission at seat creation and revokes even opened invitation
   expect(store.access(join, b).game.seats).toHaveLength(2)
   expect(() => store.access(join, b)).toThrow(/Invite only/)
 })
+
+it('requires the same host account and rechecks private invitation expiry and blocking', async () => {
+  const { bea, alice } = await connect()
+  const host = store.access({ type: 'create', publicCash: true, inviteOnly: true }, a)
+  const room = host.game.code
+  const invite = { type: 'invite', room, token: host.token, id: bea }
+  await call(b, { ...invite, id: alice }, 'friends', 400)
+  const accept = async () => {
+    const invitation = (await call(a, invite)).contacts[0].sent
+    await call(b, { type: 'join', invitation })
+    return invitation as string
+  }
+  const join = { type: 'join', code: room, name: 'Bea', colour: 'red' } as const
+  const expired = await accept()
+  db.prepare('UPDATE invitations SET expires=0 WHERE id=?').run(expired)
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  await accept()
+  await call(a, { type: 'block', id: bea })
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  expect(db.prepare('SELECT * FROM admissions').all()).toEqual([])
+})

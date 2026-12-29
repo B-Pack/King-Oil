@@ -511,6 +511,8 @@ it('returns a mixed table in one fresh lobby, protecting each seat and recheckin
     (await connect().emitWithAck('access', { type: 'join', name: 'Extra', colour: 'red', code: room.code }))
       .ok,
   ).toBe(false)
+  const waiting = await enter({ type: 'resume', code, token: tv.token! })
+  expect(waiting.initial.rematchOpen).toBe(true)
   const display = await enter(back(tv))
   const watch = await enter({ type: 'watch', code: display.initial.watchCode! })
   expect(watch.initial.joinCode).toBeUndefined()
@@ -519,4 +521,72 @@ it('returns a mixed table in one fresh lobby, protecting each seat and recheckin
   await transferred.move({ type: 'ready', ready: true })
   await second.move({ type: 'ready', ready: true })
   expect((await display.move({ type: 'start' })).phase).toBe('land')
+})
+
+it('scopes team signals to solvent human teammates without disturbing play or the clock', async () => {
+  const tv = await enter({
+    type: 'create',
+    publicCash: false,
+    setup: { config: { ...presetConfig('tycoon'), teamSize: 2, turnSeconds: 60 } },
+  })
+  const { code, watchCode } = tv.initial
+  const watch = await enter({ type: 'watch', code: watchCode! })
+  const a = await enter({ type: 'join', code, colour: 'red', name: 'Annie' })
+  const b = await enter({ type: 'join', code, colour: 'blue', name: 'Ben' })
+  const c = await enter({ type: 'join', code, colour: 'yellow', name: 'Clara' })
+  await tv.move({ type: 'addBot', difficulty: 'medium' })
+  for (const client of [a, b, c]) await client.move({ type: 'ready', ready: true })
+  const intent = { kind: 'Review this plot', plot: 2 } as const
+  const send = (client: typeof tv, round: number, plot = 2) =>
+    client.socket.emitWithAck('signal', code, round, { ...intent, plot })
+  expect((await send(a, 0)).ok).toBe(false)
+  const start = await tv.move({ type: 'start' })
+  const round = start.round ?? 0
+  for (const client of [tv, watch, b]) expect((await send(client, round)).ok).toBe(false)
+  expect((await send(a, round, 81)).ok).toBe(false)
+  expect((await send(a, round + 1)).ok).toBe(false)
+  expect(await send(a, round)).toEqual({ ok: true, revision: start.revision })
+  const teammate = await c.sync()
+  expect(teammate.teamSignals).toEqual([{ ...intent, from: a.seat, round }])
+  expect(teammate.idleDeadline).toBe(start.idleDeadline)
+  for (const client of [tv, watch, b]) expect((await client.sync()).teamSignals).toBeUndefined()
+  const resumed = await enter({ type: 'resume', code, token: c.token! })
+  expect(resumed.initial.teamSignals).toEqual(teammate.teamSignals)
+  await send(a, round, 3)
+  expect((await c.sync()).teamSignals).toHaveLength(1)
+  await a.socket.emitWithAck('signal', code, round, null)
+  expect((await c.sync()).teamSignals).toEqual([])
+  await send(a, round)
+  db.prepare("UPDATE rooms SET snapshot=json_set(snapshot,'$.round',?) WHERE code=?").run(round + 1, code)
+  expect((await enter({ type: 'resume', code, token: c.token! })).initial.teamSignals).toEqual([])
+})
+
+it('rematches pass-and-play without multiplying credentials or copying hidden state', async () => {
+  const original = await enter({
+    type: 'passPlay',
+    publicCash: false,
+    drilling: 'medium',
+    players: [
+      { name: 'Lin', colour: 'red' },
+      { name: 'Jean', colour: 'blue' },
+    ],
+  })
+  const { code } = original.initial
+  const before = db.prepare('SELECT settings FROM rooms WHERE code=?').get(code)
+  db.prepare(
+    "UPDATE rooms SET snapshot=json_set(snapshot,'$.phase','finished','$.hold',NULL,'$.report',json(?)) WHERE code=?",
+  ).run(JSON.stringify({ places: {}, history: [], winners: [] }), code)
+  const request = { type: 'rematch', code, token: original.token! } as const
+  const next = await enter(request)
+  expect(next.initial).toMatchObject({ phase: 'land', drilling: 'medium', passPlay: { locked: true } })
+  expect(next.initial.seats.map((s) => s.name)).toEqual(['Lin', 'Jean'])
+  expect(next.initial.seats.map((s) => s.id)).not.toEqual(original.initial.seats.map((s) => s.id))
+  expect(next.initial.watchCode).toBeUndefined()
+  expect(db.prepare('SELECT settings FROM rooms WHERE code=?').get(next.initial.code)).not.toEqual(before)
+  expect(db.prepare('SELECT actor FROM credentials WHERE room=?').all(next.initial.code)).toEqual([
+    { actor: 'pass-play' },
+  ])
+  await stop()
+  await start()
+  expect((await enter(request)).token).toBe(next.token)
 })
