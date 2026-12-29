@@ -16,6 +16,7 @@ const googleUser = 'player@gmail.com'
 const steam = '76561190000000001'
 const client = 'fixture.apps.googleusercontent.com'
 let db: DatabaseSync, server: Server, base: string
+let emailCode: string
 let keys: Awaited<ReturnType<typeof generateKeyPair>>
 let idToken = '',
   authorized = true,
@@ -36,6 +37,8 @@ beforeEach(async () => {
   app.use('/disabled', disabled)
   const remote = await exportJWK(keys.publicKey)
   const cfg = {
+    RESEND_API_KEY: 'fixture',
+    ACCOUNT_EMAIL_FROM: 'tester@example.org',
     GOOGLE_CLIENT_ID: client,
     GOOGLE_CLIENT_SECRET: 'fixture-secret',
     STEAM_LINK_ENABLED: 'true',
@@ -51,6 +54,10 @@ beforeEach(async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (target, options) => {
     const url = new URL(String(target))
     requests.push(url.hostname)
+    if (url.hostname === 'api.resend.com') {
+      emailCode = JSON.parse(String(options?.body)).text.match(/[0-9]{8}/)[0]
+      return Response.json({})
+    }
     if (url.href === 'https://www.googleapis.com/oauth2/v3/certs')
       return Response.json({ keys: [{ ...remote, kid: 'fixture', use: 'sig', alg: 'RS256' }] })
     if (url.href === 'https://oauth2.googleapis.com/token') {
@@ -301,4 +308,98 @@ it('matches only opt-in Steam friends, excludes blocks and requests, rate limits
   expect((await post('/unlink', { provider: 'steam' }, token)).status).toBe(200)
   expect((await post('/suggestions', {}, token)).status).toBe(400)
   expect(db.prepare('SELECT 1 FROM provider_links WHERE account=?').get(id)).toBeUndefined()
+})
+
+async function interactive(claims: Record<string, unknown> = {}) {
+  const proof = await google(undefined, claims)
+  const result = await post('/finish', { ...proof, interactive: true })
+  expect(result.ok).toBe(true)
+  return result.json()
+}
+
+it('creates a passwordless profile with a chosen username after a verified Google callback', async () => {
+  const next = await interactive()
+  expect(next).toMatchObject({ next: 'create', email: googleUser, checkMail: false })
+  expect(db.prepare('SELECT * FROM accounts').all()).toHaveLength(0)
+  const confirm = { next: 'create', ticket: next.ticket, nickname: 'North Star' }
+  expect((await post('/confirm', { ...confirm, email: 'other@example.org' })).status).toBe(400)
+  expect((await post('/confirm', confirm, undefined, 'https://other.example.org')).status).toBe(403)
+  expect((await post('/confirm', { ...confirm, nickname: '  ' })).status).toBe(400)
+  const session = await (await post('/confirm', confirm)).json()
+  expect(session.token).toHaveLength(43)
+  expect((await post('/confirm', confirm)).status).toBe(400)
+  expect(
+    db
+      .prepare(
+        'SELECT email,salt,nickname,custom FROM accounts JOIN profiles ON profiles.account=accounts.id',
+      )
+      .get(),
+  ).toMatchObject({ email: googleUser, salt: '', nickname: 'North Star', custom: 1 })
+  expect((await interactive()).token).toHaveLength(43)
+  expect(db.prepare('SELECT COUNT(*) n FROM accounts').get()?.n).toBe(1)
+})
+
+it('requires the matching password before linking and keeps the original profile, history and friends', async () => {
+  const { id } = account(googleUser)
+  const other = account('peer@example.org')
+  const password = 'a local test passphrase'
+  const { scryptSync } = await import('node:crypto')
+  db.prepare('UPDATE accounts SET password_hash=? WHERE id=?').run(
+    scryptSync(password, 'salt', 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }).toString('hex'),
+    id,
+  )
+  db.prepare("UPDATE profiles SET nickname='Old nickname',custom=1 WHERE account=?").run(id)
+  db.prepare('INSERT INTO friendships VALUES(?,?,1)').run(id, other.id)
+  db.prepare("INSERT INTO account_history(account,actor,result) VALUES(?,'old-seat','{}')").run(id)
+  const bad = await interactive()
+  expect(bad.next).toBe('link')
+  const body = { next: 'link', ticket: bad.ticket, password }
+  expect((await post('/confirm', { ...body, password: 'wrong password' })).status).toBe(401)
+  expect((await post('/confirm', body)).status).toBe(400)
+  expect(db.prepare('SELECT * FROM provider_links').all()).toHaveLength(0)
+  const { ticket } = await interactive({ email: googleUser.toUpperCase() })
+  const ok = await post('/confirm', { ...body, ticket })
+  expect(ok.status).toBe(200)
+  const { token } = await ok.json()
+  expect(await (await post('', {}, token)).json()).toMatchObject({ linkedGoogle: true, password: true })
+  expect((await interactive()).token).toHaveLength(43)
+  expect(
+    db
+      .prepare(
+        "SELECT p.account,p.nickname FROM profiles p JOIN provider_links l USING(account) JOIN account_history h USING(account) JOIN friendships f ON f.sender=p.account WHERE h.actor='old-seat'",
+      )
+      .get(),
+  ).toMatchObject({ account: id, nickname: 'Old nickname' })
+  expect(db.prepare('SELECT COUNT(*) n FROM accounts').get()?.n).toBe(2)
+})
+
+it('expires signup tickets without leaving a partial account', async () => {
+  const pending = await interactive({ email: 'person@workspace.example', hd: 'workspace.example' })
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 301000)
+  expect((await post('/confirm', { next: 'create', ticket: pending.ticket, nickname: 'New' })).status).toBe(
+    400,
+  )
+  expect(db.prepare('SELECT * FROM accounts').all()).toHaveLength(0)
+})
+
+it('requires current mailbox ownership for a Google identity using external mail', async () => {
+  const pending = await interactive({ email: 'outside@example.org' })
+  expect(pending.checkMail).toBe(true)
+  const body = { next: 'create', ticket: pending.ticket, nickname: 'Frontier' }
+  expect((await post('/confirm', body)).status).toBe(400)
+  expect(db.prepare('SELECT * FROM accounts').all()).toHaveLength(0)
+  expect(emailCode).toMatch(/^[0-9]{8}$/)
+  expect((await post('/confirm', { ...body, code: emailCode })).status).toBe(200)
+  expect((await post('/confirm', { ...body, code: emailCode })).status).toBe(400)
+})
+
+it('rolls back a second signup if another tab links the same Google identity first', async () => {
+  const first = await interactive()
+  const second = await interactive({ email: 'updated@gmail.com' })
+  const create = (ticket: string) => post('/confirm', { next: 'create', ticket, nickname: 'Mesa' })
+  expect((await create(first.ticket)).status).toBe(200)
+  expect((await create(second.ticket)).status).toBe(409)
+  expect(db.prepare('SELECT email FROM accounts').all()).toEqual([{ email: googleUser }])
+  for (const table of ['account_sessions', 'provider_links', 'profiles'])
+    expect(db.prepare('SELECT COUNT(*) n FROM ' + table).get()?.n).toBe(1)
 })

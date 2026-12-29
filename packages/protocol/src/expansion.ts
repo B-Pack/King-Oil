@@ -86,3 +86,12 @@ export interface Survey {
   plot: number
   message: string
 }
+
+// Private account library only. Never project saved seeds into a room.
+export const accountPresetLimit = 24
+export interface SavedSetup {
+  name: string
+  revision: string
+  updated: number
+  setup: GameSetup
+}

@@ -1,3 +1,4 @@
+import { mountPresets } from './presets'
 import { authenticated, bearer, digest, sessionLifetime } from './accountAuth'
 import { mountSocial } from './social'
 import { mountProviders } from './providers'
@@ -36,10 +37,11 @@ function derive(password: string, salt: string) {
 }
 
 type Purpose = 'register' | 'reset'
+type MailPurpose = Purpose | 'google'
 type Mail = { key: string; from: string }
 
-async function deliver(mail: Mail, to: string, purpose: Purpose, code: string) {
-  const action = purpose === 'register' ? 'create your King Oil account' : 'reset your King Oil password'
+async function deliver(mail: Mail, to: string, purpose: MailPurpose, code: string) {
+  const action = purpose === 'reset' ? 'reset your King Oil password' : 'create your King Oil account'
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     redirect: 'error',
@@ -49,7 +51,7 @@ async function deliver(mail: Mail, to: string, purpose: Purpose, code: string) {
       from: mail.from,
       to: [to],
       subject: 'Your King Oil verification code',
-      text: `Use ${code} to ${action}. This code expires in 15 minutes. Do not share it. If you did not request this, ignore this email.`,
+      text: `Use ${code} to ${action}. This code expires in ${purpose === 'google' ? 5 : 15} minutes. Do not share it. If you did not request this, ignore this email.`,
     }),
   })
   await response.body?.cancel()
@@ -222,7 +224,13 @@ export class Accounts {
     return createHmac('sha256', this.codeKey).update(key).update(value).digest()
   }
 
-  private challenge(res: Response, mail: Mail | undefined, address: string, purpose: Purpose) {
+  private challenge(
+    res: Response,
+    mail: Mail | undefined,
+    address: string,
+    purpose: MailPurpose,
+    payload: object = { verify: true },
+  ) {
     if (!mail)
       return res.status(503).json({ error: 'Email delivery is off on this server. Contact the host.' })
     const key = purpose + ':' + digest(address)
@@ -230,10 +238,14 @@ export class Accounts {
     const exists = !!this.db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(address)
     // Same response and rate accounting for every address. Delivery is never on
     // the HTTP response path. Never log provider bodies, addresses or codes.
-    res.status(202).json({ verify: true })
+    res.status(202).json(payload)
     if (exists !== (purpose === 'reset')) return
     const value = randomInt(100_000_000).toString().padStart(8, '0')
-    const entry = { mac: this.mac(key, value), until: Date.now() + 15 * minute, attempts: 5 }
+    const entry = {
+      mac: this.mac(key, value),
+      until: Date.now() + (purpose === 'google' ? 5 : 15) * minute,
+      attempts: 5,
+    }
     this.challenges.set(key, entry)
     void deliver(mail, address, purpose, value).catch(() => {
       if (this.challenges.get(key) === entry) this.challenges.delete(key)
@@ -241,7 +253,7 @@ export class Accounts {
     })
   }
 
-  private consume(address: string, purpose: Purpose, value: string) {
+  private consume(address: string, purpose: MailPurpose, value: string) {
     const key = purpose + ':' + digest(address)
     const entry = this.challenges.get(key)
     if (!entry || entry.until <= Date.now()) return false
@@ -256,6 +268,7 @@ export class Accounts {
     address: string,
     password: string,
     verification?: string,
+    google?: { subject: string; expires: number },
   ) {
     // A busy server should not use up a valid email code.
     if (this.working >= 3) return limited(res)
@@ -317,6 +330,20 @@ export class Accounts {
           this.db.exec('ROLLBACK')
           return res.status(401).json({ error: 'Sign in again with your current password.' })
         }
+        if (
+          google &&
+          (google.expires <= Date.now() ||
+            !this.db
+              .prepare(
+                "INSERT OR IGNORE INTO provider_links(provider,subject,account) SELECT 'google',?,id FROM accounts WHERE email=? AND salt<>''",
+              )
+              .run(google.subject, address).changes)
+        ) {
+          this.db.exec('ROLLBACK')
+          return res
+            .status(409)
+            .json({ error: 'Google could not be linked. Check Connections or start again.' })
+        }
       }
       this.db.exec('COMMIT')
     } catch (error) {
@@ -346,18 +373,31 @@ export class Accounts {
       if (req.method !== 'POST' || !req.is('application/json') || req.url.includes('?')) return invalid(res)
       // All browsers can share a tunnel peer. Charge authenticated game and social
       // traffic to the account while keeping the login budget independent.
-      const member = ['/profile', '/friends', '/scores', '/pulse', '/history', '/games', '/replay'].includes(
-        req.path,
-      )
+      const member = [
+        '/presets',
+        '/profile',
+        '/friends',
+        '/scores',
+        '/pulse',
+        '/history',
+        '/games',
+        '/replay',
+      ].includes(req.path)
         ? authenticated(this.db, req)
         : undefined
       const bucket = member ? 'account:' + member : 'ip:' + req.socket.remoteAddress
       if (!this.allow(bucket, 60, minute)) return limited(res)
       next()
     })
+    mountPresets(router, this.db)
     router.use(express.json({ limit: '2kb', inflate: false }))
     mountSocial(router, this.db)
-    mountProviders(router, this.db, app, origins, production)
+    mountProviders(router, this.db, app, origins, production, {
+      send: (res, address, payload) => this.challenge(res, mail, address, 'google', payload),
+      verify: (address, code) => this.consume(address, 'google', code),
+      link: (res, address, password, google) =>
+        this.authenticate(res, 'login', address, password, undefined, google),
+    })
     router.post('/games', (req, res) => {
       const id = authenticated(this.db, req)
       if (!id) return res.status(401).json({ error: 'Sign in again to see your games.' })
