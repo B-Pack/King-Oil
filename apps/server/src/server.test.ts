@@ -414,6 +414,22 @@ it('checks explicit origins on a custom production socket path behind a proxy', 
   expect(await client('https://play.example.org', route).emitWithAck('clock')).toBeGreaterThan(0)
 })
 
+it('accepts only same-origin browser polling on a configured production host when Origin is absent', async () => {
+  await server.close()
+  const settings = socketConfig({ NODE_ENV: 'production', PUBLIC_WEB_URL: 'https://play.example.org' })
+  await start(settings)
+  const poll = url + '/socket.io/?EIO=4&transport=polling'
+  const same = { 'Sec-Fetch-Site': 'same-origin' }
+  const request = (headers: Record<string, string>) => fetch(poll, { headers })
+  expect((await request(same)).status).toBe(403)
+  settings.origins.push(url)
+  expect((await request({})).status).toBe(403)
+  expect((await request({ ...same, Origin: 'https://other.example.org' })).status).toBe(403)
+  expect((await request({ ...same, Origin: 'null' })).status).toBe(403)
+  expect((await request({ 'Sec-Fetch-Site': 'same-site' })).status).toBe(403)
+  expect((await request(same)).status).toBe(200)
+})
+
 it('rejects fabricated costs, malformed actions and client attempts to expire an auction', async () => {
   const { a } = await lobby()
   for (const invalid of [

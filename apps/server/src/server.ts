@@ -82,10 +82,18 @@ export function createGameServer(path: string, options = socketConfig({})) {
     cors: { origin: origins },
     allowRequest(req, done) {
       const { origin, host } = req.headers
-      // The public site and API can sit behind different proxies. Only local
-      // development may infer an origin from Host or omit it for scripted clients.
+      // Browsers omit Origin on a same-origin polling GET. Require both
+      // browser fetch metadata and a configured host for that one case.
+      // Never override an explicit Origin or relax the WebSocket check.
+      const sameOriginPoll =
+        origin === undefined &&
+        req.method === 'GET' &&
+        !req.headers.upgrade &&
+        req.headers['sec-fetch-site'] === 'same-origin' &&
+        origins.some((allowed) => new URL(allowed).host === host) &&
+        new URLSearchParams(req.url?.split('?')[1]).get('transport') === 'polling'
       const local = !production && (!origin || origin === 'http://' + host || origin === 'https://' + host)
-      done(null, local || (!!origin && origins.includes(origin)))
+      done(null, local || sameOriginPoll || (!!origin && origins.includes(origin)))
     },
   })
 
