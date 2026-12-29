@@ -1,5 +1,5 @@
 import { CompanyLogo } from '../CompanyLogo'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   Box,
@@ -187,7 +187,8 @@ export function IdleTimer({
   me,
   act,
   disabled,
-}: Pick<ScreenProps, 'room' | 'now'> & Pick<Controls, 'me' | 'act' | 'disabled'>) {
+  vibration,
+}: Pick<ScreenProps, 'room' | 'now' | 'vibration'> & Pick<Controls, 'me' | 'act' | 'disabled'>) {
   const [time, setTime] = useState(now)
   useEffect(() => {
     if (room.idlePausedAt !== undefined) return
@@ -198,6 +199,22 @@ export function IdleTimer({
   const frozen = room.idlePausedAt !== undefined
   const canHelp = !room.auction && !room.passPlay && !me.eliminated && room.active !== me.id
   const seconds = Math.max(0, Math.ceil((room.idleDeadline! - (room.idlePausedAt ?? time)) / 1000))
+  const warning =
+    !frozen && !room.paused && !room.auction && room.active === me.id && seconds > 0
+      ? seconds <= 10
+        ? 10
+        : !room.config?.turnSeconds && seconds <= 60
+          ? 60
+          : 0
+      : 0
+  const announced = useRef('')
+  useEffect(() => {
+    if (!warning || !vibration) return
+    const key = [room.turn, room.idleDeadline, warning].join('/')
+    if (announced.current === key) return
+    announced.current = key
+    navigator.vibrate?.(warning === 10 ? [120, 70, 120] : 85)
+  }, [warning, vibration, room.turn, room.idleDeadline])
   return (
     <div
       className="ph-clock"
@@ -209,6 +226,11 @@ export function IdleTimer({
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </b>
       <span>
+        {warning > 0 && (
+          <strong role="alert" data-testid="turn-warning">
+            {warning === 10 ? 'Final 10 seconds' : 'Final minute'} ·{' '}
+          </strong>
+        )}
         {room.salePending
           ? 'Emergency sale pending'
           : pausedBy

@@ -1,5 +1,11 @@
 import type { Action, Preview, Snapshot, Strike } from '@king/protocol'
+export interface BoardReview {
+  plots: number[]
+  target: Preview
+}
 export interface ScreenProps {
+  review?: BoardReview
+  reviewBoard?: (review?: BoardReview) => void
   in3D?: boolean
   vibration: boolean
   notices?: number
@@ -20,6 +26,8 @@ export interface ScreenProps {
   rules: () => void
 }
 export interface BoardProps {
+  review?: BoardReview
+  compact?: boolean
   viewScope?: string
   room: Snapshot | null
   target: Preview

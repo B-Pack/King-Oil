@@ -9,7 +9,7 @@ import { RegionsToggle } from './Regions'
 type Chart = Pick<Snapshot, 'plotCount' | 'closed'> & {
   seats: (Pick<Seat, 'id' | 'plots' | 'colour'> & Partial<Pick<Seat, 'name'>>)[]
 }
-export type Search = { filter: string; plot?: number }
+export type Search = { filter: string; plot?: number; siteId?: string }
 export const overview: Search = { filter: 'all' }
 export function matches(room: Chart, plot: number, filter: string) {
   if (filter === 'all') return true

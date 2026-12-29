@@ -1,3 +1,4 @@
+import { plotOfSite } from '@king/config'
 import type { Report, Standing } from '@king/protocol'
 import type { Game, Move, Posting } from './state'
 
@@ -57,7 +58,30 @@ export function recordActivity(
         category: p.category,
       }))
     if (!lines.length && !payments.length) return
+    // Only settled, public actions may contribute map links. Never project
+    // the target of a private proposal, queued action or survey.
+    const related = new Set<number>()
+    if (turn === game.turn) {
+      if (newHold?.kind === 'pipe' && move.type === 'pipe') related.add(move.to)
+      if (newHold?.kind === 'sale') input.offer?.plots?.forEach((id) => related.add(id))
+      if (newHold?.kind === 'agreement' && input.offer) related.add(input.offer.plot)
+      if (newHold?.kind === 'payment' && newHold.fromPlot)
+        for (const bill of game.pipelineBills ?? []) {
+          if (bill.fromPlot) related.add(bill.fromPlot)
+          if (bill.plot) related.add(bill.plot)
+        }
+      if (newHold?.kind === 'fire') {
+        newHold.sites?.forEach((site) => related.add(plotOfSite(site)))
+        for (const pipe of input.pipes)
+          if (!game.pipes.some((p) => p.id === pipe.id)) {
+            related.add(pipe.from)
+            related.add(pipe.to)
+          }
+      }
+    }
+    if (plot) related.delete(plot)
     activity.push({
+      ...(related.size && { relatedPlots: [...related] }),
       beginsTurn: turn > input.turn ? true : undefined,
       discovery: move.type === 'drill' ? game.strikes.at(-1)?.outcome : undefined,
       revision: game.revision,

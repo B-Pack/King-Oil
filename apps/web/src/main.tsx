@@ -22,7 +22,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import type { BoardProps, ScreenProps } from './contract'
+import type { BoardProps, BoardReview, ScreenProps } from './contract'
 import type { Preview } from '@king/protocol'
 import {
   open,
@@ -172,6 +172,10 @@ function App() {
   const onePane = useMediaQuery('(max-width: 880px), (max-aspect-ratio: 11/10)')
   const [explore, setExplore] = useState(false)
   const [boardOpen, setBoardOpen] = useState(false)
+  const [reviewState, setReview] = useState<BoardReview & { scope: string }>()
+  const review = reviewState?.scope === viewScope ? reviewState : undefined
+  const reviewBoard = (value?: BoardReview) => setReview(value ? { ...value, scope: viewScope } : undefined)
+  useEffect(() => setReview(undefined), [viewScope, room?.passPlay?.locked])
   const picker = useRef<BoardPick | null>(null)
   const awaitingDraw = useDrawing(room, prefs.reduced)
   const report = useReport()
@@ -230,13 +234,16 @@ function App() {
     setBoardOpen(false)
   }, [room?.code])
   useEffect(() => {
-    if (!boardOpen) return
+    if (!boardOpen && !review) return
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setBoardOpen(false)
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        if (review) setReview(undefined)
+        else setBoardOpen(false)
+      }
     }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [boardOpen])
+  }, [boardOpen, review])
   const toggle = (key: keyof Prefs) => {
     const value = { ...prefs, [key]: !prefs[key] }
     localStorage.setItem(prefsKey, JSON.stringify(value))
@@ -260,8 +267,8 @@ function App() {
   }
   const player = !!room && !!seatId
   const autoBoard = !!(room?.solo || room?.passPlay) && !onePane
-  const onBoard = player && (boardOpen || autoBoard)
-  const active = player ? (selection ?? target) : (target ?? selection)
+  const onBoard = player && (!!review || boardOpen || autoBoard)
+  const active = review ? review.target : player ? (selection ?? target) : (target ?? selection)
   const sharing = !room && newer && route === '#/pass'
   const configuring = sharing || (!room && route === '#/solo')
   const handoff = room?.passPlay?.locked
@@ -275,7 +282,9 @@ function App() {
     ? {
         room,
         seatId,
-        in3D: boardOpen && !autoBoard,
+        review,
+        reviewBoard,
+        in3D: (boardOpen || !!review) && !autoBoard,
         awaitingDraw,
         vibration: prefs.vibration,
         notices,
@@ -302,7 +311,18 @@ function App() {
   const showBoard = player ? onBoard : tv || !narrow || explore
   const controller = screen && seatId && (
     <Suspense fallback={<div className="loading">Connecting to the table…</div>}>
-      <Phone key={seatId} {...screen} boardToggle={!autoBoard ? () => setBoardOpen(!boardOpen) : undefined} />
+      <Phone
+        key={seatId}
+        {...screen}
+        boardToggle={
+          !autoBoard
+            ? () => {
+                setBoardOpen(!onBoard)
+                setReview(undefined)
+              }
+            : undefined
+        }
+      />
     </Suspense>
   )
   const desk = player
@@ -419,16 +439,22 @@ function App() {
               )}
               {showBoard && (
                 <div className="playfield">
-                  {room && <ActionRibbon room={room} reduced={prefs.reduced} />}
+                  {room && !review && <ActionRibbon room={room} reduced={prefs.reduced} />}
                   <div className="viewport">
                     <Suspense fallback={<div className="loading">Setting up the board…</div>}>
                       <Board
-                        viewScope={viewScope}
+                        review={review}
+                        compact={onePane}
+                        viewScope={review ? undefined : viewScope}
                         room={room}
                         target={active}
-                        animation={animation}
+                        animation={review ? null : animation}
                         now={now}
-                        onSelect={(picked) => select(picked && picker.current?.(picked) ? null : picked)}
+                        onSelect={(picked) =>
+                          review
+                            ? reviewBoard({ ...review, target: picked })
+                            : select(picked && picker.current?.(picked) ? null : picked)
+                        }
                         view={view}
                         duration={duration}
                         reduced={prefs.reduced}
@@ -436,11 +462,17 @@ function App() {
                       />
                     </Suspense>
                   </div>
-                  {active && !animation && (!player || !onePane || selection) && (
+                  {active && (review || !animation) && (review || !player || !onePane || selection) && (
                     <Inspect
                       target={active}
                       seat={room?.seats.find((s) => s.plots.includes(active.plot))}
-                      clear={active === selection ? () => select(null) : undefined}
+                      clear={
+                        review
+                          ? () => reviewBoard({ ...review, target: null })
+                          : active === selection
+                            ? () => select(null)
+                            : undefined
+                      }
                     />
                   )}
                   <nav className="toolbar" aria-label="Camera">

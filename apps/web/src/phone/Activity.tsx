@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { highlights, recap } from './recap'
+import { useEffect, useState } from 'react'
+import { changedPlots, highlights, locations, recap } from './recap'
 import { labels } from './paymentLabels'
 import { OfferHistory } from './OfferHistory'
-import { ArrowRight, X } from 'lucide-react'
-import type { Activity, Snapshot } from '@king/protocol'
+import { ArrowRight, MapPin, Map, X } from 'lucide-react'
+import type { ScreenProps } from '../contract'
+import type { Activity, Preview, Snapshot } from '@king/protocol'
 import { type Panel, Piece, money, player, signed } from './shared'
 
 function Accounts({ room, rows }: { room: Snapshot; rows: Activity[] }) {
@@ -35,13 +36,36 @@ function Accounts({ room, rows }: { room: Snapshot; rows: Activity[] }) {
   )
 }
 
-function ActivityRows({ room, rows }: { room: Snapshot; rows: Activity[] }) {
+function ActivityRows({
+  room,
+  rows,
+  locate,
+}: {
+  room: Snapshot
+  rows: Activity[]
+  locate?: (target: Preview) => void
+}) {
   const name = (id: string) => player(room, id)?.name ?? 'Bank'
   return (
     <ol className="ph-activity">
       {rows.map((entry) => (
         <li key={entry.revision}>
           {entry.text}
+          {locate && locations(entry).length > 0 && (
+            <div className="ph-locations">
+              {locations(entry).map((plot) => (
+                <button
+                  key={plot}
+                  type="button"
+                  onClick={() => locate({ plot, siteId: entry.siteId })}
+                  aria-label={'Locate plot ' + plot}
+                >
+                  <MapPin size={16} />
+                  Plot {plot}
+                </button>
+              ))}
+            </div>
+          )}
           {entry.payments.map((p, i) => (
             <small key={i}>
               {name(p.from)} <ArrowRight size={14} aria-label="paid" /> {name(p.to)} · {money(p.amount)}
@@ -96,7 +120,13 @@ function CashRows({ room, items }: { room: Snapshot; items: ReturnType<typeof re
   )
 }
 
-export function ActivityLog({ room, me, close }: Panel & { close: () => void }) {
+export function ActivityLog({
+  room,
+  me,
+  close,
+  review,
+  reviewBoard,
+}: Panel & Pick<ScreenProps, 'review' | 'reviewBoard'> & { close: () => void }) {
   const [all, setAll] = useState(false)
   const [cash, setCash] = useState(false)
   const { previous, turns, transfers, received, paid, oil, dry, land, pipes, unknown } = recap(
@@ -105,15 +135,44 @@ export function ActivityLog({ room, me, close }: Panel & { close: () => void }) 
     all,
   )
   const first = turns.at(-1)?.[0]
+  const plots = changedPlots(turns)
+  function locate(target: Preview) {
+    reviewBoard?.({ plots, target })
+  }
+  useEffect(() => {
+    if (review && review.plots.join() !== plots.join()) locate(review.target)
+  }, [review, plots.join()])
   return (
     <section className="ph-scroll ph-log" aria-label="Turn history" data-testid="activity-log">
       <header className="ph-row">
-        <h2>Turn history</h2>
+        <h2>{review ? 'Map review' : 'Turn history'}</h2>
+        {reviewBoard && (!!plots.length || review) && (
+          <button
+            className="ph-map-toggle"
+            data-testid="history-map"
+            aria-pressed={!!review}
+            onClick={() => (review && !review.target ? reviewBoard() : locate(null))}
+          >
+            <Map size={17} />
+            {review?.target ? 'Overview' : review ? 'Hide map' : 'Map · ' + plots.length}
+          </button>
+        )}
         <button aria-label="Close history" data-testid="close-history" onClick={close}>
           <X />
         </button>
       </header>
       <div className="ph-section ph-details">
+        {review && (
+          <div className="ph-map-key" role="status">
+            {review.target
+              ? 'Viewing plot ' + review.target.plot
+              : plots.length +
+                ' changed ' +
+                (plots.length === 1 ? 'plot' : 'plots') +
+                ' outlined in gold'}{' '}
+            · Current board
+          </div>
+        )}
         {turns.length > 0 && (
           <>
             <div className="ph-range">
@@ -121,7 +180,10 @@ export function ActivityLog({ room, me, close }: Panel & { close: () => void }) 
                 <select
                   aria-label="Turns to review"
                   value={all ? 'all' : 'since'}
-                  onChange={(e) => setAll(e.target.value === 'all')}
+                  onChange={(e) => {
+                    setAll(e.target.value === 'all')
+                    if (review) locate(null)
+                  }}
                 >
                   <option value="since">Since my last turn</option>
                   <option value="all">All recent turns</option>
@@ -201,7 +263,7 @@ export function ActivityLog({ room, me, close }: Panel & { close: () => void }) 
                     {turn === room.turn && !room.report && ' · Live'}
                   </summary>
                   <Accounts room={room} rows={rows} />
-                  <ActivityRows room={room} rows={rows} />
+                  <ActivityRows room={room} rows={rows} locate={reviewBoard && locate} />
                 </details>
               )
             })}

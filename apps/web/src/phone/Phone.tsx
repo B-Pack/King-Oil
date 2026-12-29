@@ -116,6 +116,10 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
   const { room, seatId, connected, send, vibration, awaitingDraw, animation } = props
   const [pending, setPending] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  function closeHistory() {
+    props.reviewBoard?.()
+    setReviewing(false)
+  }
   const me = player(room, seatId)
   const live = connected && !room.paused
   const lobby = room.phase === 'lobby'
@@ -178,7 +182,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
         <Header
           {...props}
           {...{ active, me, canPause, act, busy, reviewing }}
-          review={() => setReviewing(!reviewing)}
+          review={() => (reviewing ? closeHistory() : setReviewing(true))}
         />
         {!live && (
           <div className="ph-notice" role="alert">
@@ -194,7 +198,14 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
         )}
         {room.planUntil && <PlanningClock room={room} now={props.now} />}
         {room.idleDeadline !== undefined && (
-          <IdleTimer room={room} now={props.now} me={me} act={act} disabled={disabled} />
+          <IdleTimer
+            vibration={vibration && live}
+            room={room}
+            now={props.now}
+            me={me}
+            act={act}
+            disabled={disabled}
+          />
         )}
         <TableStatus room={room} />
 
@@ -206,11 +217,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
                 <Lobby {...{ room, me, disabled, act }} />
               </div>
             ) : (
-              <Game
-                {...props}
-                {...{ me, active, mine, disabled, act, reviewing }}
-                close={() => setReviewing(false)}
-              />
+              <Game {...props} {...{ me, active, mine, disabled, act, reviewing }} close={closeHistory} />
             )}
           </div>
         </div>
@@ -360,7 +367,7 @@ function Game(props: GameProps) {
         </div>
       )}
       {!awaitingDraw && alert && !following && !room.tradeNotice && (
-        <button className="ph-return" data-testid="return-action" onClick={follow}>
+        <button className="ph-return" data-testid="return-action" data-mine={mine} onClick={follow}>
           {room.auction && !room.hold ? (
             <>
               {mine
@@ -399,7 +406,16 @@ function Game(props: GameProps) {
               follow={!browsing}
             />
           </main>
-          {reviewing && <ActivityLog key={me.id} room={room} me={me} close={close} />}
+          {reviewing && (
+            <ActivityLog
+              review={props.review}
+              reviewBoard={props.reviewBoard}
+              key={me.id}
+              room={room}
+              me={me}
+              close={close}
+            />
+          )}
           {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
         </div>
       </PrivatePlans.Provider>

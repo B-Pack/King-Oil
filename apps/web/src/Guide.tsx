@@ -203,7 +203,7 @@ function chapters(room: Snapshot | null) {
           (c.computerOffers
             ? ' Computers can also start private negotiations at this table.'
             : ' Only people can start negotiations at this table.'),
-        'Turn on Fast bots to shorten computer turns. Skip computers goes to the next human decision. Open Turn history to review the action. The recap covers play since your previous turn, including the current turn. Select All recent turns to look further back. My cash lists your payments in either range. History never pauses a timer. You still confirm your own results and the auction clock runs at the same speed. In solo play, tap Pause before a break to stop play and freeze any bidding deadline. At a shared table the host can pause.',
+        'Turn on Fast bots to shorten computer turns. Skip computers goes to the next human decision. Open Turn history to review the action. The recap covers play since your previous turn, including the current turn. Select All recent turns to look further back. My cash lists your payments in either range. Tap Map in History to outline changed properties in gold. Expand a turn and tap a plot number to inspect it on the current board. This does not submit a move. History never pauses a timer. Watch for the final 10 seconds on a timed turn. You still confirm your own results and the auction clock runs at the same speed. In solo play, tap Pause before a break to stop play and freeze any bidding deadline. At a shared table the host can pause.',
       ],
     },
   ]

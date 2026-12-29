@@ -78,3 +78,27 @@ export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, sea
     ...total,
   }
 }
+
+// Payments can link a route without changing it. Never infer geometry from
+// free-form messages, company names or an outstanding private proposal.
+export function locations(row: Activity) {
+  return [...new Set([...(row.plot ? [row.plot] : []), ...(row.relatedPlots ?? [])])]
+}
+
+const changesBoard = new Set([
+  'drill',
+  'sale',
+  'lot',
+  'retire',
+  'land',
+  'pipe',
+  'fire',
+  'refinery',
+  'agreement',
+])
+export function changedPlots(turns: ReturnType<typeof recap>['turns']) {
+  const plots = new Set<number>()
+  for (const [, { rows }] of turns)
+    for (const row of rows) if (changesBoard.has(row.kind)) for (const plot of locations(row)) plots.add(plot)
+  return [...plots].sort((a, b) => a - b)
+}
