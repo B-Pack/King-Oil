@@ -66,6 +66,13 @@ jobs:
           cat >> ~/.ssh/known_hosts <<'EOF'
           40.233.124.40 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIASMDqiDRFbrGF9edHZjYmwW8h5V6SM0KIvccO03OU4r
           EOF
+          # The owner provisions the read-only simulation before the first
+          # combined release. Stop before replacing the working container.
+          if [[ "$VERSION" == v0.8.3 ]]; then
+            ssh -i ~/.ssh/codex-cobble -o StrictHostKeyChecking=yes -o ConnectTimeout=30 codex@40.233.124.40 \
+              'test -s /opt/king-oil/config/King-Oil-Discs.mjs && grep -Fq /app/King-Oil-Discs.mjs /opt/king-oil/config/docker-compose.yml' ||
+              { echo "::error::Prepare the private runtime mount per docs/DEPLOYMENT.md before deploying."; exit 1; }
+          fi
           ssh -i ~/.ssh/codex-cobble -o StrictHostKeyChecking=yes -o ConnectTimeout=30 \
             codex@40.233.124.40 "sudo /opt/king-oil/scripts/deploy.sh $VERSION"
 
@@ -73,15 +80,23 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          for i in $(seq 1 10); do
-            if curl -fsS --max-time 8 https://oil-api.packfam.ca/health | jq -e '.ok == true' &&
-               curl -fsS --max-time 8 https://oil-api.packfam.ca/version | jq -e --arg v "${VERSION#v}" '.version == $v'; then
-              exit 0
+          set -euo pipefail
+          probe() {
+            local base="$1"
+            if curl -fsS --max-time 8 "$base/health" | jq -e '.ok == true' &&
+               curl -fsS --max-time 8 "$base/version" | jq -e --arg v "${VERSION#v}" '.version == $v'; then
+              return 0
             fi
-            echo "::warning::Runner probe failed. Checking the same public URLs from the VPS."
-            if ssh -i ~/.ssh/codex-cobble -o StrictHostKeyChecking=yes -o ConnectTimeout=10 codex@40.233.124.40 \
-              'curl -fsS --max-time 8 https://oil-api.packfam.ca/health && curl -fsS --max-time 8 https://oil-api.packfam.ca/version' |
-              jq -se --arg v "${VERSION#v}" '.[0].ok == true and .[1].version == $v'; then
+            echo "::warning::Runner probe failed. Checking $base from the VPS."
+            ssh -i ~/.ssh/codex-cobble -o StrictHostKeyChecking=yes -o ConnectTimeout=10 codex@40.233.124.40 \
+              "curl -fsS --max-time 8 $base/health && curl -fsS --max-time 8 $base/version" |
+              jq -se --arg v "${VERSION#v}" '.[0].ok == true and .[1].version == $v'
+          }
+          for i in $(seq 1 10); do
+            if probe https://oil.packfam.ca; then exit 0; fi
+            # Only the first combined rollout can precede the tunnel switch.
+            if [[ "$VERSION" == v0.8.3 ]] && probe https://oil-api.packfam.ca; then
+              echo "::warning::VPS version verified on the old route. Complete and verify the tunnel switch per docs/DEPLOYMENT.md."
               exit 0
             fi
             sleep 10
