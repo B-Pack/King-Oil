@@ -66,7 +66,7 @@ async function localProvider(path: string) {
       base64({ alg: 'RS256', kid: 'fixture' }) +
       '.' +
       base64({
-        email: accountEmail,
+        email: 'local.player@gmail.com',
         sub: 'test-account',
         iss: 'https://accounts.google.com',
         aud: client,
@@ -161,7 +161,7 @@ test('Google signup chooses a username and a desktop retrieves the phone’s pri
   }
 })
 
-test('a password account can confirm and link Google without losing its nickname', async ({
+test('a password account can link a dotted Gmail spelling without losing its nickname or presets', async ({
   browser,
 }, info) => {
   const game = await localProvider(info.outputPath('link.sqlite'))

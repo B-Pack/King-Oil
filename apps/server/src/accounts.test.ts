@@ -78,9 +78,9 @@ async function login(route: 'register' | 'login', address = email, pass = passwo
   expect(token).toMatch(/^[\w-]{43}$/)
   return String(token)
 }
-function latestCode() {
+function latestCode(recipient = email) {
   const letter = outbox.at(-1)
-  expect(letter?.to).toEqual([email])
+  expect(letter?.to).toEqual([recipient])
   const code = letter?.text.match(/\b\d{8}\b/)?.[0]
   if (!code) throw new Error('Missing email code.')
   return code
@@ -428,4 +428,40 @@ it('bounds the private library and keeps the single automatic slot separate', as
   const { presets } = await (await post('presets', { type: 'list' }, token)).json()
   expect(presets).toHaveLength(accountPresetLimit + 1)
   expect(presets[0]).toMatchObject({ name: '', setup: { seed: 'latest' } })
+})
+
+it(
+  'shares Gmail lookup and code budgets across aliases while keeping the original spelling',
+  { timeout: 15000 },
+  async () => {
+    await start(true, true)
+    const original = 'North.Ridge+Oil@GoogleMail.com'
+    const alias = 'northridge@gmail.com'
+    expect((await post('register', { email: original, password })).status).toBe(202)
+    await login('register', original, password, latestCode(original))
+    const session = await login('login', alias)
+    expect(await (await post('history', {}, session)).json()).toMatchObject({ email: original })
+    for (const variant of [alias, 'north.ridge+other@gmail.com'])
+      expect((await post('register', { email: variant, password })).status).toBe(202)
+    expect(outbox).toHaveLength(1)
+    expect((await post('register', { email: 'north.ridge@gmail.com', password })).status).toBe(429)
+
+    expect((await post('forgot', { email: alias })).status).toBe(202)
+    const replacement = 'a new test passphrase'
+    const body = { email: 'north.ridge@gmail.com', password: replacement, code: latestCode(original) }
+    expect((await post('reset', body)).status).toBe(200)
+    expect((await post('history', {}, session)).status).toBe(401)
+    await login('login', alias, replacement)
+    expect(db.prepare('SELECT email FROM accounts').all()).toEqual([{ email: original }])
+  },
+)
+
+it('permits only one registration when Gmail spellings race', { timeout: 15000 }, async () => {
+  await start()
+  const emails = ['ridgecamp@gmail.com', 'Ridge.Camp+test@googlemail.com']
+  const results = await Promise.all(emails.map((email) => post('register', { email, password })))
+  expect(results.map((r) => r.status).sort()).toEqual([200, 400])
+  expect(db.prepare('SELECT email FROM accounts').all()).toEqual([
+    { email: emails[results.findIndex((r) => r.ok)] },
+  ])
 })

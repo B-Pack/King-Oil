@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import express from 'express'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { beforeAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { insertAccount } from './mailbox'
 import { Accounts } from './accounts'
 import { createLogin } from './accountAuth'
 import { ensureProfile } from './social'
@@ -111,11 +112,7 @@ function post(route: string, data: object = {}, token?: string, origin = site) {
   })
 }
 function account(email: string) {
-  const id = Number(
-    db
-      .prepare("INSERT INTO accounts(email,salt,password_hash) VALUES(?,'salt',?)")
-      .run(email, '00'.repeat(64)).lastInsertRowid,
-  )
+  const id = Number(insertAccount(db, email, 'salt', '00'.repeat(64)).lastInsertRowid)
   ensureProfile(db, id)
   db.prepare('UPDATE profiles SET nickname=? WHERE account=?').run('Player ' + id, id)
   return { id, ...createLogin(db, id) }
@@ -339,7 +336,7 @@ it('creates a passwordless profile with a chosen username after a verified Googl
   expect(db.prepare('SELECT COUNT(*) n FROM accounts').get()?.n).toBe(1)
 })
 
-it('requires the matching password before linking and keeps the original profile, history and friends', async () => {
+it('links a dotted Google address with the password and preserves the profile, history and friends', async () => {
   const { id } = account(googleUser)
   const other = account('peer@example.org')
   const password = 'a local test passphrase'
@@ -357,10 +354,15 @@ it('requires the matching password before linking and keeps the original profile
   expect((await post('/confirm', { ...body, password: 'wrong password' })).status).toBe(401)
   expect((await post('/confirm', body)).status).toBe(400)
   expect(db.prepare('SELECT * FROM provider_links').all()).toHaveLength(0)
-  const { ticket } = await interactive({ email: googleUser.toUpperCase() })
+  const { ticket, next } = await interactive({ email: 'play.er@gmail.com' })
+  expect(next).toBe('link')
   const ok = await post('/confirm', { ...body, ticket })
   expect(ok.status).toBe(200)
   const { token } = await ok.json()
+  expect(db.prepare('SELECT id,email FROM accounts JOIN provider_links ON account=id').get()).toEqual({
+    id,
+    email: googleUser,
+  })
   expect(await (await post('', {}, token)).json()).toMatchObject({ linkedGoogle: true, password: true })
   expect((await interactive()).token).toHaveLength(43)
   expect(
@@ -402,4 +404,24 @@ it('rolls back a second signup if another tab links the same Google identity fir
   expect(db.prepare('SELECT email FROM accounts').all()).toEqual([{ email: googleUser }])
   for (const table of ['account_sessions', 'provider_links', 'profiles'])
     expect(db.prepare('SELECT COUNT(*) n FROM ' + table).get()?.n).toBe(1)
+})
+
+it('links a signed-in alias and refuses a different Google subject for that mailbox', async () => {
+  const { id, token } = account('Play.er+table@GoogleMail.com')
+  expect((await post('/finish', await google(token), token)).status).toBe(200)
+  const other = { sub: 'another-subject', email: 'p.layer+other@gmail.com' }
+  expect((await post('/finish', await google(token, other), token)).status).toBe(409)
+  const proof = await google(undefined, other)
+  expect((await post('/finish', { ...proof, interactive: true })).status).toBe(409)
+  expect(db.prepare('SELECT subject,account FROM provider_links').all()).toEqual([
+    { subject: 'fixture-subject', account: id },
+  ])
+})
+
+it('checks mailbox uniqueness again after Google signup confirmation', async () => {
+  const { ticket } = await interactive()
+  const original = account('p.layer+kingoil@googlemail.com')
+  expect((await post('/confirm', { next: 'create', ticket, nickname: 'New' })).status).toBe(409)
+  expect(db.prepare('SELECT id FROM accounts').all()).toEqual([{ id: original.id }])
+  expect(db.prepare('SELECT * FROM provider_links').all()).toHaveLength(0)
 })
