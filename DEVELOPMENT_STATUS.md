@@ -1,5 +1,13 @@
 # Development status
 
+## v0.7.3 · History map and turn warnings
+
+Branched from 8df7f13 after PR #25. History now lists plot links and outlines all distinct board changes in the chosen range. The live board centers on a selected well or property without picking a game action. The active player gets a final ten-second warning on a timed turn and an additional last-minute alert under the inactivity rule. The mobile renderer limits high-quality pixel ratio on expanded fields and reuses the field overlay across unrelated snapshot changes. See [architecture](docs/ARCHITECTURE.md#v073-local-board-review).
+
+Local verification passed lint, strict TypeScript, 291 unit and integration tests, production build, disc simulation, unchanged map calibration, Compose validation and all 29 browser scenarios. Rechecked 109 engine tests with extra route, fire and portfolio assertions. The final focused mobile, expanded map and two-controller countdown tests passed. Screenshots covered a twelve-seat table with 54 properties and a specific well after skipping eleven opponents.
+
+Next, verify physical phone performance and the visibility of warnings while browsing. Check frontend and server versions separately on release. GitHub Pages and the tagged server have separate publication paths. No infrastructure or deployment changes.
+
 ## v0.7.2 · Turn history and personal cash changes
 
 Branched from af2debf after PR #24. At a twelve-seat table the old five-turn window lost the earliest six opposing turns after a full skip. **History → Since my last turn** now shows every intervening turn plus the live turn. Use **All recent turns** to include your previous turn. The recap separates your settled payments from all companies’ activity. **My cash** lists each transfer with its turn, category and counterparty. Opening the log never confirms a result or stops the clock.
