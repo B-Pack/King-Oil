@@ -140,6 +140,7 @@ test('mobile setup, local presets and a twelve-seat solo game across both layout
         await id('history-map').tap()
         await expect(p.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
         await expect(id('activity-log')).toContainText('outlined in gold')
+        await p.waitForTimeout(1200)
         await capture(p, 'twelve-seat-map')
         await id('close-history').tap()
         await expect(id('draw')).toBeEnabled()

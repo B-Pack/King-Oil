@@ -277,16 +277,21 @@ export function FieldGuide({
         ctx.fillStyle = tint
         ctx.fill()
       }
+      if (changes?.length && !changes.includes(id)) {
+        shape(ctx, polygon)
+        ctx.fillStyle = '#11261566'
+        ctx.fill()
+      }
       if (changes?.includes(id)) {
         shape(ctx, polygon)
         ctx.fillStyle = '#ffcf4126'
         ctx.fill()
         ctx.strokeStyle = '#4d300b'
-        ctx.lineWidth = 11
+        ctx.lineWidth = map.expanded ? 18 : 11
         ctx.stroke()
-        ctx.setLineDash([18, 6])
+        ctx.setLineDash(map.expanded ? [32, 10] : [18, 6])
         ctx.strokeStyle = '#ffce37'
-        ctx.lineWidth = 7
+        ctx.lineWidth = map.expanded ? 11 : 7
         ctx.stroke()
         ctx.setLineDash([])
       }
@@ -364,7 +369,14 @@ export function FieldGuide({
   return (
     <mesh position={[0, 0.35, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[width, height]} />
-      <meshBasicMaterial transparent depthWrite={false} map={layer} />
+      <meshBasicMaterial
+        transparent
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-2}
+        depthWrite={false}
+        map={layer}
+      />
     </mesh>
   )
 }

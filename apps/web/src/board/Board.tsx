@@ -53,7 +53,16 @@ function Plan({
         const tint = room && !closed && regionalTint(room, id)
         const holder = room && expanded && owner(room, id)
         return (
-          <g key={id} opacity={room && !matches(room, id, search.filter) ? 0.35 : 1} onClick={() => pick(id)}>
+          <g
+            key={id}
+            opacity={
+              (room && !matches(room, id, search.filter)) ||
+              (review?.plots.length && !review.plots.includes(id))
+                ? 0.45
+                : 1
+            }
+            onClick={() => pick(id)}
+          >
             <polygon
               fill={
                 closed
