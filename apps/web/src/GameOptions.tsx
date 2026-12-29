@@ -20,7 +20,10 @@ import {
   refineryPrice,
   refiningBonus,
 } from '@king/config'
-import { useExpansion } from './useExpansion'
+import { AccountPresets } from './account/Presets'
+import { accountToken, post } from './account'
+import { warn } from './session'
+import { useExpansion, usePresetLibrary } from './useExpansion'
 import { effectLabel } from './PlayerKey'
 import './options.css'
 
@@ -42,11 +45,11 @@ const storageKey = 'king-oil:table-presets:v1'
 const money = (n: number) => '$' + n.toLocaleString('en-US')
 const cp = presetConfig('classic')
 const number = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 })
-const setupChoice = create<{ setup?: GameSetup }>(() => ({}))
+const setupChoice = create<{ setup?: GameSetup; owner?: string }>(() => ({}))
 export function useTableSetup() {
   const supported = useExpansion()
-  const setup = setupChoice((s) => s.setup)
-  return supported ? setup : undefined
+  const { setup, owner } = setupChoice()
+  return supported && (!owner || owner === accountToken()) ? setup : undefined
 }
 
 function sizes(n: number) {
@@ -329,8 +332,8 @@ function Presets({
   return (
     <>
       <p>
-        Local presets and JSON include the seed when supplied. Keep them private during a game. No account
-        details or board outcomes are included.
+        These presets stay on this device. To copy one to your account, load it here and save it under My
+        presets while signed in. JSON includes any seed you entered. Keep it private during play.
       </p>
       <label>
         Preset name
@@ -922,6 +925,9 @@ function OptionsDialog({
   lobby?: LobbyOptions
   close: () => void
 }) {
+  const library = usePresetLibrary()
+  const account = library ? accountToken() : undefined
+  const [remember, setRemember] = useState(true)
   const [publicCash, shareCash] = useState(lobby?.room.publicCash ?? false)
   const [failure, setFailure] = useState('')
   const [saving, setSaving] = useState(false)
@@ -978,6 +984,19 @@ function OptionsDialog({
             Everyone keeps their seat and the same join code. Players must ready up again after you apply
             changes.
           </p>
+        )}
+        {account && (
+          <>
+            <Fold name="My presets" note="Account">
+              <AccountPresets key={account} token={account} setup={draft} invalid={!!error} load={load} />
+            </Fold>
+            <Toggle
+              label="Save this setup as my last applied settings"
+              checked={remember}
+              onChange={setRemember}
+            />
+            {remember && draft.seed && <p>Private settings include the seed you entered.</p>}
+          </>
         )}
         <label>
           Game preset
@@ -1135,7 +1154,16 @@ function OptionsDialog({
                 setFailure('Could not save. Check the connection and current roster, then try again.')
                 return
               }
-            } else setupChoice.setState({ setup: next })
+            } else setupChoice.setState({ setup: next, owner: account })
+            if (account && remember) {
+              // Save only validated settings, and only after a hosted edit commits.
+              void post('presets', { type: 'latest', setup: next }, account).catch(() => {
+                if (account === accountToken())
+                  warn(
+                    'Game settings applied, but the last setup could not be saved to your account. Check your sign-in and connection.',
+                  )
+              })
+            }
             close()
           }}
         >

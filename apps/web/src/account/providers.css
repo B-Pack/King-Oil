@@ -50,3 +50,35 @@
   flex: none;
   accent-color: var(--green);
 }
+
+.provider-divider,
+.provider-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.provider-divider {
+  font-size: 14px;
+  color: #556151;
+}
+.provider-divider::before,
+.provider-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--rule);
+}
+.provider-identity {
+  background: #1846310d;
+  padding: 10px;
+  border-radius: 6px;
+  font-weight: bold;
+}
+.provider-identity svg {
+  flex: none;
+}
+.provider-confirm > b {
+  font:
+    700 24px/1.1 'Barlow Condensed',
+    sans-serif;
+}

@@ -2,7 +2,7 @@ import { Versions } from './Versions'
 import { drillDuration } from '@king/config'
 import { useReadability } from './Readability'
 import { ViewScope } from './board/viewMemory'
-import { useExpansion } from './useExpansion'
+import { useExpansion, usePresetLibrary } from './useExpansion'
 import type { HelpPage } from './Help'
 import { useV5, usePlayTogether } from './useV5'
 import { Handoff, Offline, SharedTable } from './SharedTable'
@@ -160,8 +160,10 @@ function App() {
       passPlay?: boolean
       expansion?: boolean
       playTogether?: boolean
+      accountPresets?: boolean
     }>('providers', {})
       .then((info) => {
+        usePresetLibrary.setState(info.accountPresets === true, true)
         usePlayTogether.setState(info.playTogether === true, true)
         useV5.setState(info.passPlay === true, true)
         useExpansion.setState(info.expansion === true, true)
