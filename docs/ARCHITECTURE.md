@@ -116,6 +116,12 @@ Region outlines use the existing polygons and plot-number regions. Find land and
 
 The controller computes line forecasts from two calls to the public route calculator. A hypothetical extra pipe changes the rate and invalidates agreements tied to the old count. The slider compares both rates at the same hypothetical well count, with no access to drilling outcomes. Displayed cash flow totals use current production. Payback is the construction price divided by incremental receipts, rounded up to whole payments. The activity feed supplies payment endpoints and amounts for visual receipts. No setting or preview submits a move.
 
+## v0.7.2 turn history
+
+The persisted activity window includes the current turn and the preceding `max(5, seats.length)` turns. Eliminated seats still count toward retention. Human controllers receive this window after the usual payment filtering. TVs, locked handoffs and computer projections keep the five-turn lookback. A recap consumes only the current seat’s projection and does not request a ledger or send commands.
+
+Optional `beginsTurn` marks the incoming side of a turn transition. One revision can both close a turn and start the next. Optional `discovery` preserves a committed drill outcome if a plot later leaves play. Older rooms use the public strikes still present and report missing results separately. Without an earlier marked turn for this seat the client shows the available rows, including opening activity if retained. Previously discarded rows cannot be reconstructed.
+
 ## v0.7.1 private offer preferences and history
 
 `offerPacing` supplies host limits to the engine, setup summary and help. Eligibility checks both the most recent approach by any opponent and the most recent from this particular computer. Prune the contact list when a new offer opens, retaining enough rounds for both checks. The deadline freezes on table pause and never restarts on a counter.

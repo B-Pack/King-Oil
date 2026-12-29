@@ -359,3 +359,21 @@ it('keeps known prices from a saved v0.7.0 counter without inventing the opening
     ],
   })
 })
+
+it('extends the history only for human seats and still filters private settlements', () => {
+  const f = fixture()
+  f.game.activity = [4, 5, 10].map((turn) => ({
+    revision: turn,
+    at: turn,
+    turn,
+    seatId: 'third',
+    kind: 'bankruptcy',
+    text: 'Settlement',
+    payments: [{ from: 'third', to: 'bank', amount: 500, category: 'bankruptcy' }],
+  }))
+  for (const actor of [host, viewer, 'bot']) {
+    expect(f.view(actor).activity?.map((row) => row.turn)).toEqual([5, 10])
+  }
+  expect(f.view('human').activity?.map((row) => row.payments)).toEqual([[], [], []])
+  expect(f.view('third').activity?.[0].payments).toEqual(f.game.activity[0].payments)
+})

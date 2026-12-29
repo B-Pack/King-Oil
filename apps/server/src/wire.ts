@@ -155,6 +155,10 @@ export function snapshot(
 ): Snapshot {
   const { code, revision, phase, paused, publicCash, bank, active, turn, offer } = game
   const party = offer && (actor === offer.seller || actor === offer.buyer)
+  const controller = game.seats.some((s) => s.id === actor && !s.bot)
+  // Only players use the extended turn log. Keep the animation feed small
+  // on TVs and in the projections consumed by computer strategies.
+  const activity = controller ? game.activity : game.activity?.filter((row) => row.turn >= game.turn - 5)
   const finished = phase === 'finished' && !game.hold
   return {
     // Keep the watch URL and session read-only. A separate invitation
@@ -200,7 +204,7 @@ export function snapshot(
     timerPausedBy: game.timerPausedBy,
     salePending: game.salePending,
     skipping: game.skipping,
-    activity: game.activity?.map((row) => ({
+    activity: activity?.map((row) => ({
       ...row,
       payments: row.payments.filter(
         (p) =>
@@ -235,10 +239,7 @@ export function snapshot(
     offer: party ? offer : null,
     computerContacts: computerContacts(game, actor, connected),
     offerInbox:
-      game.config?.computerOffers &&
-      !game.passPlay &&
-      phase !== 'lobby' &&
-      game.seats.some((s) => s.id === actor && !s.bot)
+      game.config?.computerOffers && !game.passPlay && phase !== 'lobby' && controller
         ? {
             muted: game.mutedOffers?.includes(actor) ?? false,
             receipts: game.privateReceipts?.[actor] ?? [],

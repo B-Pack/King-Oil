@@ -1218,3 +1218,20 @@ it('skips previously surveyed holdings and redraws without spending when none qu
   expect(f.game.seats[0].cash).toBe(cash)
   expect(f.game.strikes).toEqual([])
 })
+
+it.each([2, 12])('retains a full circuit or five previous turns for %i seats through a reload', (n) => {
+  const f = table(n)
+  f.setup()
+  const first = f.game.active
+  const windowSize = Math.max(5, n)
+  for (let i = 0; i < windowSize; i++) f.emptyTurn()
+  f.reload()
+  const markers = () => f.game.activity!.filter((row) => row.beginsTurn)
+  expect(markers().map((row) => row.turn)).toEqual(Array.from({ length: windowSize + 1 }, (_, i) => i + 1))
+  expect(markers()[0].seatId).toBe(first)
+  expect(markers().at(-1)?.seatId).toBe(f.game.active)
+  if (n === 12) expect(f.game.active).toBe(first)
+  f.emptyTurn()
+  expect(f.game.activity![0].turn).toBe(2)
+  expect(markers()).toHaveLength(windowSize + 1)
+})

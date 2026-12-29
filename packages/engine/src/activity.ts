@@ -43,7 +43,10 @@ export function recordActivity(
   if (!messages.length && !entries.length) return
   const incoming = game.turn !== input.turn && game.seats.find((seat) => seat.id === game.active)
   const boundary = incoming ? messages.indexOf(incoming.name + ' begins turn ' + game.turn + '.') : -1
-  const activity = (input.activity ?? []).filter((row) => row.turn >= game.turn - 5)
+  // Retain the player's previous turn as a boundary, all intervening turns and
+  // the current one. Never shrink history when a company goes bankrupt.
+  const oldest = game.turn - Math.max(5, game.seats.length)
+  const activity = (input.activity ?? []).filter((row) => row.turn >= oldest)
   function append(turn: number, seatId: string, kind: string, lines: string[], plot?: number) {
     const payments = entries
       .filter((p) => p.counterparty !== null && p.amount < 0 && (p.turn ?? game.turn) === turn)
@@ -55,6 +58,8 @@ export function recordActivity(
       }))
     if (!lines.length && !payments.length) return
     activity.push({
+      beginsTurn: turn > input.turn ? true : undefined,
+      discovery: move.type === 'drill' ? game.strikes.at(-1)?.outcome : undefined,
       revision: game.revision,
       at,
       turn,
