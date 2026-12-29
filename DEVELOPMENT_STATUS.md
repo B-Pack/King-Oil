@@ -1,5 +1,13 @@
 # Development status
 
+## v0.8.2 · Gmail address matching
+
+Based on 36db5d7 after PR #29. The v0.8.1 native image, manifest and deployment jobs succeeded. Root, server, frontend and example image now target 0.8.2.
+
+- Both Google linking paths, password sign-in, recovery and duplicate checks share [mailbox matching](docs/ACCOUNTS.md#matching-your-email). The Google flow still requires a verified token and either an existing session or a password check. Client settings, scopes and redirect URIs are unchanged.
+- Startup indexes existing account addresses without changing them. New accounts keep their supplied spelling. Pre-existing collisions remain separate, with new Google links blocked until resolved. Recovery mail goes to the original recipient. [Implementation notes](docs/ARCHITECTURE.md#v082-mailbox-matching)
+- Local verification includes 31 passing focused tests using simulated Google and mail, a successful phone link from an undotted password account to a dotted Google identity, the production build, strict typecheck, lint, disc simulation, unchanged calibration and Compose validation. Review the complete release checks in the PR before merging. After release, confirm the account address and game history with a controlled Google account.
+
 ## v0.8.1 · Google signup and saved game settings
 
 Based on main at 6dabad9 after PR #28. The v0.8.0 release jobs for ARM64, AMD64, manifest and deployment succeeded. Root, web, server and the example image tag now target 0.8.1. No production or workflow changes are part of this branch.
