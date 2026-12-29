@@ -1,3 +1,4 @@
+import { indexMailboxes, insertAccount, lookupMailbox, normalizeEmail } from './mailbox'
 import { mountPresets } from './presets'
 import { authenticated, bearer, digest, sessionLifetime } from './accountAuth'
 import { mountSocial } from './social'
@@ -11,7 +12,7 @@ import type { Replay } from '@king/protocol'
 
 const minute = 60_000
 const pageSize = 12
-const email = z.string().trim().toLowerCase().max(254).email()
+const email = z.string().trim().max(254).email()
 const password = z.string().min(12).max(128)
 const code = z.string().regex(/^\d{8}$/)
 const credentials = z.strictObject({ email, password })
@@ -104,6 +105,7 @@ export class Accounts {
         DELETE FROM replay_archive WHERE id=OLD.replay;
       END;
     `)
+    indexMailboxes(db)
   }
 
   // Seat credentials were checked by access(). Signing out does not erase participation.
@@ -233,13 +235,16 @@ export class Accounts {
   ) {
     if (!mail)
       return res.status(503).json({ error: 'Email delivery is off on this server. Contact the host.' })
-    const key = purpose + ':' + digest(address)
-    if (!this.allow(key, 3)) return limited(res)
-    const exists = !!this.db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(address)
+    if (!this.allow(purpose + ':' + digest(normalizeEmail(address)), 3)) return limited(res)
+    const match = lookupMailbox(this.db, address, purpose === 'reset')
     // Same response and rate accounting for every address. Delivery is never on
     // the HTTP response path. Never log provider bodies, addresses or codes.
     res.status(202).json(payload)
-    if (exists !== (purpose === 'reset')) return
+    if (match === 'ambiguous' || !!match !== (purpose === 'reset')) return
+    // Send recovery mail only to the original address. Bind the code to
+    // that spelling so legacy accounts sharing a key stay independent.
+    const recipient = match ? String(match.email) : address
+    const key = purpose + ':' + digest(purpose === 'reset' ? recipient : normalizeEmail(recipient))
     const value = randomInt(100_000_000).toString().padStart(8, '0')
     const entry = {
       mac: this.mac(key, value),
@@ -247,14 +252,14 @@ export class Accounts {
       attempts: 5,
     }
     this.challenges.set(key, entry)
-    void deliver(mail, address, purpose, value).catch(() => {
+    void deliver(mail, recipient, purpose, value).catch(() => {
       if (this.challenges.get(key) === entry) this.challenges.delete(key)
       console.error('Account email delivery failed. Check the server mail settings.')
     })
   }
 
   private consume(address: string, purpose: MailPurpose, value: string) {
-    const key = purpose + ':' + digest(address)
+    const key = purpose + ':' + digest(purpose === 'reset' ? address : normalizeEmail(address))
     const entry = this.challenges.get(key)
     if (!entry || entry.until <= Date.now()) return false
     const ok = timingSafeEqual(entry.mac, this.mac(key, value))
@@ -272,10 +277,18 @@ export class Accounts {
   ) {
     // A busy server should not use up a valid email code.
     if (this.working >= 3) return limited(res)
+    const match = purpose === 'register' ? undefined : lookupMailbox(this.db, address, !google)
+    if (purpose === 'reset' && (!match || match === 'ambiguous')) return invalidCode(res)
+    // Resolve once to the stored address before checking the credential.
+    // The transaction below continues to target a single exact account.
+    if (match && match !== 'ambiguous') address = String(match.email)
     if (verification && purpose !== 'login' && !this.consume(address, purpose, verification))
       return invalidCode(res)
-    if (!this.allow(purpose + '-password:' + digest(address), 8)) return limited(res)
-    const row = this.db.prepare('SELECT salt, password_hash FROM accounts WHERE email = ?').get(address)
+    if (!this.allow(purpose + '-password:' + digest(normalizeEmail(address)), 8)) return limited(res)
+    const row =
+      match && match !== 'ambiguous'
+        ? this.db.prepare('SELECT salt, password_hash FROM accounts WHERE id = ?').get(match.id)
+        : undefined
     const login = purpose === 'login'
     const salt = login && row ? String(row.salt) : randomBytes(16).toString('hex')
     let hash: Buffer
@@ -306,11 +319,7 @@ export class Accounts {
         this.challenges.delete('reset:' + digest(address))
       } else {
         if (!login) {
-          const created = this.db
-            .prepare(
-              'INSERT INTO accounts(email, salt, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING',
-            )
-            .run(address, salt, encoded)
+          const created = insertAccount(this.db, address, salt, encoded)
           if (!created.changes) {
             this.db.exec('ROLLBACK')
             return invalid(res)

@@ -2,6 +2,12 @@
 
 Guest play stays available. In **Account & history** on the home screen or under **Settings** on the player device, choose [Google](PROVIDERS.md) when enabled, or use an email address and a 12–128 character password. The account stays signed in for the current tab for up to seven days. On shared devices, sign out when done.
 
+## Matching your email
+
+Addresses are matched without regard to case. For `gmail.com` and `googlemail.com`, dots and a `+tag` in the part before the @ sign do not affect matching. Both domains refer to the same Gmail mailbox. For all other domains, dots and tags matter. This applies to sign-in, recovery, Google linking and duplicate checks.
+
+The original account address stays on your profile and receives password reset messages. If older accounts already share a Gmail mailbox, sign in by password with the exact address used for the intended account. New Google links are blocked while the match is ambiguous. Existing Google sign-ins still use the linked Google identity.
+
 ## My presets
 
 When signed in, open **Game options → My presets** to save or load a private setup on any device. To copy an existing file, import its JSON under **Testing & saved presets**, then save it to your account. [See what is included](EXPANSION.md#account-presets).
@@ -37,11 +43,11 @@ A code works for one purpose and one address. It expires after 15 minutes (five 
 
 ### Data and safeguards
 
-The API accepts JSON POST bodies up to 2 KiB (68 KiB on `/account/presets` for setup JSON), allows exact origins in production and marks responses private through `Cache-Control: no-store`. For sign-in, the server trims and lowercases the address, preserves the password as entered and uses asynchronous scrypt with a random 16-byte salt, N = 32,768, r = 8 and p = 3. It limits concurrent password work to three hashes. Unknown accounts go through the same password work as a failed login.
+The API accepts JSON POST bodies up to 2 KiB (68 KiB on `/account/presets` for setup JSON), allows exact origins in production and marks responses private through `Cache-Control: no-store`. For sign-in, the server trims the address and compares its mailbox key, preserves the password as entered and uses asynchronous scrypt with a random 16-byte salt, N = 32,768, r = 8 and p = 3. It limits concurrent password work to three hashes. Unknown accounts go through the same password work as a failed login.
 
 A random 32-byte bearer token lives in browser session storage. The server saves its SHA-256 digest and expiry. Logout revokes the current session. Account credentials travel separately from seat credentials. Only an authenticated account can request its own history. The database and backups contain email addresses, password hashes, session digests, linked identities, saved setup JSON including any supplied seeds, and long-lived game summaries. Restrict file access and decide account and backup retention before public use. Restoring a backup can restore old sessions and passwords. Invalidate restored sessions and assess credential changes before reopening access.
 
-The single server limits account requests to 60 per minute per direct peer, eight password operations per address and operation type per 15 minutes, and three code requests per address and purpose per 15 minutes. These counters and outstanding codes reset on restart. Behind the tunnel the direct peer can represent many players. Review traffic limits at the trusted edge before scaling. The server ignores untrusted forwarding headers. Multiple server processes would need shared challenge and rate-limit storage.
+The single server limits account requests to 60 per minute per direct peer, eight password operations per mailbox and operation type per 15 minutes, and three code requests per mailbox and purpose per 15 minutes. Gmail aliases share these limits. These counters and outstanding codes reset on restart. Behind the tunnel the direct peer can represent many players. Review traffic limits at the trusted edge before scaling. The server ignores untrusted forwarding headers. Multiple server processes would need shared challenge and rate-limit storage.
 
 ## Friends and linked accounts
 

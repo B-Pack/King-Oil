@@ -1,5 +1,11 @@
 # Local architecture
 
+## v0.8.2 mailbox matching
+
+The server derives an indexed comparison key from the original account address or the verified Google email claim. [Mailbox matching](ACCOUNTS.md#matching-your-email) also applies to code issuance and password attempt limits. Startup fills missing keys without rewriting addresses or account IDs. The index is deliberately non-unique so databases with older alias collisions can open. Both signup paths check for any matching key inside their immediate write transaction, including after an asynchronous password hash or an earlier Google signup prompt.
+
+When more than one legacy account matches, new links fail closed. Password login and recovery can resolve a single original spelling, ignoring case. A reset code is bound to the specific stored address, and a previously linked Google subject still identifies its own account. No history, seats or provider associations are transferred.
+
 ## v0.8.1 account identity and saved setups
 
 The [Google integration](PROVIDERS.md) adds an interactive completion step to the existing server-verified provider flow. The API advertises protocol support with `googleSignup` and actual configuration with `google`. Older clients keep the previous completion response. New clients send `interactive: true` on signed-out completion. A linked Google subject signs in directly. For an unlinked subject the server consumes the popup proof and exchanges it for an opaque one-use ticket in the bounded attempt store. The ticket keeps the verified identity, trusted origin and original deadline on the server. It never goes into a URL, local storage or a room.
