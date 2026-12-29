@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, Pencil, RefreshCw, Send, Trophy, UserPlus, User
 import { companyMarks, type CompanyMark } from '@king/protocol'
 import { ordinal } from '@king/config'
 import { CompanyLogo } from '../CompanyLogo'
+import { usePlayTogether } from '../useV5'
 import { saved, useSession } from '../session'
 import { post } from './index'
 import './social.css'
@@ -15,8 +16,11 @@ type Contact = Identity & {
   status: string | null
   invitation: string | null
   sent: string | null
+  inviteUntil?: number
+  privateGame?: number
 }
 type Roster = {
+  ready?: boolean
   count: number
   profile: Profile
   contacts: Contact[]
@@ -330,7 +334,17 @@ function Entry({
       </div>
       {invitation && (
         <div className="so-group">
-          <small>Invited you to play. {inRoom && 'Return to the home screen to accept.'}</small>
+          <small>
+            {person.privateGame ? 'Invite-only table.' : 'Invited you to play.'}{' '}
+            {person.inviteUntil && (
+              <>
+                Join by{' '}
+                {new Date(person.inviteUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                .{' '}
+              </>
+            )}
+            {inRoom && 'Return to the home screen to accept.'}
+          </small>
           <div className="so-row">
             {!inRoom && (
               <button
@@ -432,7 +446,13 @@ export default function Social({ token, close }: { token: string; close: () => v
     room?.phase === 'lobby' && !room.viewer && room.seats.length < (room.config?.maxPlayers ?? 4)
       ? saved()
       : null
-  const canInvite = !!lobby && lobby.seatId === seat && lobby.code === room?.code
+  const together = usePlayTogether()
+  const canInvite =
+    !room?.rematchLobby &&
+    (!room?.inviteOnly || !seat) &&
+    !!lobby &&
+    lobby.seatId === seat &&
+    lobby.code === room?.code
   const pending = useRef<AbortController | null>(null)
   const friends = data?.contacts.filter((p) => p.relation === 'friend') ?? []
   const groups = { mutate, canInvite, inRoom: !!room }
@@ -591,6 +611,27 @@ export default function Social({ token, close }: { token: string; close: () => v
                 </button>
               </div>
             </div>
+            {together &&
+              (profile.presence ? (
+                <label className="so-check">
+                  <input
+                    type="checkbox"
+                    data-testid="available"
+                    checked={!!data.ready}
+                    onChange={(e) =>
+                      mutate(
+                        { type: 'availability', ready: e.target.checked },
+                        e.target.checked
+                          ? 'Friends can see you’re ready while online on this device.'
+                          : 'Availability cleared.',
+                      )
+                    }
+                  />
+                  Ready to play · visible to friends
+                </label>
+              ) : (
+                <small>Enable online status in Edit profile to tell friends you’re ready to play.</small>
+              ))}
             <Group {...groups} title="Game invitations" contacts={friends.filter((p) => p.invitation)} />
             <Group
               {...groups}
@@ -626,7 +667,16 @@ export default function Social({ token, close }: { token: string; close: () => v
                 </button>
               </div>
             </form>
-            <Group {...groups} title="Friends" contacts={friends.filter((p) => !p.invitation)} />
+            <Group
+              {...groups}
+              title="Ready to play"
+              contacts={friends.filter((p) => !p.invitation && p.status === 'Ready to play')}
+            />
+            <Group
+              {...groups}
+              title="Friends"
+              contacts={friends.filter((p) => !p.invitation && p.status !== 'Ready to play')}
+            />
             {!friends.length && (
               <div className="so-empty">
                 <Users size={22} />
@@ -635,7 +685,7 @@ export default function Social({ token, close }: { token: string; close: () => v
                 </p>
               </div>
             )}
-            {friends.length > 0 && !canInvite && (
+            {friends.length > 0 && !canInvite && !room?.inviteOnly && !room?.rematchLobby && (
               <small>Host or join a shared lobby with a free seat to invite friends.</small>
             )}
             <Group

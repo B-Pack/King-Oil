@@ -200,7 +200,8 @@ export function open(access: Access) {
   update({ busy: true, error: '' })
   if (access.type === 'resume' && saved()?.code === access.code) credential = saved()
   // Recovery must use the current tab's latest signed-in identity.
-  if (access.type === 'recover' && socket.connected) socket.disconnect()
+  if ((access.type === 'recover' || access.type === 'join' || access.type === 'create') && socket.connected)
+    socket.disconnect()
   if (socket.connected) void authenticate(access)
   else {
     pending = access

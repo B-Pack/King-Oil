@@ -1,7 +1,8 @@
 import { TradeNotice } from './TradeNotice'
 import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
-import { useV5 } from './useV5'
+import { accountToken } from './account'
+import { usePlayTogether, useV5 } from './useV5'
 import { useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
@@ -58,6 +59,9 @@ export function Title({
   const setup = useTableSetup()
   const expanded = useExpansion()
   const shared = useV5()
+  const together = usePlayTogether()
+  const [locked, lock] = useState(false)
+  const signedIn = together && !!accountToken()
   const busy = useSession((s) => s.busy)
   const [last, show] = useState<ReturnType<typeof saved>>(null)
   useEffect(() => {
@@ -96,7 +100,14 @@ export function Title({
         <button
           className="cta outline"
           disabled={busy}
-          onClick={() => open({ type: 'create', publicCash, setup })}
+          onClick={() =>
+            open({
+              type: 'create',
+              publicCash,
+              setup,
+              ...(signedIn && locked ? { inviteOnly: true as const } : {}),
+            })
+          }
         >
           <Monitor /> Host game
         </button>
@@ -104,6 +115,12 @@ export function Title({
           <Smartphone /> Join game
         </a>
       </div>
+      {signedIn && (
+        <label className="idle-choice">
+          <input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />
+          Host by invitation only
+        </label>
+      )}
       <GameOptions />
       {shared && (
         <a href="#/pass" className="share-table" data-testid="play-shared">
@@ -698,7 +715,8 @@ export function GamePanel({
         <TableLinks
           code={room.watchCode}
           count={room.viewers ?? 0}
-          invite={phase === 'lobby' ? account : undefined}
+          invite={phase === 'lobby' && !room.rematchLobby ? account : undefined}
+          restricted={room.inviteOnly || room.rematchLobby}
         />
       )}
       {phase === 'lobby' && room.viewer ? (
@@ -716,7 +734,16 @@ export function GamePanel({
       ) : phase === 'lobby' ? (
         <>
           <h2>Join the table</h2>
-          <p>Scan or enter the code on each phone or desktop.</p>
+          {room.rematchLobby ? (
+            <p>Rematch · Players return from their results screen. Everyone must ready up again.</p>
+          ) : room.inviteOnly ? (
+            <p>
+              Invite only · Open Friends to invite players. To play yourself, sign in on another device and
+              enter this code.
+            </p>
+          ) : (
+            <p>Scan or enter the code on each phone or desktop.</p>
+          )}
           {room.canConfigure && (
             <GameOptions
               lobby={{
@@ -726,7 +753,11 @@ export function GamePanel({
               }}
             />
           )}
-          <Code code={code} />
+          {room.inviteOnly ? (
+            <strong data-testid="room-code">{code}</strong>
+          ) : (
+            !room.rematchLobby && <Code code={code} />
+          )}
           <TableSummary room={room} />
           {!compact && <Roster room={room} />}
           <DrillingLevel

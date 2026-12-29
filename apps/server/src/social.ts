@@ -21,6 +21,7 @@ const id = z.uuid()
 const mark = z.enum(companyMarks)
 const action = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('list') }),
+  z.strictObject({ type: z.literal('availability'), ready: z.boolean() }),
   z.strictObject({
     type: z.literal('profile'),
     nickname: label.min(1).max(24),
@@ -67,7 +68,7 @@ function profile(db: DatabaseSync, account: number) {
 }
 
 const openLobby = `r.touched>=? AND json_extract(r.snapshot,'$.phase')='lobby'
-  AND NOT coalesce(json_extract(r.snapshot,'$.solo'),0)
+  AND NOT coalesce(json_extract(r.snapshot,'$.solo'),0) AND NOT coalesce(json_extract(r.snapshot,'$.rematchLobby'),0)
   AND json_array_length(r.snapshot,'$.seats')<coalesce(json_extract(r.snapshot,'$.config.maxPlayers'),4)`
 
 // A room may have started between the invitation being displayed and opened.
@@ -84,27 +85,28 @@ function inbox(db: DatabaseSync, account: number, now: number) {
       .prepare(
         `SELECT
     (SELECT count(*) FROM friendships WHERE target=? AND accepted=0) +
-    (SELECT count(*) FROM invitations WHERE target=?) AS count`,
+    (SELECT count(*) FROM invitations WHERE target=? AND id NOT IN (SELECT invitation FROM admissions)) AS count`,
       )
       .get(account, account)!.count,
   )
 }
 
-function roster(db: DatabaseSync, account: number, now: number) {
+function roster(db: DatabaseSync, account: number, now: number, session: string) {
   const count = inbox(db, account, now)
   const contacts = db
     .prepare(
       `SELECT p.id,p.nickname,p.company,p.mark,
     CASE WHEN f.accepted THEN 'friend' WHEN f.target=? THEN 'incoming' ELSE 'outgoing' END relation,
     CASE WHEN f.accepted AND p.presence THEN coalesce((
-      SELECT CASE WHEN max(h.playing) THEN 'In game' ELSE 'Online' END FROM friend_presence h
+      SELECT CASE WHEN max(h.playing) THEN 'In game' WHEN max(h.session IN (SELECT session FROM available)) THEN 'Ready to play' ELSE 'Online' END FROM friend_presence h
       JOIN account_sessions s ON s.digest=h.session
       WHERE s.account=p.account AND s.expires>? AND h.seen>? HAVING count(*)>0
     ),'Offline') END status,
-    received.id invitation,sent.id sent
+    received.id invitation,sent.id sent,
+    (SELECT 1 FROM private_tables WHERE room=received.room) privateGame, received.expires inviteUntil
     FROM friendships f
     JOIN profiles p ON p.account=CASE WHEN f.sender=? THEN f.target ELSE f.sender END
-    LEFT JOIN invitations received ON received.target=? AND received.sender=p.account
+    LEFT JOIN invitations received ON received.target=? AND received.sender=p.account AND received.id NOT IN (SELECT invitation FROM admissions)
     LEFT JOIN invitations sent ON sent.sender=? AND sent.target=p.account
     WHERE f.sender=? OR f.target=?
     ORDER BY p.nickname COLLATE NOCASE,p.id`,
@@ -113,7 +115,8 @@ function roster(db: DatabaseSync, account: number, now: number) {
   const blocked = db
     .prepare('SELECT p.id,b.nickname FROM blocks b JOIN profiles p ON b.target=p.account WHERE b.owner=?')
     .all(account)
-  return { profile: profile(db, account), contacts, blocked, count }
+  const ready = !!db.prepare('SELECT 1 FROM available WHERE session=?').get(session)
+  return { profile: profile(db, account), contacts, blocked, count, ready }
 }
 
 // The history table is the authority, including results from older releases.
@@ -152,9 +155,25 @@ class SocialError extends Error {}
 function changed() {
   throw new SocialError('This request has changed. Refresh your friends and try again.')
 }
-function update(db: DatabaseSync, account: number, data: z.infer<typeof action>, now: number) {
+function update(
+  db: DatabaseSync,
+  account: number,
+  data: z.infer<typeof action>,
+  now: number,
+  session: string,
+) {
   ensureProfile(db, account)
   if (data.type === 'list') return
+  if (data.type === 'availability') {
+    if (!profile(db, account).presence) throw new SocialError('Enable online status in Edit profile first.')
+    if (data.ready) {
+      db.prepare(
+        'INSERT INTO friend_presence VALUES(?,?,0) ON CONFLICT(session) DO UPDATE SET seen=excluded.seen',
+      ).run(session, now)
+      db.prepare('INSERT OR IGNORE INTO available VALUES(?)').run(session)
+    } else db.prepare('DELETE FROM available WHERE session=?').run(session)
+    return
+  }
   if (data.type === 'profile') {
     db.prepare(
       'UPDATE profiles SET custom=1,nickname=?,company=?,mark=?,presence=?,leaderboard=? WHERE account=?',
@@ -171,6 +190,18 @@ function update(db: DatabaseSync, account: number, data: z.infer<typeof action>,
   }
   if ('invitation' in data) {
     inbox(db, account, now)
+    if (data.type === 'join') {
+      const locked = db
+        .prepare(
+          'SELECT i.room FROM invitations i JOIN private_tables t ON i.room=t.room WHERE i.id=? AND i.target=?',
+        )
+        .get(data.invitation, account)
+      if (locked) {
+        if (!db.prepare('INSERT OR IGNORE INTO admissions VALUES(?)').run(data.invitation).changes)
+          throw new SocialError('Invitation already opened.')
+        return locked.room
+      }
+    }
     const key = data.type === 'withdraw' ? 'sender' : 'target'
     const record = db
       .prepare('DELETE FROM invitations WHERE id=? AND ' + key + '=? RETURNING room')
@@ -223,6 +254,7 @@ function update(db: DatabaseSync, account: number, data: z.infer<typeof action>,
       .prepare(
         `SELECT c.actor FROM credentials c JOIN rooms r ON c.room=r.code
       WHERE c.room=? AND c.digest=? AND ${openLobby}
+        AND (NOT coalesce(json_extract(r.snapshot,'$.inviteOnly'),0) OR c.actor='host')
         AND NOT EXISTS(SELECT 1 FROM seat_owners o WHERE o.account=? AND o.room=r.code)`,
       )
       .get(data.room, digest(data.token), now - oldRoom, target)
@@ -276,14 +308,21 @@ export function mountSocial(router: Router, db: DatabaseSync, allow?: (account: 
       PRIMARY KEY(sender,target), FOREIGN KEY(room,actor) REFERENCES credentials ON DELETE CASCADE
     ) STRICT;
     CREATE INDEX IF NOT EXISTS received_invites ON invitations(target);
+    CREATE TABLE IF NOT EXISTS admissions (
+      invitation TEXT PRIMARY KEY REFERENCES invitations(id) ON DELETE CASCADE
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS friend_presence (
       session TEXT PRIMARY KEY REFERENCES account_sessions(digest) ON DELETE CASCADE,
       seen INTEGER NOT NULL, playing INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS available (
+      session TEXT PRIMARY KEY REFERENCES friend_presence ON DELETE CASCADE
     ) STRICT;
   `)
   router.post(['/profile', '/friends', '/scores', '/pulse'], (req, res) => {
     const account = authenticated(db, req)
     if (!account) return res.status(401).json({ error: 'Session expired. Sign in again.' })
+    const session = digest(bearer(req)!)
     const now = Date.now()
     const invalid = () => res.status(400).json({ error: 'Check the details and try again.' })
     if (req.path === '/pulse') {
@@ -298,11 +337,9 @@ export function mountSocial(router: Router, db: DatabaseSync, allow?: (account: 
           WHERE o.room=? AND o.account=? AND json_extract(r.snapshot,'$.phase') NOT IN ('finished','lobby')`,
             )
             .get(pulse.data.room, account)
-        db.prepare('INSERT OR REPLACE INTO friend_presence VALUES(?,?,?)').run(
-          digest(bearer(req)!),
-          now,
-          Number(!!playing),
-        )
+        db.prepare(
+          'INSERT INTO friend_presence VALUES(?,?,?) ON CONFLICT(session) DO UPDATE SET seen=excluded.seen,playing=excluded.playing',
+        ).run(digest(bearer(req)!), now, Number(!!playing))
       }
       return res.json({ count: inbox(db, account, now) })
     }
@@ -317,8 +354,8 @@ export function mountSocial(router: Router, db: DatabaseSync, allow?: (account: 
       return res.status(429).json({ error: 'Too many requests. Try again in a minute.' })
     db.exec('BEGIN IMMEDIATE')
     try {
-      const room = update(db, account, input.data, now)
-      const result = { ...roster(db, account, now), room }
+      const room = update(db, account, input.data, now, session)
+      const result = { ...roster(db, account, now, session), room }
       db.exec('COMMIT')
       return res.json(result)
     } catch (error) {

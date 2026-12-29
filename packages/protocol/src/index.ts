@@ -270,6 +270,8 @@ export interface Snapshot {
   watchCode?: string
   /** Player invitation shown on a watch TV only while seats are available. */
   joinCode?: string
+  inviteOnly?: boolean
+  rematchLobby?: boolean
   canConfigure?: boolean
   drilling?: Difficulty
   odds?: number
@@ -369,7 +371,7 @@ export type Access =
     }
   | { type: 'watch'; code: string }
   | { type: 'recover'; code: string }
-  | { type: 'create'; setup?: GameSetup; publicCash: boolean }
+  | { type: 'create'; inviteOnly?: true; setup?: GameSetup; publicCash: boolean }
   | { type: 'join'; mark?: CompanyMark; code: string; name: string; colour: Colour; company?: string }
   | { type: 'resume'; code: string; token: string }
 export type Preview = { plot: number; siteId?: string } | null

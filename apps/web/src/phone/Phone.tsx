@@ -510,7 +510,10 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
   const first = humans[0]?.id === me.id
   return (
     <section className="ph-section ph-lobby">
-      <Intro label={'Room ' + room.code} title="At the table">
+      <Intro
+        label={'Room ' + room.code}
+        title={room.rematchLobby ? 'Rematch' : room.inviteOnly ? 'Invite-only table' : 'At the table'}
+      >
         <p>
           2–{room.config?.maxPlayers ?? 4} players · {room.seats.length} joined
         </p>

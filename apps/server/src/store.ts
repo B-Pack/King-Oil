@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Accounts } from './accounts'
-import { digest } from './accountAuth'
+import { accountFor, digest } from './accountAuth'
 import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from './regions'
 import { mapRevision } from '@king/config'
 import {
@@ -78,6 +78,10 @@ export class Store {
       CREATE TABLE IF NOT EXISTS rooms (
         code TEXT PRIMARY KEY, snapshot TEXT NOT NULL, settings TEXT NOT NULL,
         simulation TEXT NOT NULL, map_revision TEXT NOT NULL, touched INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS private_tables (
+        room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE,
+        creator INTEGER REFERENCES accounts ON DELETE SET NULL, joined INTEGER NOT NULL DEFAULT 0
       ) STRICT;
       CREATE TABLE IF NOT EXISTS credentials (
         room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
@@ -380,6 +384,25 @@ export class Store {
       }
       if (request.type === 'join') {
         const loaded = this.load(request.code)
+        if (loaded.game.rematchLobby)
+          throw new RuleError('Return from your previous game’s results to take your seat.')
+        if (loaded.game.inviteOnly) {
+          const account = accountFor(this.db, login)
+          if (
+            !account ||
+            !(
+              this.db
+                .prepare('UPDATE private_tables SET joined=1 WHERE room=? AND creator=? AND joined=0')
+                .run(request.code, account).changes ||
+              this.db
+                .prepare(
+                  'DELETE FROM invitations WHERE room=? AND target=? AND expires>? AND id IN (SELECT invitation FROM admissions)',
+                )
+                .run(request.code, account, at).changes
+            )
+          )
+            throw new RuleError('Invite only. Sign in and open your invitation in Friends.')
+        }
         game = commit(
           actor,
           request,
@@ -404,6 +427,12 @@ export class Store {
         this.db
           .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
           .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
+        if (request.type === 'create' && request.inviteOnly) {
+          const account = accountFor(this.db, login)
+          if (!account) throw new RuleError('Sign in to host an invite-only game.')
+          game.inviteOnly = true
+          this.db.prepare('INSERT INTO private_tables(room,creator) VALUES(?,?)').run(code, account)
+        }
         commit(host, { ...request, setup: undefined }, opening)
         if (request.type === 'passPlay') {
           const seats = request.players.map(() => randomUUID())
