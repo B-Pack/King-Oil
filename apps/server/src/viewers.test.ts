@@ -453,3 +453,70 @@ it('leaves the original phone connected and its token valid if seat transfer rol
   expect(notice).not.toHaveBeenCalled()
   expect((await enter({ type: 'resume', code, token: phone.token! })).seat).toBe(phone.seat)
 })
+
+it('returns a mixed table in one fresh lobby, protecting each seat and rechecking transfers', async () => {
+  const tv = await enter({
+    type: 'create',
+    publicCash: false,
+    setup: { config: { ...presetConfig('tycoon'), teamSize: 2 }, seed: 'old-field' },
+  })
+  const code = tv.initial.code
+  const back = (c: typeof tv) => ({ type: 'rematch', code, token: c.token! }) as const
+  expect((await connect().emitWithAck('access', back(tv))).ok).toBe(false)
+  await tv.move({ type: 'addBot', difficulty: 'hard', personality: 'strategic' })
+  const a = await enter({ type: 'join', code, colour: 'red', name: 'Ana', company: 'Petro', mark: 'drop' })
+  const b = await enter({ type: 'join', code, colour: 'blue', name: 'Bea' })
+  await tv.move({ type: 'addBot', difficulty: 'medium' })
+  await tv.move({ type: 'options', drilling: 'easy', inactivity: true })
+  await a.move({ type: 'ready', ready: true })
+  await b.move({ type: 'ready', ready: true })
+  const start = await tv.move({ type: 'start' })
+  db.prepare(
+    "UPDATE rooms SET snapshot=json_set(snapshot,'$.phase','finished','$.hold',NULL,'$.report',json(?)) WHERE code=?",
+  ).run(JSON.stringify({ places: {}, history: [], winners: [] }), code)
+  expect((await connect().emitWithAck('access', { type: 'rematch', code, token: 'x'.repeat(43) })).ok).toBe(
+    false,
+  )
+  const login = await signIn('return@example.org')
+  const [first, second] = await Promise.all([enter(back(a), login), enter(back(b))])
+  const room = first.initial
+  expect(second.initial.code).toBe(room.code)
+  expect(room.code).not.toBe(code)
+  expect(room).toMatchObject({
+    phase: 'lobby',
+    rematchLobby: true,
+    inactivity: true,
+    drilling: 'easy',
+    turn: 0,
+    publicCash: false,
+    config: start.config,
+  })
+  const roster = (snapshot: Snapshot) =>
+    snapshot.seats.map(({ name, bot, colour, company, mark, personality }) => ({
+      name,
+      bot,
+      colour,
+      company,
+      mark,
+      personality,
+    }))
+  expect(roster(room)).toEqual(roster(start))
+  expect(room.seats.every((s) => !s.plots.length && s.ready === !!s.bot)).toBe(true)
+  expect(first.seat).toBe(room.seats[1].id)
+  expect(first.seat).not.toBe(a.seat)
+  expect(first.token).not.toBe(a.token)
+  expect((await enter(back(a), login)).token).toBe(first.token)
+  expect(JSON.stringify(room)).not.toContain('old-field')
+  expect(
+    (await connect().emitWithAck('access', { type: 'join', name: 'Extra', colour: 'red', code: room.code }))
+      .ok,
+  ).toBe(false)
+  const display = await enter(back(tv))
+  const watch = await enter({ type: 'watch', code: display.initial.watchCode! })
+  expect(watch.initial.joinCode).toBeUndefined()
+  const transferred = await enter({ type: 'recover', code: room.code }, login)
+  expect((await connect().emitWithAck('access', back(a))).ok).toBe(false)
+  await transferred.move({ type: 'ready', ready: true })
+  await second.move({ type: 'ready', ready: true })
+  expect((await display.move({ type: 'start' })).phase).toBe('land')
+})

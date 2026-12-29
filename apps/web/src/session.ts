@@ -208,6 +208,11 @@ export function open(access: Access) {
     socket.connect()
   }
 }
+export function rematch() {
+  if (credential && credential.code === state().room?.code && state().room?.phase === 'finished') {
+    open({ type: 'rematch', code: credential.code, token: credential.token })
+  }
+}
 export function resume(session: Session) {
   open({ type: 'resume', code: session.code, token: session.token })
 }

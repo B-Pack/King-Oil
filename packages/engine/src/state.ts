@@ -70,6 +70,8 @@ export interface Context {
   headless?: boolean
   connected: ReadonlySet<string>
   at: number
+  /** Server-supplied identity when restoring the original seating order in a rematch. */
+  returningBot?: Pick<Player, 'name' | 'colour'>
   newSeatId?: () => string
   random: (upperExclusive: number) => number
   drill: (site: Site) => { outcome: Outcome; cost: number }

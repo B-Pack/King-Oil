@@ -373,6 +373,7 @@ export type Access =
   | { type: 'recover'; code: string }
   | { type: 'create'; inviteOnly?: true; setup?: GameSetup; publicCash: boolean }
   | { type: 'join'; mark?: CompanyMark; code: string; name: string; colour: Colour; company?: string }
+  | { type: 'rematch'; code: string; token: string }
   | { type: 'resume'; code: string; token: string }
 export type Preview = { plot: number; siteId?: string } | null
 export type Reply =

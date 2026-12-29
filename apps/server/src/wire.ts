@@ -52,7 +52,7 @@ export const access = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('recover'), code }),
   z.strictObject({
-    type: z.literal('resume'),
+    type: z.enum(['resume', 'rematch']),
     code,
     token: z.string().regex(/^[\w-]{43}$/),
   }),
