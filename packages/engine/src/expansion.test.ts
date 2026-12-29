@@ -229,8 +229,14 @@ it('checks a new-region hole and pipeline crossing then pays the correct directe
   expect(f.ctx.drill).toHaveBeenCalledWith(expect.objectContaining({ region: 1 }))
   f.ack()
   f.act({ type: 'pipe', from: origin, to: destination })
+  expect(f.game.activity?.at(-1)).toMatchObject({ kind: 'pipe', plot: origin, relatedPlots: [destination] })
   f.ack()
   const payments = f.act({ type: 'end' })
+  expect(f.game.activity?.at(-1)).toMatchObject({
+    kind: 'payment',
+    plot: destination,
+    relatedPlots: [origin],
+  })
   expect(payments).toMatchObject([
     { category: 'payment', amount: -2000 },
     { participant: active.id, amount: 2000 },
@@ -762,7 +768,9 @@ it('settles a restored whole portfolio once and recalculates idle lines', () => 
   expect(() => f.play('blue', { type: 'accept' })).toThrow()
   expect(() => f.play('blue', { type: 'counter', price: 9000 })).toThrow()
   f.play('blue', { type: 'counter', portfolio: true, price: 9000 })
+  expect(f.game.activity?.some((row) => row.relatedPlots)).toBe(false)
   const postings = f.act({ type: 'acceptPortfolio' })
+  expect(f.game.activity?.at(-1)).toMatchObject({ kind: 'sale', plot: 1, relatedPlots: [3] })
   expect(postings.map((p) => p.amount)).toEqual([-9000, 9000])
   expect(f.game.seats.map((s) => s.cash)).toEqual([before[0] + 9000, before[1] - 9000])
   expect(f.game.seats.map((s) => s.plots)).toEqual([[], [2, 1, 3]])
