@@ -199,6 +199,12 @@ function chapters(room: Snapshot | null) {
       title: 'Computer players',
       text: [
         'Easy chooses properties and sites at random and bids cautiously. Medium prefers larger plots and productive neighbours. Hard plans for bills, future royalties and rival pipelines.',
+        'Personality also matters. Conservative companies keep more cash and look for a quick return. Aggressive companies bid higher and take longer bets. Strategic companies favour connected properties and weigh the extra income from parallel lines.',
+        ...(c.refineries
+          ? [
+              'Computers compare refinery payback with pipeline earnings. Only newly covered wells count. They consider who benefits, the frequency of production cards and how long the bank is likely to last.',
+            ]
+          : []),
         'All three levels play with the information a person in that seat can see. You can send a private offer to a computer. Medium and Hard may counter.' +
           (c.computerOffers
             ? ' Computers can also start private negotiations at this table.'
