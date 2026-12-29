@@ -199,8 +199,11 @@ function chapters(room: Snapshot | null) {
       title: 'Computer players',
       text: [
         'Easy chooses properties and sites at random and bids cautiously. Medium prefers larger plots and productive neighbours. Hard plans for bills, future royalties and rival pipelines.',
-        'All three levels play with the information a person in that seat can see. You can send a private offer to a computer. Medium and Hard may counter. Computers never start a negotiation.',
-        'Turn on Fast bots to shorten computer turns. Skip computers goes to the next human decision. Open Turn history to review the action. You still confirm your own results and the auction clock runs at the same speed. In solo play, tap Pause before a break to stop play and freeze any bidding deadline. At a shared table the host can pause.',
+        'All three levels play with the information a person in that seat can see. You can send a private offer to a computer. Medium and Hard may counter.' +
+          (c.computerOffers
+            ? ' Computers can also start private negotiations at this table.'
+            : ' Only people can start negotiations at this table.'),
+        'Turn on Fast bots to shorten computer turns. Skip computers goes to the next human decision. Open Turn history to review the action. The recap covers play since your previous turn, including the current turn. Select All recent turns to look further back. My cash lists your payments in either range. History never pauses a timer. You still confirm your own results and the auction clock runs at the same speed. In solo play, tap Pause before a break to stop play and freeze any bidding deadline. At a shared table the host can pause.',
       ],
     },
   ]

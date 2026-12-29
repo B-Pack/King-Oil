@@ -1549,3 +1549,123 @@
 .ph-price-path b {
   font-size: 15px;
 }
+
+/* Turn history shares the controller's scrolling space with the board. */
+.ph-log > header {
+  z-index: 1;
+}
+.ph-range,
+.ph-recap-cash,
+.ph-recap-detail,
+.ph-personal-payments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.ph-log .ph-range select {
+  width: auto;
+  border: 1px solid var(--ph-mute);
+  border-radius: 6px;
+  background: #fff9e9;
+  padding: 6px;
+  color: var(--ph-ink);
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+  font-weight: 700;
+}
+.ph-recap {
+  border-radius: 8px;
+  overflow: hidden;
+  color: #fff9e9;
+  background-color: var(--ph-green);
+}
+.ph-recap-cash {
+  padding: 9px 14px 2px;
+  font-weight: 700;
+}
+.ph-recap-cash b {
+  font: 700 26px/1.1 var(--ph-display);
+}
+.ph-recap-detail {
+  font-size: 14px;
+  padding: 0 14px 10px;
+}
+.ph-table-label {
+  padding-top: 6px;
+  background: #efe2bc;
+  color: var(--ph-mute);
+  font: 600 13px var(--ph-display);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-align: center;
+}
+.ph-recap dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  background: #efe2bc;
+  color: var(--ph-ink);
+  padding: 4px 0 10px;
+  text-align: center;
+}
+.ph-recap dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding-inline: 2px;
+}
+.ph-recap dl div + div {
+  border-inline-start: 1px solid var(--ph-rule);
+}
+.ph-recap dd {
+  margin: 0;
+  font: 700 23px/1.12 var(--ph-display);
+}
+.ph-recap dt {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ph-log-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--ph-rule);
+}
+.ph-log-tabs button {
+  flex: 1;
+  color: var(--ph-mute);
+  border-bottom: 3px solid transparent;
+}
+.ph-log-tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--ph-red);
+  color: var(--ph-green);
+}
+.ph-personal-payments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+.ph-personal-payments li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ph-rule);
+}
+.ph-turn-log {
+  border-top: 0;
+}
+.ph-turn-log .ph-piece {
+  margin-inline-end: 6px;
+}
+.ph-turn-log summary {
+  display: flow-root list-item;
+  list-style-position: inside;
+  overflow-wrap: anywhere;
+}
+.ph-turn-log .ph-highlights {
+  float: right;
+  margin-left: 8px;
+  color: var(--ph-mute);
+  font-weight: 600;
+}

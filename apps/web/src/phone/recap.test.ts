@@ -1,0 +1,82 @@
+import { expect, it } from 'vitest'
+import type { Activity } from '@king/protocol'
+import { highlights, recap } from './recap'
+
+function row(turn: number, seatId: string, data: Partial<Activity> = {}): Activity {
+  return { turn, seatId, revision: turn, at: turn, kind: 'turn', text: '', payments: [], ...data }
+}
+
+it('counts only my transfers since my last regular turn, including incoming bills', () => {
+  const room = {
+    turn: 13,
+    strikes: [],
+    activity: [
+      row(1, 'me', {
+        beginsTurn: true,
+        payments: [{ from: 'me', to: 'bank', category: 'drill', amount: 2000 }],
+      }),
+      row(2, 'other', {
+        beginsTurn: true,
+        payments: [{ from: 'other', to: 'me', category: 'payment', amount: 4000 }],
+      }),
+      row(9, 'me', { kind: 'bid' }),
+      row(12, 'other', {
+        revision: 20,
+        payments: [
+          { from: 'other', to: 'bank', category: 'pipeline', amount: 25000 },
+          { from: 'other', to: 'bank', category: 'land', amount: 9000 },
+          { from: 'me', to: 'bank', category: 'auction', amount: 500 },
+        ],
+      }),
+      row(13, 'me', {
+        revision: 20,
+        beginsTurn: true,
+        kind: 'payment',
+        payments: [{ from: 'me', to: 'other', category: 'payment', amount: 1000 }],
+      }),
+    ],
+  }
+  const result = recap(room, 'me', false)
+  expect(result).toMatchObject({ previous: 1, received: 4000, paid: 1500, land: 2, pipes: 1 })
+  expect(result.turns.map(([turn]) => turn)).toEqual([13, 12, 9, 2])
+  expect(highlights(result.turns[1][1].changes)).toBe('2 deals · 1 line')
+  expect(result.transfers.map((t) => [t.other, t.amount])).toEqual([
+    ['other', -1000],
+    ['bank', -500],
+    ['other', 4000],
+  ])
+  expect(recap(room, 'me', true).paid).toBe(3500)
+})
+
+it('uses committed results even if the plot has since been retired', () => {
+  const room = {
+    turn: 3,
+    strikes: [],
+    activity: [
+      row(2, 'other', { kind: 'drill', siteId: 'x', discovery: 'medium' }),
+      row(2, 'other', { kind: 'drill', siteId: 'y', discovery: 'dry' }),
+      row(2, 'other', { kind: 'drill', siteId: 'z', discovery: 'deep' }),
+    ],
+  }
+  const result = recap(room, 'me', false)
+  expect(highlights(result.turns[0][1].changes)).toBe('2 oil · 1 dry')
+  expect(result).toMatchObject({ oil: 2, dry: 1, unknown: 0, transfers: [] })
+})
+
+it('shows available history on older saves without guessing missing drilling results', () => {
+  const result = recap(
+    {
+      turn: 5,
+      strikes: [{ siteId: 'x', outcome: 'shallow', cost: 2000, seatId: 'me', at: 3 }],
+      activity: [
+        row(3, 'me', { kind: 'drill', siteId: 'x' }),
+        row(4, 'other', { kind: 'drill', siteId: 'y', text: 'Oil' }),
+        row(5, 'me', { kind: 'turn' }),
+      ],
+    },
+    'me',
+    false,
+  )
+  expect(result).toMatchObject({ previous: undefined, oil: 1, dry: 0, unknown: 1 })
+  expect(result.turns).toHaveLength(3)
+})

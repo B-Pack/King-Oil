@@ -399,7 +399,7 @@ function Game(props: GameProps) {
               follow={!browsing}
             />
           </main>
-          {reviewing && <ActivityLog room={room} close={close} />}
+          {reviewing && <ActivityLog key={me.id} room={room} me={me} close={close} />}
           {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
         </div>
       </PrivatePlans.Provider>
