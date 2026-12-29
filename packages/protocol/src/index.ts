@@ -227,6 +227,9 @@ export interface Report {
   history: Frame[]
 }
 export interface Activity {
+  /** True on the first committed row of an ordinary turn, even if it starts with a bill. */
+  beginsTurn?: true
+  discovery?: Outcome
   revision: number
   at: number
   turn: number

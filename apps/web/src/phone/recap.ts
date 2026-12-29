@@ -1,0 +1,80 @@
+import type { Activity, Snapshot } from '@king/protocol'
+
+function counts() {
+  return { oil: 0, dry: 0, land: 0, pipes: 0, unknown: 0 }
+}
+
+export function highlights({ oil, dry, land, pipes }: ReturnType<typeof counts>) {
+  return [
+    oil && oil + ' oil',
+    dry && dry + ' dry',
+    land && land + (land === 1 ? ' deal' : ' deals'),
+    pipes && pipes + (pipes === 1 ? ' line' : ' lines'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, seat: string, all: boolean) {
+  const rows = room.activity ?? []
+  // Auction bidders, trade recipients and off-turn lenders can act inside
+  // someone else's turn. Only the server's opening row marks a real turn.
+  const previous = rows.findLast((row) => row.beginsTurn && row.seatId === seat && row.turn < room.turn)?.turn
+  const turns = new Map<number, { rows: Activity[]; changes: ReturnType<typeof counts> }>()
+  const transfers: {
+    turn: number
+    other: string
+    amount: number
+    category: Activity['payments'][number]['category']
+  }[] = []
+  let received = 0,
+    paid = 0
+  const total = counts()
+  for (const row of rows) {
+    if (!all && previous !== undefined && row.turn <= previous) continue
+    let group = turns.get(row.turn)
+    if (!group) {
+      group = { rows: [], changes: counts() }
+      turns.set(row.turn, group)
+    }
+    group.rows.push(row)
+    const { changes } = group
+    if (row.siteId && row.kind === 'drill') {
+      // Older saves may have retired a lot and removed its strikes. Do not
+      // guess its result from a log message or from current ownership.
+      const outcome = row.discovery ?? room.strikes.find((s) => s.siteId === row.siteId)?.outcome
+      if (!outcome) changes.unknown++
+      else if (outcome === 'dry') changes.dry++
+      else changes.oil++
+    }
+    for (const { from, to, amount, category } of row.payments) {
+      if (category === 'land' || category === 'auction' || category === 'trade') changes.land++
+      if (category === 'pipeline') changes.pipes++
+      if (from !== seat && to !== seat) continue
+      const income = to === seat
+      if (income) received += amount
+      else paid += amount
+      transfers.push({
+        turn: row.turn,
+        other: income ? from : to,
+        amount: income ? amount : -amount,
+        category,
+      })
+    }
+  }
+  for (const { changes } of turns.values()) {
+    total.oil += changes.oil
+    total.dry += changes.dry
+    total.land += changes.land
+    total.pipes += changes.pipes
+    total.unknown += changes.unknown
+  }
+  return {
+    previous,
+    turns: Array.from(turns).reverse(),
+    transfers: transfers.reverse(),
+    received,
+    paid,
+    ...total,
+  }
+}

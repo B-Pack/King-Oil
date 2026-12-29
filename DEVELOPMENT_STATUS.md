@@ -1,5 +1,15 @@
 # Development status
 
+## v0.7.2 · Turn history and personal cash changes
+
+Branched from af2debf after PR #24. At a twelve-seat table the old five-turn window lost the earliest six opposing turns after a full skip. **History → Since my last turn** now shows every intervening turn plus the live turn. Use **All recent turns** to include your previous turn. The recap separates your settled payments from all companies’ activity. **My cash** lists each transfer with its turn, category and counterparty. Opening the log never confirms a result or stops the clock.
+
+Older rooms show **Recent activity** until a previous regular turn is marked. Discarded turns cannot be restored. The [projection and retention rules](docs/ARCHITECTURE.md#v072-turn-history) preserve seat privacy and keep the smaller feed for computers and spectators. Gameplay and bot decisions are unchanged. The in-game guide also reflects the optional computer offers setting.
+
+Local checks passed lint, strict TypeScript, 290 tests, the production build, disc simulation, map audit with unchanged calibration and Compose validation. The new browser test skips eleven opponents, reloads, verifies two pipeline transfers and a $1,000 net gain, then returns to the pending Continue button. The existing browser suite passed 27 of 28 on the first run. The desktop solo scenario timed out clicking Pause during concurrent checks. It passed unchanged in isolation after a fresh build, bringing the total to 29 distinct browser cases passed across runs.
+
+Next, review mobile readability and timing with a live twelve-seat table. Check GitHub CI before merging. The release workflow runs the native ARM64 and AMD64 image checks after tagging.
+
 ## v0.7.1 · Offer controls and private history
 
 Based on main at 1cdb9be after PR #23. The host can set a 15–120 second reply budget and a 1–4 round limit per recipient. The v0.7.0 defaults remain 45 seconds and one approach per round with two further rounds between approaches by the same computer. Classic and ordinary player trades keep their prior behaviour.

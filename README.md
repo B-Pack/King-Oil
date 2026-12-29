@@ -1,4 +1,4 @@
-# King Oil · v0.7.1 local review
+# King Oil · v0.7.2 local review
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 
@@ -9,11 +9,17 @@ Use **Game options** before creating a table or **Edit game settings** above the
 
 For v0.6.10, all expansion events except Pipeline inspection allow another draw after resolution. Enable **Loans, gifts and bankruptcy recovery** under **Game options → Gameplay** on an expanded table to try the proposed [credit rules](docs/EXPANDED_ENGINE.md#finance-and-recovery--experimental). Open **Bank** for transfers and borrowing.
 
+## Catch up after skipping computers
+
+Open **History** on your phone or desktop. **Since my last turn** includes every intervening turn and the current one, even with 11 opponents. Switch to **All recent turns** to include your previous turn. Until the game has recorded a previous turn for you, the panel shows **Recent activity**.
+
+The top line shows your cash change. The four counts below cover all companies. Expand a turn in **Turn log** to see actions and payments or choose **My cash** to see only transfers involving your seat. The clock keeps running while you read. Closing History returns to your pending decision.
+
 ## Computer offers and version checks
 
 In Expanded, Oil Tycoon or Sandbox, open **Game options → Gameplay → Computer offers**. This optional rule lets computer opponents privately approach you about drilling land, a sale to pay a bill, or a discount if **Pipeline agreements** is enabled. The host can set 15–120 seconds for the whole negotiation and limit approaches to once every 1–4 rounds per player. The defaults are 45 seconds and once per round. An accepted counteroffer is binding. Letting an offer expire leaves your property and money alone. See the [computer trading rules](docs/EXPANDED_ENGINE.md#computer-offers).
 
-During play, **Settings → Receive computer offers** controls future offers to your seat for this game. **History → Computer offers** shows your last eight outcomes and the prices you exchanged. Agreed transactions appear in the public history. Private counters stay between the two parties.
+During play, **Settings → Receive computer offers** controls future offers to your seat for this game. **History → Turn log → Computer offers** shows your last eight outcomes and the prices you exchanged. Agreed transactions appear in the public history. Private counters stay between the two parties.
 
 Open **Settings** to compare the frontend loaded on your device with the live server. If the server cannot be reached or the versions differ, use **Check server again**. A refresh can wait until after your game.
 

@@ -1,36 +1,12 @@
+import { labels } from './paymentLabels'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import type { Category, LedgerRow, Snapshot } from '@king/protocol'
+import type { LedgerRow, Snapshot } from '@king/protocol'
 import { Calculation, Commitments } from './Pipelines'
 import { Finance } from './Finance'
 import { type Controls, Intro, money, player, signed } from './shared'
 import { FieldMap } from './Map'
 
-const labels: Record<Category, string> = {
-  opening: 'Opening balance',
-  event: 'Wildcat event',
-  gift: 'Cash transfer',
-  bailout: 'Recovery payment',
-  loan: 'Loan principal',
-  repayment: 'Principal repaid',
-  interest: 'Interest',
-  contract: 'Pipeline agreement',
-  refinery: 'Refinery construction',
-  survey: 'Geological survey',
-  allocation: 'Starting cash',
-  return: 'Cash returned',
-  land: 'Property purchase',
-  drill: 'Drilling',
-  pipeline: 'Pipeline purchase',
-  payment: 'Pipeline payment',
-  royalty: 'Royalties',
-  depletion: 'Depletion',
-  trade: 'Private sale',
-  auction: 'Auction win',
-  bankruptcy: 'Bankruptcy',
-  fee: 'No open sites',
-  inactivity: 'Inactivity fine',
-}
 type Direction = 'all' | 'income' | 'expense'
 const directionOf = (entry: LedgerRow): Direction =>
   entry.category === 'allocation' || entry.category === 'opening'

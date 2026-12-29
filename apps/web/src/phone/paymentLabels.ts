@@ -1,0 +1,27 @@
+import type { Category } from '@king/protocol'
+
+export const labels: Record<Category, string> = {
+  opening: 'Opening balance',
+  event: 'Wildcat event',
+  gift: 'Cash transfer',
+  bailout: 'Recovery payment',
+  loan: 'Loan principal',
+  repayment: 'Principal repaid',
+  interest: 'Interest',
+  contract: 'Pipeline agreement',
+  refinery: 'Refinery construction',
+  survey: 'Geological survey',
+  allocation: 'Starting cash',
+  return: 'Cash returned',
+  land: 'Property purchase',
+  drill: 'Drilling',
+  pipeline: 'Pipeline purchase',
+  payment: 'Pipeline payment',
+  royalty: 'Royalties',
+  depletion: 'Depletion',
+  trade: 'Private sale',
+  auction: 'Auction win',
+  bankruptcy: 'Bankruptcy',
+  fee: 'No open sites',
+  inactivity: 'Inactivity fine',
+}
