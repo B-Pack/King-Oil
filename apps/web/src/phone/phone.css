@@ -1703,3 +1703,15 @@
   box-shadow: inset 5px 0 #b84421;
   font-weight: 800;
 }
+
+.ph-signals:empty {
+  display: none;
+}
+.ph-signals p {
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--ph-green);
+  background: #e0e8d4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}

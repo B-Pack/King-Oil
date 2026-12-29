@@ -1,9 +1,10 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { setSignal } from './signals'
 import { Accounts } from './accounts'
-import { digest } from './accountAuth'
+import { accountFor, digest } from './accountAuth'
 import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from './regions'
 import { mapRevision } from '@king/config'
 import {
@@ -17,7 +18,7 @@ import {
   type Move,
   type Posting,
 } from '@king/engine'
-import type { Access, Category, Command, LedgerRow } from '@king/protocol'
+import type { Access, GameSetup, Category, Command, LedgerRow } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
 export interface Session {
@@ -79,6 +80,20 @@ export class Store {
         code TEXT PRIMARY KEY, snapshot TEXT NOT NULL, settings TEXT NOT NULL,
         simulation TEXT NOT NULL, map_revision TEXT NOT NULL, touched INTEGER NOT NULL
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS rematches (
+        source TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE,
+        destination TEXT UNIQUE NOT NULL REFERENCES rooms ON DELETE CASCADE,
+        nonce TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS return_seats (
+        source TEXT NOT NULL REFERENCES rematches ON DELETE CASCADE,
+        previous TEXT NOT NULL, actor TEXT NOT NULL, claimed INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(source,previous)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS private_tables (
+        room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE,
+        creator INTEGER REFERENCES accounts ON DELETE SET NULL, joined INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS credentials (
         room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
         actor TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (room, actor)
@@ -115,6 +130,17 @@ export class Store {
 
   close() {
     this.db.close()
+  }
+
+  signal({ code, actor }: Session, round: unknown, intent: unknown) {
+    return this.transaction(() => {
+      const game = this.read(code)
+      setSignal(game, actor, round, intent)
+      this.db
+        .prepare("UPDATE rooms SET snapshot=json_set(snapshot, '$.teamSignals', json(?)) WHERE code=?")
+        .run(JSON.stringify(game.teamSignals), code)
+      return game
+    })
   }
 
   muteOffers({ code, actor }: Session, muted: boolean) {
@@ -346,6 +372,7 @@ export class Store {
       return { game, actor: viewer, watchCode: request.code, token: undefined }
     }
     return this.transaction(() => {
+      if (request.type === 'rematch') return this.rematch(request)
       if (request.type === 'recover') return this.recover(request.code, login)
       if (request.type === 'resume') {
         const { code, token } = request
@@ -380,22 +407,34 @@ export class Store {
       }
       if (request.type === 'join') {
         const loaded = this.load(request.code)
+        if (loaded.game.rematchLobby)
+          throw new RuleError('Return from your previous game’s results to take your seat.')
+        if (loaded.game.inviteOnly) {
+          const account = accountFor(this.db, login)
+          if (
+            !account ||
+            !(
+              this.db
+                .prepare('UPDATE private_tables SET joined=1 WHERE room=? AND creator=? AND joined=0')
+                .run(request.code, account).changes ||
+              this.db
+                .prepare(
+                  'DELETE FROM invitations WHERE room=? AND target=? AND expires>? AND id IN (SELECT invitation FROM admissions)',
+                )
+                .run(request.code, account, at).changes
+            )
+          )
+            throw new RuleError('Invite only. Sign in and open your invitation in Friends.')
+        }
         game = commit(
           actor,
           request,
           apply(loaded.game, actor, request, context(at, new Set(), loaded.settings)),
         )
       } else {
-        let code: string
-        do {
-          code = invitation(6)
-        } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
-        const opening = openRoom(code, request.publicCash, request.setup?.config)
-        const settings = this.newRegions(opening.game.plotCount ?? 18, request.setup?.seed)
+        const { opening, settings } = this.allocate(request.publicCash, request.setup)
         game = opening.game
-        // Public geometry has its own stream, independent of hidden geology.
-        if (game.config && game.config.preset !== 'classic')
-          game.lobbyTerrain = dice(settings, 'terrain')(0x40000000)
+        const code = game.code
         if (request.type === 'solo') {
           game.solo = true
           game.drilling = request.drilling ?? 'hard'
@@ -404,6 +443,12 @@ export class Store {
         this.db
           .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
           .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
+        if (request.type === 'create' && request.inviteOnly) {
+          const account = accountFor(this.db, login)
+          if (!account) throw new RuleError('Sign in to host an invite-only game.')
+          game.inviteOnly = true
+          this.db.prepare('INSERT INTO private_tables(room,creator) VALUES(?,?)').run(code, account)
+        }
         commit(host, { ...request, setup: undefined }, opening)
         if (request.type === 'passPlay') {
           const seats = request.players.map(() => randomUUID())
@@ -437,6 +482,122 @@ export class Store {
       this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(game.code, actor, digest(token))
       return { game, actor, token, watchCode: actor === host ? this.watchCode(game.code) : undefined }
     })
+  }
+
+  private allocate(publicCash: boolean, setup?: GameSetup) {
+    let code: string
+    do {
+      code = invitation(6)
+    } while (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(code))
+    const opening = openRoom(code, publicCash, setup?.config)
+    const settings = this.newRegions(opening.game.plotCount ?? 18, setup?.seed)
+    const game = opening.game
+    // Public geometry has its own stream, independent of hidden geology.
+    if (game.config && game.config.preset !== 'classic')
+      game.lobbyTerrain = dice(settings, 'terrain')(0x40000000)
+
+    return { opening, settings }
+  }
+
+  rematchOpen(code: string) {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM rematches m JOIN rooms r ON m.destination=r.code WHERE m.source=? AND json_extract(r.snapshot,'$.phase')='lobby'",
+      )
+      .get(code)
+  }
+
+  // Only a finished game's existing controller can return. A report, room code
+  // or linked history never grants a credential. All callers converge on one room.
+  private rematch({ code: source, token: oldToken }: Extract<Access, { type: 'rematch' }>) {
+    const previous = this.db
+      .prepare('SELECT actor FROM credentials WHERE room=? AND digest=?')
+      .get(source, digest(oldToken))?.actor
+    const denied = new RuleError('This rematch seat is unavailable.')
+    if (typeof previous !== 'string') throw denied
+    const prior = this.read(source)
+    if (prior.phase !== 'finished' || !prior.report) throw new RuleError('Finish the current game first.')
+    const lookup = this.db.prepare('SELECT destination,nonce FROM rematches WHERE source=?')
+    if (!lookup.get(source)) this.openRematch(prior)
+    const link = lookup.get(source)!
+    const game = this.read(String(link.destination))
+    const claim = this.db
+      .prepare('SELECT actor,claimed FROM return_seats WHERE source=? AND previous=?')
+      .get(source, previous)
+    if (!claim || game.phase === 'finished') throw denied
+    const actor = String(claim.actor)
+    if (actor !== host && actor !== sharedDevice && !game.seats.some((s) => s.id === actor && !s.bot))
+      throw denied
+    // A lost acknowledgement can be retried, but a transfer rotates the digest
+    // and a removed seat can never be reclaimed through the finished table.
+    const token = createHmac('sha256', String(link.nonce)).update(oldToken).digest('base64url')
+    if (claim.claimed) {
+      if (
+        !this.db
+          .prepare('SELECT 1 FROM credentials WHERE room=? AND actor=? AND digest=?')
+          .get(game.code, actor, digest(token))
+      )
+        throw denied
+    } else {
+      this.db.prepare('UPDATE return_seats SET claimed=1 WHERE source=? AND previous=?').run(source, previous)
+      this.db.prepare('INSERT INTO credentials VALUES(?,?,?)').run(game.code, actor, digest(token))
+    }
+    return { game, actor, token, watchCode: actor === host ? this.watchCode(game.code) : undefined }
+  }
+
+  private openRematch(prior: Game) {
+    const at = Date.now()
+    const { opening, settings } = this.allocate(
+      prior.publicCash,
+      prior.config ? { config: prior.config } : undefined,
+    )
+    let game = opening.game
+    const { code } = game
+    const local = prior.solo || !!prior.passPlay
+    game.solo = prior.solo
+    game.rematchLobby = !local || undefined
+    game.drilling = prior.drilling
+    game.inactivity = prior.inactivity
+    game.botSpeed = prior.botSpeed
+    this.db
+      .prepare('INSERT INTO rooms VALUES (?,?,?,?,?,?)')
+      .run(code, JSON.stringify(game), JSON.stringify(settings), discs.version, String(mapRevision), at)
+    this.record(game, opening.entries, host, randomUUID(), JSON.stringify({ type: 'rematch' }), at)
+    this.db
+      .prepare('INSERT INTO rematches VALUES(?,?,?)')
+      .run(prior.code, code, randomBytes(32).toString('hex'))
+    const reserve = this.db.prepare('INSERT INTO return_seats(source,previous,actor) VALUES(?,?,?)')
+    if (!local) reserve.run(prior.code, host, host)
+    if (prior.passPlay) reserve.run(prior.code, sharedDevice, sharedDevice)
+    const present = new Set<string>()
+    const ctx = context(at, present, settings)
+    const step = (
+      who: string,
+      move: Move,
+      returningBot?: { name: string; colour: Game['seats'][number]['colour'] },
+    ) => {
+      const next = apply(game, who, move, { ...ctx, returningBot })
+      game = next.game
+      this.record(game, next.entries, who, randomUUID(), JSON.stringify(move), at)
+    }
+    for (const { id, name, colour, mark, company, bot, personality } of prior.seats) {
+      if (bot) {
+        step(host, { type: 'addBot', difficulty: bot, personality }, { name, colour })
+        continue
+      }
+      const actor = randomUUID()
+      if (!prior.passPlay) reserve.run(prior.code, id, actor)
+      step(actor, { type: 'join', name, colour, mark, company })
+      if (local) {
+        present.add(actor)
+        step(actor, { type: 'ready', ready: true })
+      }
+    }
+    if (local) {
+      const first = game.seats[0].id
+      if (prior.passPlay) game.passPlay = { seat: first, locked: false }
+      step(first, { type: 'start' })
+    }
   }
 
   private newRegions(count: number, seed?: string) {

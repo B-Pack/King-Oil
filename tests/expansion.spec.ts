@@ -159,6 +159,11 @@ test('mobile setup, local presets and a twelve-seat solo game across both layout
     await expect(p.locator('.report-kicker')).toHaveText('Round limit reached · 12 turns')
     await expect(p.locator('.score-grid article')).toHaveCount(12)
     await capture(p, 'twelve-seat-results')
+    const previous = p.url()
+    await id('rematch').tap()
+    await expect(p.locator('.wheel-key > span')).toHaveCount(12)
+    expect(p.url()).not.toBe(previous)
+    await expect(id('report-lobby')).toHaveCount(0)
     expect(errors).toEqual([])
   } finally {
     await p.close()

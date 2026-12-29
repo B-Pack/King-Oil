@@ -3,7 +3,16 @@ import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
-import type { Action, Access, Preview, Snapshot, ClientEvents, ServerEvents, Reply } from '@king/protocol'
+import type {
+  SignalIntent,
+  Action,
+  Access,
+  Preview,
+  Snapshot,
+  ClientEvents,
+  ServerEvents,
+  Reply,
+} from '@king/protocol'
 
 const socket: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
   autoConnect: false,
@@ -153,6 +162,15 @@ socket.on('soloEnded', (code) => {
   if (saved()?.code === code) localStorage.removeItem(savedKey)
   leave()
 })
+export async function signal(code: string, round: number, intent: SignalIntent | null) {
+  if (!socket.connected || state().room?.code !== code) return 'Reconnect to send signals.'
+  try {
+    const reply = await socket.timeout(4000).emitWithAck('signal', code, round, intent)
+    return reply.ok ? '' : reply.error
+  } catch {
+    return 'Could not confirm the signal. Check your connection.'
+  }
+}
 export async function muteOffers(code: string, muted: boolean) {
   if (socket.connected && state().room?.code === code) {
     try {
@@ -200,11 +218,17 @@ export function open(access: Access) {
   update({ busy: true, error: '' })
   if (access.type === 'resume' && saved()?.code === access.code) credential = saved()
   // Recovery must use the current tab's latest signed-in identity.
-  if (access.type === 'recover' && socket.connected) socket.disconnect()
+  if ((access.type === 'recover' || access.type === 'join' || access.type === 'create') && socket.connected)
+    socket.disconnect()
   if (socket.connected) void authenticate(access)
   else {
     pending = access
     socket.connect()
+  }
+}
+export function rematch() {
+  if (credential && credential.code === state().room?.code && state().room?.phase === 'finished') {
+    open({ type: 'rematch', code: credential.code, token: credential.token })
   }
 }
 export function resume(session: Session) {

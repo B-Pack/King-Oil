@@ -8,8 +8,10 @@ export const bearer = (req: express.Request) =>
   /^Bearer ([\w-]{43})$/.exec(req.get('Authorization') ?? '')?.[1]
 
 export function authenticated(db: DatabaseSync, req: express.Request): number | undefined {
-  const token = bearer(req)
-  if (!token) return
+  return accountFor(db, bearer(req))
+}
+export function accountFor(db: DatabaseSync, token: unknown): number | undefined {
+  if (typeof token !== 'string' || token.length !== 43) return
   const who = db
     .prepare('SELECT account FROM account_sessions WHERE digest=? AND expires>?')
     .get(digest(token), Date.now())

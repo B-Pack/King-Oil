@@ -4,7 +4,7 @@ import { useReadability } from './Readability'
 import { ViewScope } from './board/viewMemory'
 import { useExpansion } from './useExpansion'
 import type { HelpPage } from './Help'
-import { useV5 } from './useV5'
+import { useV5, usePlayTogether } from './useV5'
 import { Handoff, Offline, SharedTable } from './SharedTable'
 import { InstallApp, registerApp } from './InstallApp'
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from 'react'
@@ -154,8 +154,15 @@ function App() {
   const [extended, setExtended] = useState(!import.meta.env.VITE_SERVER_URL)
   useEffect(() => {
     if (local || !online) return
-    void post<{ google: boolean; steam: boolean; passPlay?: boolean; expansion?: boolean }>('providers', {})
+    void post<{
+      google: boolean
+      steam: boolean
+      passPlay?: boolean
+      expansion?: boolean
+      playTogether?: boolean
+    }>('providers', {})
       .then((info) => {
+        usePlayTogether.setState(info.playTogether === true, true)
         useV5.setState(info.passPlay === true, true)
         useExpansion.setState(info.expansion === true, true)
         if (typeof info.google === 'boolean' && typeof info.steam === 'boolean') setExtended(true)

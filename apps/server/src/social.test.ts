@@ -351,3 +351,69 @@ it('tracks only measured games, combining attempts rather than averaging percent
   })
   expect((await scores(a)).stats).toMatchObject({ games: 0, tracked: 0, attempts: null })
 })
+
+it('limits Ready to play to visible sessions and clears it with consent', async () => {
+  await connect()
+  const status = async () => (await list(a)).contacts[0].status
+  const ready = { type: 'availability', ready: true }
+  await call(b, ready, 'friends', 400)
+  await call(b, { ...profile('Bea'), presence: true })
+  await call(b, ready)
+  await call(b, {}, 'pulse')
+  expect(await status()).toBe('Ready to play')
+  expect((await list(c)).contacts).toEqual([])
+  await call(b, { ...ready, ready: false })
+  expect(await status()).toBe('Online')
+  await call(b, ready)
+  await call(b, profile('Bea'))
+  expect(await status()).toBeNull()
+  expect((await list(b)).ready).toBe(false)
+})
+it('checks private admission at seat creation and revokes even opened invitations', async () => {
+  const { bea } = await connect()
+  const create = { type: 'create', publicCash: false, inviteOnly: true } as const
+  expect(() => store.access(create)).toThrow(/Sign in/)
+  const host = store.access(create, a)
+  const room = host.game.code
+  const join = { type: 'join', code: room, colour: 'red', name: 'Bea' } as const
+  const invite = { type: 'invite', room, token: host.token, id: bea }
+  const opening = async () => {
+    const invitation = (await call(a, invite)).contacts[0].sent
+    expect((await list(b)).contacts[0].privateGame).toBe(1)
+    expect((await call(b, { type: 'join', invitation })).room).toBe(room)
+    expect((await list(b)).count).toBe(0)
+    return invitation
+  }
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  const invitation = await opening()
+  await call(a, { type: 'withdraw', invitation })
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  await opening()
+  expect(() => store.access(join, c)).toThrow(/Invite only/)
+  expect(() => store.access(join)).toThrow(/Invite only/)
+  store.access({ ...join, name: 'Alice', colour: 'blue' }, a)
+  expect(() => store.access({ ...join, colour: 'blue' }, b)).toThrow(/colour/)
+  expect(store.access(join, b).game.seats).toHaveLength(2)
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+})
+
+it('requires the same host account and rechecks private invitation expiry and blocking', async () => {
+  const { bea, alice } = await connect()
+  const host = store.access({ type: 'create', publicCash: true, inviteOnly: true }, a)
+  const room = host.game.code
+  const invite = { type: 'invite', room, token: host.token, id: bea }
+  await call(b, { ...invite, id: alice }, 'friends', 400)
+  const accept = async () => {
+    const invitation = (await call(a, invite)).contacts[0].sent
+    await call(b, { type: 'join', invitation })
+    return invitation as string
+  }
+  const join = { type: 'join', code: room, name: 'Bea', colour: 'red' } as const
+  const expired = await accept()
+  db.prepare('UPDATE invitations SET expires=0 WHERE id=?').run(expired)
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  await accept()
+  await call(a, { type: 'block', id: bea })
+  expect(() => store.access(join, b)).toThrow(/Invite only/)
+  expect(db.prepare('SELECT * FROM admissions').all()).toEqual([])
+})

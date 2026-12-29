@@ -1,3 +1,4 @@
+import { teamSignals } from './signals'
 import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
@@ -36,7 +37,12 @@ export const access = z.discriminatedUnion('type', [
     publicCash: z.boolean(),
     drilling: difficulty,
   }),
-  z.strictObject({ type: z.literal('create'), setup: setupSchema.optional(), publicCash: z.boolean() }),
+  z.strictObject({
+    type: z.literal('create'),
+    inviteOnly: z.literal(true).optional(),
+    setup: setupSchema.optional(),
+    publicCash: z.boolean(),
+  }),
   z.strictObject({
     type: z.literal('watch'),
     code: z
@@ -46,6 +52,11 @@ export const access = z.discriminatedUnion('type', [
       .regex(/^[A-Z2-9]{8}$/),
   }),
   z.strictObject({ type: z.literal('recover'), code }),
+  z.strictObject({
+    type: z.literal('rematch'),
+    code,
+    token: z.string().regex(/^[\w-]{43}$/),
+  }),
   z.strictObject({
     type: z.literal('resume'),
     code,
@@ -163,8 +174,12 @@ export function snapshot(
   return {
     // Keep the watch URL and session read-only. A separate invitation
     // may be displayed only while a new seat can be claimed.
+    inviteOnly: game.inviteOnly,
+    rematchLobby: game.rematchLobby,
     joinCode:
       actor === viewer &&
+      !game.inviteOnly &&
+      !game.rematchLobby &&
       phase === 'lobby' &&
       !game.solo &&
       !game.passPlay &&
@@ -194,6 +209,7 @@ export function snapshot(
     recoveryRolls: game.recoveryRolls,
     endsAt: game.endsAt,
     modifiers: game.modifiers,
+    teamSignals: teamSignals(game, actor),
     surveys: game.privateSurveys?.[actor],
     maxBid: game.maxBids?.[actor],
     drilling: game.drilling ?? 'hard',

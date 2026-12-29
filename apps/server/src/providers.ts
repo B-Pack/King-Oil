@@ -302,6 +302,7 @@ export function mountProviders(
     res.json({
       passPlay: true,
       expansion: true,
+      playTogether: true,
       google: !!address && enabled.google,
       steam: !!address && enabled.steam,
       discovery: !!address && discovery,

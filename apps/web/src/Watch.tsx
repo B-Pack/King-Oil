@@ -43,7 +43,17 @@ export function WatchEntry() {
   )
 }
 
-export function TableLinks({ code, count, invite }: { code: string; count: number; invite?: () => void }) {
+export function TableLinks({
+  code,
+  count,
+  invite,
+  restricted,
+}: {
+  restricted?: boolean
+  code: string
+  count: number
+  invite?: () => void
+}) {
   const [show, setShow] = useState(false)
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
@@ -109,7 +119,7 @@ export function TableLinks({ code, count, invite }: { code: string; count: numbe
           {qr && <img width="98" height="98" src={qr} alt="Scan to watch" />}
           <div>
             <span>Watch only · TV code</span>
-            {invite && <small>Lobby TVs also show the player invitation.</small>}
+            {invite && !restricted && <small>Lobby TVs also show the player invitation.</small>}
             <b data-testid="watch-code">{code}</b>
             {link && (
               <button

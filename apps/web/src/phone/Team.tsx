@@ -1,5 +1,7 @@
+import { signalKinds, type Snapshot } from '@king/protocol'
+import { signal } from '../session'
 import { useEffect, useState } from 'react'
-import { teamNumber, bidStep, rosterTeams, wells } from '@king/config'
+import { boardFor, teamNumber, bidStep, rosterTeams, wells } from '@king/config'
 import { money, tradingPhase, type Table } from './shared'
 
 export function PlanningClock({ room, now }: Pick<Table, 'room' | 'now'>) {
@@ -19,7 +21,7 @@ export function PlanningClock({ room, now }: Pick<Table, 'room' | 'now'>) {
   )
 }
 
-export function Team({ room, me, act, disabled }: Table) {
+export function Team({ room, me, act, disabled, connected }: Table) {
   const [selected, set] = useState('')
   const [amount, change] = useState('500')
   const number = teamNumber(room, me.id)
@@ -36,6 +38,7 @@ export function Team({ room, me, act, disabled }: Table) {
         {members.map((s) => s.name).join(' · ')} ·{' '}
         {members.flatMap((s) => s.plots).reduce((n, id) => n + wells(room, id), 0)} producing wells
       </p>
+      {room.teamSignals && <Signals room={room} me={me.id} connected={connected} />}
       {room.report?.teams?.map((t, i) => (
         <p key={i}>
           Team {i + 1} · Place {t.place} · {money(t.worth)} · {t.producing} wells
@@ -89,5 +92,75 @@ export function Team({ room, me, act, disabled }: Table) {
           </>
         )}
     </article>
+  )
+}
+
+function Signals({ room, me, connected }: { room: Snapshot; me: string; connected: boolean }) {
+  const [kind, choose] = useState<(typeof signalKinds)[number]>(signalKinds[0])
+  const [plot, select] = useState(1)
+  const [busy, setBusy] = useState(false)
+  const [error, fail] = useState('')
+  const sent = room.teamSignals?.some((s) => s.from === me)
+  const needsPlot = kind !== 'Saving cash'
+  async function submit(clear: boolean) {
+    setBusy(true)
+    fail(
+      await signal(room.code, room.round ?? 0, clear ? null : { kind, plot: needsPlot ? plot : undefined }),
+    )
+    setBusy(false)
+  }
+  return (
+    <div className="ph-stack">
+      <b>Private team signals</b>
+      <small>One note per player until the round changes. No money or actions are committed.</small>
+      <div className="ph-signals" aria-live="polite">
+        {room.teamSignals?.map((s) => (
+          <p key={s.from}>
+            <b>{s.from === me ? 'You' : room.seats.find((p) => p.id === s.from)?.name}</b> · {s.kind}
+            {s.plot && ' · Plot ' + s.plot}
+          </p>
+        ))}
+      </div>
+      <label>
+        Signal
+        <select value={kind} onChange={(e) => choose(signalKinds[e.target.selectedIndex])}>
+          {signalKinds.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      {needsPlot && (
+        <label>
+          Signal plot
+          <select value={plot} onChange={(e) => select(Number(e.target.value))}>
+            {boardFor(room).plots.map((p) => (
+              <option key={p.id} value={p.id}>
+                Plot {p.id} ·{' '}
+                {room.seats.find((s) => s.plots.includes(p.id))?.name ??
+                  (room.closed.includes(p.id) ? 'Closed' : 'Unowned')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        className="ph-secondary"
+        data-testid="send-signal"
+        disabled={busy || !connected || room.paused}
+        onClick={() => submit(false)}
+      >
+        {sent ? 'Replace signal' : 'Send to team'}
+      </button>
+      {sent && (
+        <button
+          className="ph-secondary"
+          disabled={busy || !connected || room.paused}
+          onClick={() => submit(true)}
+        >
+          Clear signal
+        </button>
+      )}
+      {error && <small role="alert">{error}</small>}
+    </div>
   )
 }

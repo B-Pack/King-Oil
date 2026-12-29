@@ -879,7 +879,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
               'Gus',
               'Hazel',
             ].find((n) => !seats.some((s) => s.name.toLowerCase() === n.toLowerCase()))!
-            seat = { id: ctx.newSeatId(), name, colour, ...options }
+            seat = { id: ctx.newSeatId(), name, colour, ...ctx.returningBot, ...options }
           }
           check(!seats.some((s) => s.id === seat.id), 'Already seated.')
           check(!seats.some((s) => s.colour === seat.colour), 'That colour is taken. Pick another.')

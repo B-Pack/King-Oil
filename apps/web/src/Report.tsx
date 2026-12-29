@@ -5,7 +5,8 @@ import { ordinal, colours, wellValue, pipePrice } from '@king/config'
 import type { Frame, Seat, Snapshot, Standing } from '@king/protocol'
 import { GameReplay } from './GameReplay'
 import { marks as symbol, reasonLabels } from './PlayerKey'
-import { leave } from './session'
+import { usePlayTogether } from './useV5'
+import { rematch, useSession, leave } from './session'
 import './report.css'
 
 export const useReport = create<{ visible: boolean; open: () => void; close: () => void }>((set) => ({
@@ -310,6 +311,8 @@ function ChartDetail({
 }
 
 export function Report({ room }: { room: Snapshot }) {
+  const together = usePlayTogether()
+  const { busy, connected, error } = useSession()
   const report = room.report!
   const history = report.history
   const [step, setStep] = useState(history.length - 1)
@@ -349,6 +352,19 @@ export function Report({ room }: { room: Snapshot }) {
           {t.producing} wells
         </p>
       ))}
+      {together && !room.viewer && (
+        <section className="rematch">
+          <button className="cta" data-testid="rematch" disabled={!connected || busy} onClick={rematch}>
+            {room.rematchOpen ? 'Join rematch' : 'Play again'}
+          </button>
+          <small aria-live="polite">
+            {room.rematchOpen && <strong>A rematch is waiting. </strong>}
+            Same companies and rules · Fresh oil field and starting cash.
+            {!room.solo && !room.passPlay && ' Each player returns here to claim their seat and ready up.'}
+          </small>
+          {error && <small role="alert">{error}</small>}
+        </section>
+      )}
       <div className="report-actions">
         <button
           className="cta end-lobby"

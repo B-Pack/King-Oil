@@ -1,5 +1,18 @@
 # Development status
 
+## v0.8.0 · Play together
+
+Based on dac05f4 after PRs #26 and #27. Both merge commits passed main checks and received their server tags. Root, web, server and example image versions are 0.8.0. See [multiplayer instructions](docs/SOCIAL.md) and [session design](docs/ARCHITECTURE.md#v080-multiplayer-sessions).
+
+- Existing public hosting and guest play remain the default. Signed-in hosts can restrict new seats to specific friends. Admission is checked when joining and remains revocable after opening an invitation. Ready to play uses the existing opt-in presence setting and is scoped to a login session.
+- Company shows private, replaceable round signals between solvent human teammates on separate devices. The clock and financial state stay untouched. Computers do not read signals.
+- Play again starts a fresh solo or pass-and-play game, or opens one shared return lobby. Human players claim their previous seats from live results before leaving. The host can remove absentees. Room credentials, geology, balances, opening order and deck are fresh. A replay cannot authorize a return.
+
+Local verification passed lint, strict TypeScript, 304 unit and integration tests, production web build, supplied disc simulation, unchanged calibration, Compose validation and 32 Chromium scenarios (29 regression cases plus three new multiplayer cases). The new flows use disposable accounts and simulated phone viewports. Tests cover invitation withdrawal and expiry, account changes, reconnects, team privacy, a shared-device restart, concurrent rematches and a 12-seat solo restart. No production or release workflow changes.
+
+Next, check the PR on GitHub before merging. Review the invite flow with two real accounts and test team coordination on physical phones. Verify the native image jobs and both version labels separately after release.
+
+
 ## v0.7.4 · Computer investments and cash reserves
 
 Built on v0.7.3 (PR #26 at e0110f0). Merge the board review release first. Computer opponents estimate returns using the configured card mix, bank balance, remaining round limit and publicly visible network. They compare new refinery coverage and marginal pipeline earnings. Cash reserves protect upcoming invoices and limit extra drills. Emergency sales consider the last open drilling field. The rules, economy, negotiation permissions and visibility of private information are unchanged. See the [strategy notes](docs/GAME_DESIGN.md#computer-investments--v074).
