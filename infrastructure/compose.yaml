@@ -14,7 +14,7 @@ services:
       DATABASE_PATH: /app/data/king-oil.sqlite
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://oil.packfam.ca}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
-      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://oil-api.packfam.ca}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://oil.packfam.ca}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       STEAM_LINK_ENABLED: ${STEAM_LINK_ENABLED:-false}
@@ -25,6 +25,12 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
+      - type: bind
+        source: /opt/king-oil/config/King-Oil-Discs.mjs
+        target: /app/King-Oil-Discs.mjs
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: /opt/king-oil/data
         target: /app/data

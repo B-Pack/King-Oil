@@ -1,7 +1,7 @@
 {
   "name": "king-oil",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.8.3",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm --filter @king/web build",
+    "build:release": "VITE_SERVER_URL= VITE_SOCKET_PATH=/socket.io/ VITE_BASE=/ pnpm build",
     "start": "tsx apps/server/src/index.ts",
     "dev": "pnpm build && pnpm start",
     "typecheck": "tsc --noEmit",

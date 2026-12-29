@@ -1,6 +1,8 @@
 // Exercise a disposable release image on the build machine. Never target a live game.
 import manifest from '../apps/server/package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { io, type Socket } from 'socket.io-client'
@@ -10,6 +12,16 @@ const image = process.argv[2]
 assert(image && !image.startsWith('-'), 'Supply the image built for this architecture.')
 const origin = 'https://oil.packfam.ca'
 const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
+// The simulation is private runtime input, never part of the image layers.
+docker(
+  'run',
+  '--rm',
+  '--network=none',
+  '--entrypoint=sh',
+  image,
+  '-c',
+  'test ! -e /app/King-Oil-Discs.mjs && test ! -e /app/refs',
+)
 const id = docker(
   'run',
   '--detach',
@@ -18,8 +30,10 @@ const id = docker(
   '--cap-drop=ALL',
   '--security-opt=no-new-privileges',
   '--tmpfs=/app/data:rw,uid=1000,gid=1000,mode=0700',
+  '--mount=type=bind,source=' + resolve('King-Oil-Discs.mjs') + ',target=/app/King-Oil-Discs.mjs,readonly',
   '--publish=127.0.0.1::3000',
   '--env=PUBLIC_WEB_URL=' + origin,
+  '--env=PUBLIC_API_URL=' + origin,
   '--env=ALLOWED_ORIGINS=' + origin,
   image,
 )
@@ -40,6 +54,34 @@ try {
   const version = await fetch(base + '/version')
   assert.equal(version.headers.get('cache-control'), 'no-store')
   assert.deepEqual(await version.json(), { version: manifest.version })
+  const home = await fetch(base + '/', { redirect: 'error' })
+  assert.equal(home.status, 200)
+  assert.match(home.headers.get('content-type') ?? '', /^text\/html/)
+  const html = await home.text()
+  assert(html.includes('name="king-oil-version" content="' + manifest.version + '"'))
+  assert.match(html, /<script[^>]+src="\/assets\/index-[^"]+\.js"/)
+  assert.equal(html, readFileSync('apps/web/dist/index.html', 'utf8'))
+  const files = [
+    'manifest.webmanifest',
+    'sw.js',
+    'icons/king-oil.svg',
+    ...[180, 192, 512].map((n) => 'icons/king-oil-' + n + '.png'),
+    ...readdirSync('apps/web/dist/assets').map((name) => 'assets/' + name),
+  ]
+  for (const extension of ['.js', '.css', '.mp3', '.woff2'])
+    assert(files.some((name) => name.endsWith(extension)))
+  for (const file of files) {
+    const response = await fetch(base + '/' + file, { redirect: 'error' })
+    assert.equal(response.status, 200, file)
+    const content = Buffer.from(await response.arrayBuffer())
+    assert(content.length && content.equals(readFileSync('apps/web/dist/' + file)), file)
+    if (file.endsWith('.js')) {
+      assert.match(response.headers.get('content-type') ?? '', /javascript/)
+      assert(!content.includes('oil-api.packfam.ca'), file)
+    }
+  }
+  for (const path of ['/King-Oil-Discs.mjs', '/src/server.ts', '/data/king-oil.sqlite', '/.env'])
+    assert.equal((await fetch(base + path)).status, 404, path)
   const denied = await fetch(base + '/socket.io/?EIO=4&transport=polling', {
     headers: { Origin: 'https://untrusted.invalid' },
   })
@@ -64,7 +106,11 @@ try {
   assert(room.token)
   const restored = await access('websocket', { type: 'resume', code: room.code, token: room.token })
   assert(restored.code === room.code)
-  console.log('Image passed health, origin rejection, SQLite room creation, polling and WebSocket resume.')
+  await access('websocket', { type: 'join', code: room.code, name: 'Guest', colour: 'red' })
+  await access('polling', { type: 'solo', name: 'Solo', colour: 'blue', publicCash: false, bots: ['easy'] })
+  console.log(
+    'Matched web and server versions, public assets, health, origin rejection, host, resume, join and solo passed.',
+  )
 } finally {
   docker('stop', '--time=10', id)
 }

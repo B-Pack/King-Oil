@@ -1,10 +1,19 @@
-# Only the server workspace enters the build context.
+# Allow only server files and the public output of pnpm build:release.
 **
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.json
-!King-Oil-Discs.mjs
+!apps/web/dist/index.html
+!apps/web/dist/sw.js
+!apps/web/dist/manifest.webmanifest
+!apps/web/dist/icons/*.png
+!apps/web/dist/icons/*.svg
+!apps/web/dist/assets/*.js
+!apps/web/dist/assets/*.css
+!apps/web/dist/assets/*.woff
+!apps/web/dist/assets/*.woff2
+!apps/web/dist/assets/*.mp3
 !apps/server/package.json
 !apps/server/src/*.ts
 !packages/config/package.json

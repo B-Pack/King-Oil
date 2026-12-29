@@ -1,4 +1,6 @@
-# King Oil · v0.8.2 local review
+# King Oil · v0.8.3 local review
+
+The [combined VPS release](docs/DEPLOYMENT.md) serves the app and game server at one address. Before merging v0.8.3, prepare the private simulation mount and Google callback. No separate frontend publish is needed.
 
 Open **Account & history** to [sign up with Google or link an existing account](docs/PROVIDERS.md) on a configured server. Use the same mailbox to keep your custom username, friends and games. [Gmail aliases](docs/ACCOUNTS.md#matching-your-email) are recognized. In **Game options → My presets**, save a [private game configuration](docs/EXPANSION.md#account-presets) to reuse on another phone or computer. Password accounts can use the same library. Guest play and local JSON files still work.
 
@@ -140,4 +142,4 @@ See [test results](docs/TESTING.md) for browser options, test fixtures and remai
 - [Status](DEVELOPMENT_STATUS.md) and [roadmap](docs/ROADMAP.md)
 - [Rules and decisions](docs/GAME_DESIGN.md) and [calibration](docs/CALIBRATION.md)
 - [Architecture](docs/ARCHITECTURE.md), [server and backups](docs/SERVER.md) and [security](docs/SECURITY.md)
-- [Deployment boundary](docs/DEPLOYMENT.md) and [changelog](CHANGELOG.md)
+- [Same-origin deployment](docs/DEPLOYMENT.md) and [changelog](CHANGELOG.md)

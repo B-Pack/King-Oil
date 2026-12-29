@@ -1,5 +1,13 @@
 # Development status
 
+## v0.8.3 · Same-origin VPS delivery
+
+Based on main 59ce8e1 after PR #30. The four release version files target 0.8.3. The existing automatic tag and deployment triggers remain in place. [Read the one-time cutover checklist before merging](docs/DEPLOYMENT.md). The approved merge starts release automation after main passes.
+
+- Both native candidates include the root Vite release, with the server URL empty and the existing socket path. A read-only runtime bind replaces the old image copy of the private simulation. PR jobs exercise both architectures without publishing.
+- A production-mode Chromium test reproduced an initial polling failure without an Origin header. The new test passed Host, Join and Solo with the restricted same-origin polling check. The root release build also passed with deliberately conflicting inherited Vite variables. The supplied disc simulation, calibration audit and Compose validation passed locally. Local Docker dependency installation ran out of space. Use the two GitHub review-image jobs for image results.
+- Before release, prepare the host mount and register the same-origin Google callback. Keep the current live routes until the combined image passes loopback checks. Then switch the public API setting and proxied CNAME, verify the original game sessions, OAuth and iOS Safari and Brave, and retire the old route. No live changes or tag were made during development.
+
 ## v0.8.2 · Gmail address matching
 
 Based on 36db5d7 after PR #29. The v0.8.1 native image, manifest and deployment jobs succeeded. Root, server, frontend and example image now target 0.8.2.

@@ -20,7 +20,7 @@ Use separate test and production services. Set the following in the **server** e
 
 | Setting                                    | Purpose                                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`                           | Canonical API origin, for example `https://oil-api.packfam.ca`. Must match the browser's configured API origin. |
+| `PUBLIC_API_URL`                           | Canonical API origin, for example `https://oil.packfam.ca`. Must match the browser's configured API origin. |
 | `ALLOWED_ORIGINS` or `PUBLIC_WEB_URL`      | Exact trusted frontend origin, for example `https://oil.packfam.ca`.                                            |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Both required for Google sign-in and linking.                                                                   |
 | `STEAM_LINK_ENABLED`                       | Set to `true` to enable Steam linking.                                                                          |
@@ -34,12 +34,12 @@ Use separate test and production services. Set the following in the **server** e
 ### Enabling Google on the hosted game
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), set up branding, the support contact and the audience. Choose External for public players and add your test accounts while the app is in Testing. Only the `openid` and `email` scopes are requested. Complete Google's applicable publishing steps before inviting everyone.
-2. In Clients, create a **Web application** client. The game origin is `https://oil.packfam.ca`. The server handles the redirect. Add exactly `https://oil-api.packfam.ca/account/providers/google/callback` under **Authorized redirect URIs**, without a trailing slash. Use a different client for local testing.
-3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` privately on the API server. Use restricted server secret storage. Never place these in frontend variables, Pages, chat, screenshots or the repository. Verify the actual host Compose service passes them into the server along with `PUBLIC_API_URL=https://oil-api.packfam.ca` and `ALLOWED_ORIGINS=https://oil.packfam.ca`. The [example Compose service](../infrastructure/compose.yaml) includes these settings. An interpolation file by itself may not pass variables into a container. Recreate the game server container when applying environment changes.
+2. In Clients, create a **Web application** client. The game origin is `https://oil.packfam.ca`. The same origin serves the game and handles the redirect. During the [v0.8.3 switch](DEPLOYMENT.md), register the new callback before moving traffic and keep the prior callback until rollback is no longer needed. Add exactly `https://oil.packfam.ca/account/providers/google/callback` under **Authorized redirect URIs**, without a trailing slash. Use a different client for local testing.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` privately on the API server. Use restricted server secret storage. Never place these in frontend variables, Pages, chat, screenshots or the repository. Verify the actual host Compose service passes them into the server along with `PUBLIC_API_URL=https://oil.packfam.ca` and `ALLOWED_ORIGINS=https://oil.packfam.ca`. The [example Compose service](../infrastructure/compose.yaml) includes these settings. An interpolation file by itself may not pass variables into a container. Recreate the game server container when applying environment changes.
 4. From a trusted terminal, check availability without sending account data.
 
 ```sh
-curl -fsS -H 'Origin: https://oil.packfam.ca' -H 'Content-Type: application/json' --data '{}' https://oil-api.packfam.ca/account/providers
+curl -fsS -H 'Origin: https://oil.packfam.ca' -H 'Content-Type: application/json' --data '{}' https://oil.packfam.ca/account/providers
 ```
 
 Expect `google: true`, `googleSignup: true` and `accountPresets: true` in the JSON. The first indicates that the server has Google credentials. A real sign-in is still necessary to validate them. Verify the web and server versions in Settings, then use a test player to register, save a named setup, sign out and load it on another device. Separately test linking an existing password account and confirm its original profile and history. If Google reports a redirect mismatch, compare the authorized URI against the **API** origin and exact callback path above. The presets feature also works without Google.
