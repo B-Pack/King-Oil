@@ -62,6 +62,8 @@ export async function post<T>(route: string, data: object, token?: string, signa
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
     credentials: 'omit',
     cache: 'no-store',
+    // A player can leave the home screen immediately after applying a setup.
+    keepalive: route === 'presets' && !signal,
     redirect: 'error',
     referrerPolicy: 'origin',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
@@ -140,6 +142,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
       setError('Allow tab storage to sign in on this device.')
       return
     }
+    setProviderStep(false)
     setToken(result.token)
     onChange()
   }
@@ -147,6 +150,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
   const [history, setHistory] = useState<History>()
   const [replay, setReplay] = useState<Replay>()
   const [mode, setMode] = useState<Mode>('login')
+  const [providerStep, setProviderStep] = useState(false)
   const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -155,6 +159,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
   const verifying = mode === 'verify' || mode === 'reset'
 
   function change(next: Mode) {
+    setProviderStep(false)
     setMode(next)
     setNote('')
     setError('')
@@ -326,7 +331,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
   return (
     <div className="acct">
       {mode === 'login' || mode === 'register' ? (
-        <p>Save your game history across devices. Sign in on your player device before the game ends.</p>
+        <p>Keep your game history, friends and saved presets across devices.</p>
       ) : mode === 'forgot' ? (
         <p>Enter your account email to request a password reset.</p>
       ) : (
@@ -337,98 +342,105 @@ export default function Account({ close, onChange, friends, extended }: Props) {
           Use the latest code within 15 minutes.
         </p>
       )}
-      <form onSubmit={submit} method="post">
-        <label>
-          Email
-          <input
-            data-testid="account-email"
-            required
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            maxLength={254}
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            readOnly={verifying || busy}
-          />
-        </label>
-        {verifying && (
-          <label key="code">
-            Email code
-            <input
-              data-testid="account-code"
-              name="code"
-              autoFocus
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]{8}"
-              maxLength={8}
-              placeholder="8 digits"
-              required
-            />
-          </label>
-        )}
-        {mode !== 'forgot' && (
-          <label key={mode === 'verify' ? 'register' : mode}>
-            {mode === 'reset' ? 'New password' : 'Password'}
-            <input
-              data-testid="account-password"
-              type="password"
-              name="password"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              aria-describedby={mode === 'login' ? undefined : 'acct-password-hint'}
-              minLength={12}
-              maxLength={128}
-              required
-            />
-            {mode !== 'login' && <small id="acct-password-hint">Use at least 12 characters.</small>}
-          </label>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {note && <p role="status">{note}</p>}
-        <button className="cta" disabled={busy} data-testid="account-submit">
-          {busy ? 'Please wait…' : submitText[mode]}
-        </button>
-      </form>
-      {extended && mode === 'login' && <Providers onLogin={login} />}
-      <div className="acct-actions">
-        {mode === 'login' ? (
-          <>
-            <button
-              className="acct-link"
-              data-testid="account-register"
-              disabled={busy}
-              onClick={() => change('register')}
-            >
-              Create account
-            </button>
-            <button
-              className="acct-link"
-              data-testid="account-forgot"
-              disabled={busy}
-              onClick={() => change('forgot')}
-            >
-              Forgot password?
-            </button>
-          </>
-        ) : (
-          <>
-            <button className="acct-link" disabled={busy} onClick={() => change('login')}>
-              Back to sign in
-            </button>
+      {extended && (mode === 'login' || mode === 'register') && (
+        <Providers key={mode} register={mode === 'register'} onStep={setProviderStep} onLogin={login} />
+      )}
+      {!providerStep && (
+        <>
+          <form onSubmit={submit} method="post">
+            <label>
+              Email
+              <input
+                data-testid="account-email"
+                required
+                name="email"
+                type="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                maxLength={254}
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                readOnly={verifying || busy}
+              />
+            </label>
             {verifying && (
-              <button
-                className="acct-link"
-                disabled={busy}
-                onClick={() => change(mode === 'verify' ? 'register' : 'forgot')}
-              >
-                Request another code
-              </button>
+              <label key="code">
+                Email code
+                <input
+                  data-testid="account-code"
+                  name="code"
+                  autoFocus
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{8}"
+                  maxLength={8}
+                  placeholder="8 digits"
+                  required
+                />
+              </label>
             )}
-          </>
-        )}
-      </div>
+            {mode !== 'forgot' && (
+              <label key={mode === 'verify' ? 'register' : mode}>
+                {mode === 'reset' ? 'New password' : 'Password'}
+                <input
+                  data-testid="account-password"
+                  type="password"
+                  name="password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  aria-describedby={mode === 'login' ? undefined : 'acct-password-hint'}
+                  minLength={12}
+                  maxLength={128}
+                  required
+                />
+                {mode !== 'login' && <small id="acct-password-hint">Use at least 12 characters.</small>}
+              </label>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {note && <p role="status">{note}</p>}
+            <button className="cta" disabled={busy} data-testid="account-submit">
+              {busy ? 'Please wait…' : submitText[mode]}
+            </button>
+          </form>
+
+          <div className="acct-actions">
+            {mode === 'login' ? (
+              <>
+                <button
+                  className="acct-link"
+                  data-testid="account-register"
+                  disabled={busy}
+                  onClick={() => change('register')}
+                >
+                  Create account
+                </button>
+                <button
+                  className="acct-link"
+                  data-testid="account-forgot"
+                  disabled={busy}
+                  onClick={() => change('forgot')}
+                >
+                  Forgot password?
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="acct-link" disabled={busy} onClick={() => change('login')}>
+                  Back to sign in
+                </button>
+                {verifying && (
+                  <button
+                    className="acct-link"
+                    disabled={busy}
+                    onClick={() => change(mode === 'verify' ? 'register' : 'forgot')}
+                  >
+                    Request another code
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
       <button className="cta outline" onClick={close}>
         Continue as guest
       </button>

@@ -6,6 +6,7 @@ import './providers.css'
 type Login = { token: string; expires: number }
 type Provider = 'google' | 'steam'
 type State = {
+  googleSignup?: boolean
   google: boolean
   steam: boolean
   discovery: boolean
@@ -16,10 +17,17 @@ type State = {
 }
 type Match = { nickname: string; code: string }
 type Prompt = { api: string; challenge: string; provider: Provider }
-type Props = { token?: string; onLogin: (session: Login) => void }
+type Confirmation = { ticket: string; email: string; next: 'link' | 'create'; checkMail: boolean }
+type Props = {
+  register?: boolean
+  onStep?: (active: boolean) => void
+  token?: string
+  onLogin: (session: Login) => void
+}
 
-export default function Providers({ token, onLogin }: Props) {
+export default function Providers({ token, onLogin, register, onStep }: Props) {
   const [state, setState] = useState<State>()
+  const [confirmation, confirm] = useState<Confirmation>()
   const [prompt, setPrompt] = useState<Prompt>()
   const [matches, setMatches] = useState<Match[]>()
   const [code, setCode] = useState('')
@@ -52,6 +60,8 @@ export default function Providers({ token, onLogin }: Props) {
   function dismiss() {
     popup.current?.close()
     popup.current = null
+    onStep?.(false)
+    confirm(undefined)
     setPrompt(undefined)
     setCode('')
   }
@@ -84,6 +94,7 @@ export default function Providers({ token, onLogin }: Props) {
           new URL(import.meta.env.VITE_SERVER_URL || location.origin).origin !== api
         )
           throw Error('The account service is not configured for this site.')
+        onStep?.(true)
         setPrompt({ api, challenge, provider })
         tab.location.replace(url)
       } catch (e) {
@@ -98,15 +109,20 @@ export default function Providers({ token, onLogin }: Props) {
     // Keep the manual form open on typos so the player can correct them.
     if (automatic) dismiss()
     void run(async (signal) => {
-      const result = await post<Login | { ok: true }>(
+      const result = await post<Login | { ok: true } | Confirmation>(
         'providers/finish',
-        { challenge: prompt.challenge, proof },
+        { challenge: prompt.challenge, proof, interactive: !token && state?.googleSignup ? true : undefined },
         token,
         signal,
       )
       if (signal.aborted) return
       dismiss()
       if ('token' in result) return onLogin(result)
+      if ('ticket' in result) {
+        confirm(result)
+        onStep?.(true)
+        return
+      }
       await refresh(signal)
       setNote(
         prompt.provider === 'google' ? 'Google sign-in enabled.' : 'Steam linked. Friend discovery is off.',
@@ -160,7 +176,10 @@ export default function Providers({ token, onLogin }: Props) {
 
   if (!state)
     return token ? <p role={error ? 'alert' : 'status'}>{error || 'Checking linked accounts…'}</p> : null
-  if (!token && !state.google) return null
+  if (!token && !state.google)
+    return register ? (
+      <small>Google sign-up is unavailable on this server. You can register by email below.</small>
+    ) : null
   function link(provider: Provider, linked: boolean) {
     const name = provider === 'steam' ? 'Steam' : 'Google'
     return linked ? (
@@ -179,7 +198,7 @@ export default function Providers({ token, onLogin }: Props) {
       </div>
     ) : (
       <button type="button" className="provider-button" disabled={busy} onClick={() => begin(provider)}>
-        {token ? 'Link ' + name : 'Continue with Google'}
+        {token ? 'Link ' + name : register ? 'Sign up with Google' : 'Continue with Google'}
         <ExternalLink size={16} aria-hidden />
       </button>
     )
@@ -192,7 +211,105 @@ export default function Providers({ token, onLogin }: Props) {
           <Link2 size={20} aria-hidden /> Linked accounts
         </h3>
       )}
-      {prompt ? (
+      {confirmation ? (
+        <form
+          className="provider-confirm"
+          method="post"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const fields = new FormData(e.currentTarget)
+            const { ticket, next } = confirmation
+            void run(async (signal) => {
+              try {
+                const session = await post<Login>(
+                  'providers/confirm',
+                  { ticket, next, ...Object.fromEntries(fields) },
+                  undefined,
+                  signal,
+                )
+                if (!signal.aborted) onLogin(session)
+              } catch (e) {
+                if (!signal.aborted && next === 'link') {
+                  dismiss()
+                  throw Error(
+                    (e instanceof Error ? e.message : 'Could not link Google.') +
+                      ' Start Google sign-in again.',
+                  )
+                }
+                throw e
+              }
+            })
+          }}
+        >
+          <b>{confirmation.next === 'link' ? 'Link your King Oil account' : 'Choose your player name'}</b>
+          <span className="provider-identity">
+            <CircleCheck size={18} />
+            {confirmation.email}
+          </span>
+          {confirmation.next === 'link' ? (
+            <>
+              <p>
+                This email already has a King Oil account. Enter its password once to keep your username,
+                games, friends and presets. Both sign-in methods will work.
+              </p>
+              <input type="hidden" autoComplete="username" value={confirmation.email} />
+              <label>
+                King Oil password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                Custom username
+                <input name="nickname" autoComplete="nickname" maxLength={24} required pattern=".*\S.*" />
+              </label>
+              <small>
+                Your nickname is visible to friends. You can change it in Edit profile. No King Oil password
+                is needed.
+              </small>
+              {confirmation.checkMail && (
+                <label>
+                  Email verification code
+                  <input
+                    name="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{8}"
+                    maxLength={8}
+                    required
+                  />
+                  <small>
+                    Google doesn’t manage this mailbox. Enter the eight digits we emailed you before this
+                    sign-in expires.
+                  </small>
+                </label>
+              )}
+            </>
+          )}
+          <button className="cta" disabled={busy}>
+            {confirmation.next === 'link' ? 'Link Google and sign in' : 'Create my account'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="acct-link"
+            onClick={() => {
+              dismiss()
+              setError('')
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      ) : prompt ? (
         <div className="provider-section">
           <b>Complete verification with {prompt.provider === 'google' ? 'Google' : 'Steam'}</b>
           <small>Return here after signing in. If the new window stays open, enter the code it shows.</small>
@@ -235,16 +352,21 @@ export default function Providers({ token, onLogin }: Props) {
               {link('google', state.linkedGoogle)}
               {!token ? (
                 <small>
-                  New Gmail and Google Workspace users can create an account here. Already registered? Sign in
-                  by email to link Google.
+                  {state.googleSignup
+                    ? 'New players can choose a username without creating a password. Already registered? Use the same email to link your account.'
+                    : 'Already registered? Sign in by email to link Google.'}
                 </small>
               ) : !state.linkedGoogle ? (
-                <small>Use your King Oil email address to enable Google sign-in.</small>
+                <small>
+                  Choose your King Oil email. Your username, game history, friends and presets stay on this
+                  account.
+                </small>
               ) : !state.password ? (
                 <small>To unlink, set a password first through email recovery.</small>
               ) : null}
             </div>
           )}
+          {!token && <div className="provider-divider">or use email</div>}
           {token && (state.steam || state.linkedSteam) && (
             <div className="provider-section">
               {link('steam', state.linkedSteam)}

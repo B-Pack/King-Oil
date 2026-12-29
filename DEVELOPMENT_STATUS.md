@@ -1,5 +1,17 @@
 # Development status
 
+## v0.8.1 · Google signup and saved game settings
+
+Based on main at 6dabad9 after PR #28. The v0.8.0 release jobs for ARM64, AMD64, manifest and deployment succeeded. Root, web, server and the example image tag now target 0.8.1. No production or workflow changes are part of this branch.
+
+- New players can register through Google and choose their King Oil username. Existing password players can link from Connections or prove their password after signing in with the same Google email. Matching the address alone never grants access. The existing profile, friends, history, credentials and setup library stay with one account. [Identity design](docs/ARCHITECTURE.md#v081-account-identity-and-saved-setups)
+- **Game options → My presets** saves private versioned JSON across devices for either sign-in method. Each account gets 24 named presets and one automatic slot for the last applied setup. You can opt out when applying. Named edits use revision checks. Browser presets and JSON import/export still work for guests. [Player guide](docs/EXPANSION.md#account-presets)
+- Local checks use temporary databases, a disposable signing key, simulated Google responses and intercepted mail. The two new Chromium scenarios cover a phone signup, a JSON import restored on desktop, guest isolation, a password account linked with its prior username and saved setup, and opting out of automatic saving.
+
+Local verification passed lint, strict TypeScript, 311 unit and integration tests, the production build, the supplied disc simulation, the map audit with unchanged calibration and Compose validation. All 34 Chromium scenarios passed across the 32 existing tests and the two new account tests. A clean build also passed both Google scenarios and the private asset exclusion check. [PR #29](https://github.com/B-Pack/King-Oil/pull/29) passed [GitHub checks on the implementation commit](https://github.com/B-Pack/King-Oil/actions/runs/52553055064). The test provider ran locally. No live Google exchange or real email was used.
+
+The live API reported Google disabled during development. After review, follow the [server setup guide](docs/PROVIDERS.md#enabling-google-on-the-hosted-game) with a Google Web client. Verify the callback using controlled accounts on desktop and a physical phone. Check both native image jobs, the server tag and both version labels after merging. Provider credentials are unnecessary for account presets.
+
 ## v0.8.0 · Play together
 
 Based on dac05f4 after PRs #26 and #27. Both merge commits passed main checks and received their server tags. Root, web, server and example image versions are 0.8.0. See [multiplayer instructions](docs/SOCIAL.md) and [session design](docs/ARCHITECTURE.md#v080-multiplayer-sessions).

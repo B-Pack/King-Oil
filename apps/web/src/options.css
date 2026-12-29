@@ -253,3 +253,34 @@
   padding: 6px 12px;
   margin-bottom: 10px;
 }
+
+.sheet .account-presets {
+  padding: 0 0 10px;
+}
+.account-presets .opt-buttons button {
+  margin-right: 0;
+}
+.account-presets .preset-load {
+  align-items: flex-start;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  min-width: 0;
+}
+.account-presets .preset-load small {
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.opt-body .account-presets .preset-save {
+  width: 100%;
+  justify-content: center;
+  color: var(--paper);
+  background: var(--green);
+}
+.account-presets .preset-save:hover:enabled {
+  background: #225945;
+}
+.account-presets button:disabled {
+  opacity: 0.6;
+}

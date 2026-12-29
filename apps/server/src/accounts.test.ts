@@ -1,3 +1,5 @@
+import { presetConfig } from '@king/config'
+import { accountPresetLimit } from '@king/protocol'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -373,4 +375,57 @@ it('stores one replay for linked accounts and counts only earned cash and their 
   expect(archiveCount()).toBe(1)
   remove.run(ids[1])
   expect(archiveCount()).toBe(0)
+})
+
+it('keeps full saved setups private, checks revisions and restores after sign-in on another device', async () => {
+  await start()
+  const owner = await login('register')
+  const other = await login('register', 'other@example.org')
+  const name = 'Team night'
+  const setup = { config: { ...presetConfig('tycoon'), teamSize: 2 }, seed: 'local test seed' }
+  const save = { type: 'save', name, setup }
+  const list = { type: 'list' }
+  expect((await post('presets', list)).status).toBe(401)
+  for (const input of [
+    { ...save, name: '  ' },
+    { ...save, setup: { ...setup, token: 'invalid' } },
+    { ...save, setup: { config: { ...setup.config, version: 100 } } },
+    { ...save, account: 2 },
+  ]) {
+    expect((await post('presets', input, owner)).status).toBe(400)
+  }
+  const result = await post('presets', save, owner)
+  expect(result.status).toBe(200)
+  expect(result.headers.get('cache-control')).toBe('no-store')
+  const { presets } = await result.json()
+  expect(presets[0]).toMatchObject({ name, setup })
+  const { revision } = presets[0]
+  expect(await (await post('presets', list, other)).json()).toEqual({ presets: [] })
+  expect((await post('presets', { type: 'delete', revision, name }, other)).status).toBe(409)
+  expect((await post('presets', { ...save, revision }, other)).status).toBe(409)
+  expect((await post('presets', save, owner)).status).toBe(409)
+  await post('logout', {}, owner)
+  expect((await post('presets', list, owner)).status).toBe(401)
+  const next = await login('login')
+  expect(await (await post('presets', list, next)).json()).toEqual({ presets })
+  const updated = await post('presets', { ...save, revision, setup: { ...setup, seed: 'new' } }, next)
+  const current = (await updated.json()).presets[0]
+  expect(current.revision).not.toBe(revision)
+  expect((await post('presets', { type: 'delete', name, revision }, next)).status).toBe(409)
+  expect((await post('presets', { type: 'delete', name, revision: current.revision }, next)).status).toBe(200)
+  expect(await (await post('presets', list, next)).json()).toEqual({ presets: [] })
+})
+it('bounds the private library and keeps the single automatic slot separate', async () => {
+  await start()
+  const token = await login('register')
+  const setup = { config: presetConfig('sandbox') }
+  for (let i = 0; i < accountPresetLimit; i++) {
+    expect((await post('presets', { type: 'save', name: 'Test ' + i, setup }, token)).status).toBe(200)
+  }
+  expect((await post('presets', { type: 'save', name: 'Extra', setup }, token)).status).toBe(409)
+  for (const seed of ['old', 'latest'])
+    expect((await post('presets', { type: 'latest', setup: { ...setup, seed } }, token)).status).toBe(200)
+  const { presets } = await (await post('presets', { type: 'list' }, token)).json()
+  expect(presets).toHaveLength(accountPresetLimit + 1)
+  expect(presets[0]).toMatchObject({ name: '', setup: { seed: 'latest' } })
 })

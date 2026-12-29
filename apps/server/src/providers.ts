@@ -16,7 +16,36 @@ const digest = (s: string) => createHash('sha256').update(s).digest('base64url')
 const binding = (req: Request) => digest(req.get('Authorization') ?? '')
 const provider = z.enum(['google', 'steam'])
 const selection = z.strictObject({ provider })
+const ticket = z.string().regex(/^[\w-]{43}$/)
+const confirmation = z.discriminatedUnion('next', [
+  z.strictObject({
+    next: z.literal('create'),
+    ticket,
+    nickname: z
+      .string()
+      .trim()
+      .min(1)
+      .max(24)
+      .regex(/^[^\p{Cc}\p{Cf}]*$/u),
+    code: z
+      .string()
+      .regex(/^\d{8}$/)
+      .optional(),
+  }),
+  z.strictObject({ next: z.literal('link'), ticket, password: z.string().min(12).max(128) }),
+])
+type GoogleFlow = {
+  send: (res: Response, email: string, payload: object) => void
+  verify: (email: string, code: string) => boolean
+  link: (
+    res: Response,
+    email: string,
+    password: string,
+    google: { subject: string; expires: number },
+  ) => Promise<Response>
+}
 const completion = z.strictObject({
+  interactive: z.literal(true).optional(),
   challenge: z.string().regex(/^[\w-]{43}$/),
   proof: z.string().regex(/^\d{8}$/),
 })
@@ -33,6 +62,7 @@ type Attempt = {
   challenge: string
   verifier: string
   nonce: string
+  pending?: { subject: string; email: string; next: 'link' | 'create'; checkMail: boolean }
   verified?: { identity: Identity; proof: string; remaining: number }
 }
 type Config = { client: string; secret: string; keys: ReturnType<typeof createRemoteJWKSet> }
@@ -223,6 +253,10 @@ function attach(db: DatabaseSync, attempt: Attempt, identity: Identity, res: Res
     return res
       .status(400)
       .json({ error: 'Create an email account first, then link Google after signing in.' })
+  return createGoogle(db, res, email, subject)
+}
+
+function createGoogle(db: DatabaseSync, res: Response, email: string, subject: string, nickname?: string) {
   db.exec('BEGIN IMMEDIATE')
   try {
     // No password until the owner sets one via verified email recovery.
@@ -237,11 +271,18 @@ function attach(db: DatabaseSync, attempt: Attempt, identity: Identity, res: Res
         .json({ error: 'This email already has an account. Sign in using your password, then link Google.' })
     }
     const id = Number(row.lastInsertRowid)
-    db.prepare('INSERT INTO provider_links(provider,subject,account) VALUES(?,?,?)').run(
-      provider,
-      subject,
-      id,
-    )
+    if (
+      !db
+        .prepare("INSERT OR IGNORE INTO provider_links(provider,subject,account) VALUES('google',?,?)")
+        .run(subject, id).changes
+    ) {
+      db.exec('ROLLBACK')
+      return conflict(res)
+    }
+    if (nickname) {
+      ensureProfile(db, id)
+      db.prepare('UPDATE profiles SET custom=1,nickname=? WHERE account=?').run(nickname, id)
+    }
     const session = createLogin(db, id)
     db.exec('COMMIT')
     return res.json(session)
@@ -257,6 +298,7 @@ export function mountProviders(
   app: Express,
   origins: string[],
   production: boolean,
+  flow: GoogleFlow,
 ) {
   const env = process.env
   const api = env.PUBLIC_API_URL?.trim().replace(/\/$/, '') ?? ''
@@ -303,6 +345,8 @@ export function mountProviders(
       passPlay: true,
       expansion: true,
       playTogether: true,
+      googleSignup: true,
+      accountPresets: true,
       google: !!address && enabled.google,
       steam: !!address && enabled.steam,
       discovery: !!address && discovery,
@@ -391,7 +435,57 @@ export function mountProviders(
       return reject(res)
     }
     attempts.delete(attempt.challenge)
-    return attach(db, attempt, attempt.verified.identity, res)
+    const identity = attempt.verified.identity
+    const { email, subject } = identity
+    if (
+      data.data.interactive &&
+      !attempt.account &&
+      attempt.provider === 'google' &&
+      email &&
+      !db.prepare("SELECT 1 FROM provider_links WHERE provider='google' AND subject=?").get(subject)
+    ) {
+      const existing = db.prepare('SELECT id,salt FROM accounts WHERE email=?').get(email)
+      if (
+        existing &&
+        (!existing.salt ||
+          db.prepare("SELECT 1 FROM provider_links WHERE provider='google' AND account=?").get(existing.id))
+      )
+        return conflict(res)
+      const next = existing ? 'link' : 'create'
+      const checkMail = !existing && !identity.authoritative
+      const ticket = random()
+      // Consume the popup proof before issuing a distinct one-use confirmation.
+      attempt.verified = undefined
+      attempt.pending = { email, subject, next, checkMail }
+      attempts.set(ticket, attempt)
+      const details = { ticket, next, email, checkMail }
+      if (checkMail) return flow.send(res, email, details)
+      return res.json(details)
+    }
+    return attach(db, attempt, identity, res)
+  })
+
+  router.post('/providers/confirm', (req, res) => {
+    const data = confirmation.safeParse(req.body)
+    if (!data.success || req.get('Authorization')) return reject(res)
+    const input = data.data
+    const attempt = attempts.get(input.ticket)
+    if (
+      !attempt?.pending ||
+      attempt.pending.next !== input.next ||
+      attempt.expires <= Date.now() ||
+      attempt.origin !== allowed(req)
+    )
+      return reject(res)
+    const { subject, email, checkMail } = attempt.pending
+    if (input.next === 'create' && checkMail && (!input.code || !flow.verify(email, input.code)))
+      return res
+        .status(400)
+        .json({ error: 'Invalid or expired email code. Check your inbox or start again.' })
+    attempts.delete(input.ticket)
+    if (input.next === 'link')
+      return flow.link(res, email, input.password, { subject, expires: attempt.expires })
+    return createGoogle(db, res, email, subject, input.nickname)
   })
 
   router.post('/providers/unlink', (req, res) => {
