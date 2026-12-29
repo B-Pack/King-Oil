@@ -1,18 +1,16 @@
+import { investments, outlook } from './investment'
 import {
   teamNumber,
   surveyFields,
   bidStep,
   contractDiscount,
   refineryPrice,
-  refineryReach,
   refiningBonus,
-  refinedPlots,
-  canPipe,
+  bankTerms,
   capacity,
   drillPrice,
   boardFor,
   fireLoss,
-  inventory,
   noSiteFee,
   openSites,
   owner,
@@ -37,9 +35,6 @@ function best<T>(options: T[], score: (option: T) => number, random: Random) {
 }
 
 const maxBill = Math.max(...Object.values(drillPrice))
-// Expected royalty per well per draw, rounded to a legal price increment.
-const royalties = inventory.reduce((sum, card) => sum + (card.kind === 'royalty' ? card.rate : 0), 0)
-const typicalRoyalty = Math.round(royalties / inventory.length / bidStep) * bidStep
 // Public geometry is identical across all tables using this board size.
 const adjacency = new WeakMap<ReturnType<typeof boardFor>, number[][]>()
 function bordersOf(board: ReturnType<typeof boardFor>) {
@@ -97,13 +92,27 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   const income = (rs: typeof lines) => rs.reduce((n, r) => n + (r.source === seatId ? r.amount : 0), 0)
   // Never budget future receipts against the next mandatory settlement.
   const buffer = aggressive ? 1 : (easy ? 1 : 2) + (conservative ? 2 : 0)
-  const reserve = (rs = lines) => maxBill * buffer + (hard ? bills(rs) : 0)
+  const interest = (room.loans ?? [])
+    .filter((l) => l.lender === 'bank' && l.borrower === seatId)
+    .reduce((sum, l) => sum + bankTerms(l.principal).due, 0)
+  const reserve = (rs = lines) => maxBill * buffer + interest + bills(rs)
+  let estimate: ReturnType<typeof outlook> | undefined
+  const forecast = () => (estimate ??= outlook(room))
+  const productionIncome = (plot: number) => {
+    const { income, covered, frequency } = forecast()
+    return wells(room, plot) * (income + (covered.has(plot) ? frequency * refiningBonus : 0))
+  }
 
   // A strategic driller prefers fields that can support a line to an
   // established producer. Only count visible wells and shared borders.
   const targetWells = (plot: number) =>
     neighbors[plot - 1].reduce((best, n) => {
-      if (owned.includes(n) || !owner(room, n) || pipes.some((p) => p.from === n && p.to === plot))
+      if (
+        owned.includes(n) ||
+        !owner(room, n) ||
+        teammate(owner(room, n)?.id) ||
+        pipes.some((p) => p.from === n && p.to === plot)
+      )
         return best
       const count = pipes.filter((p) => p.from === plot && p.to === n).length
       return pipeSegment(plot, n, count, room) ? Math.max(best, wells(room, n)) : best
@@ -120,12 +129,8 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
     const change = income(after) - income(lines) - bills(after) + bills(lines)
     // Estimate how long royalties and changed pipe flows can actually pay
     // off. Project gross bank awards, ignoring private hands and deck order.
-    const fieldProduction = room.strikes.filter((s) => !s.capped && s.outcome !== 'dry').length
-    const rounds = Math.min(
-      hard ? 3 : 1,
-      room.bank / Math.max(typicalRoyalty, fieldProduction * typicalRoyalty),
-    )
-    const revenue = production * typicalRoyalty + (buying ? change : -change)
+    const rounds = forecast().horizon(hard ? 3 : 1)
+    const revenue = productionIncome(plot) + (buying ? change : -change)
     const remaining =
       plots[plot - 1].price / 1000 - strikes.filter((s) => plotOfSite(s.siteId) === plot).length
     const alternatives = openSites(room, seatId).filter((s) => s.plot !== plot).length
@@ -184,7 +189,7 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
       const payment = wells(room, offer.routeTo) * contractDiscount
       const paying = buyer === seatId
       const target = paying
-        ? Math.min(payment * 3, Math.floor((cash - reserve()) / bidStep) * bidStep)
+        ? Math.floor(Math.min(payment * forecast().horizon(3), cash - reserve()) / bidStep) * bidStep
         : Math.max(bidStep, payment * 4)
       if (paying ? price <= target : price >= target) return { type: 'acceptRate' }
       if (!offer.final && target >= bidStep && Math.abs(price - target) <= target)
@@ -210,7 +215,10 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
         0,
       )
       const buying = buyer === seatId
-      const adjustment = easy ? 0 : (buying ? change : -change) * (hard ? 3 : 1)
+      const production = offer.plots.reduce((sum, id) => sum + productionIncome(id), 0)
+      const adjustment = easy
+        ? 0
+        : (production + (buying ? change : -change)) * forecast().horizon(hard ? 3 : 1)
       const limit = buying
         ? Math.min(assets + adjustment, cash - reserve(after))
         : Math.max(bidStep, assets + adjustment + noSiteFee)
@@ -244,9 +252,23 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (phase === 'debt' && room.debt) {
     if (cash >= room.debt.amount) return { type: 'pay' }
     if (!contacts.length) return { type: 'bankrupt' }
-    // Prefer selling a less valuable asset. Only consider a plausible price
-    // that can actually avert bankruptcy. Private balances remain unknown.
-    for (const plot of [...owned].sort((a, b) => book(a) - book(b))) {
+    // Prefer unloading a drain on cash. Avoid sacrificing the last open
+    // field if a less damaging sale can cover the frozen statement.
+    const open = openSites(room, seatId)
+    const exitCost = (plot: number) => {
+      if (easy) return book(plot)
+      const flow = lines.reduce(
+        (net, r) => net + (r.from === plot ? r.amount : 0) - (r.to === plot ? r.amount : 0),
+        0,
+      )
+      const stranded = open.length && !open.some((site) => site.plot !== plot)
+      return (
+        book(plot) +
+        forecast().horizon(hard ? 3 : 1) * (productionIncome(plot) + flow) +
+        (stranded ? noSiteFee : 0)
+      )
+    }
+    for (const plot of [...owned].sort((a, b) => exitCost(a) - exitCost(b))) {
       const price = Math.max(rescueFloor(plot), rounded(book(plot) * 0.85))
       if (price > book(plot)) continue
       const buyers = contacts.filter((s) => s.cash === null || s.cash >= price)
@@ -339,14 +361,15 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   if (phase === 'declare' && room.card && open.length) {
     const max = Math.min(room.card.max, open.length)
     if (conservative) return { type: 'declare', count: 1 }
-    if (easy && !aggressive) return { type: 'declare', count: 1 + random(max) }
-    const budget = cash - (hard ? bills(lines) + maxBill : 0)
+    const budget = cash - bills(lines) - interest - (hard ? maxBill : 0)
+    const affordable = Math.max(1, Math.min(max, Math.floor(budget / maxBill)))
+    if (easy && !aggressive) return { type: 'declare', count: 1 + random(affordable) }
     // Hard eases off after the first few wells so royalties can fund
     // additional drilling and sites last between buying opportunities.
     const production = owned.reduce((n, plot) => n + wells(room, plot), 0)
     const base = hard && (production >= 2 || budget < 8 * maxBill) ? 1 : 2
     const pace = aggressive ? base + 1 : base
-    const count = Math.max(1, Math.min(max, pace, Math.floor(budget / maxBill)))
+    const count = Math.min(pace, affordable)
     return { type: 'declare', count }
   }
   if (phase === 'drill' && room.remaining && open.length) {
@@ -392,46 +415,17 @@ export function chooseBotAction(room: Snapshot, seatId: string, random: Random):
   }
 
   if (phase === 'end' || phase === 'purchase') {
-    if (room.config?.refineries && cash >= refineryPrice + reserve()) {
-      const served = refinedPlots(room)
-      const best = owned
-        .filter((id) => !room.plants?.includes(id))
-        .map((plot) => ({
-          plot,
-          gain: refineryReach(room, plot)
-            .filter((id) => !served.has(id) && owned.includes(id))
-            .reduce((n, id) => n + wells(room, id) * refiningBonus, 0),
-        }))
-        .sort((a, b) => b.gain - a.gain)[0]
-      if (best && best.gain * 6 >= refineryPrice) return { type: 'refine', plot: best.plot }
-    }
-    // Spend only after completing binding drills. A pipe hold returns to the
-    // same phase so a second line is reconsidered against the new balance.
-    if (cash >= pipePrice + reserve() + (hard ? maxBill * 2 : 0)) {
-      const options = owned.flatMap((from) =>
-        neighbors[from - 1]
-          .filter((to) => canPipe(room, from, to) && wells(room, to) > 0 && !teammate(owner(room, to)?.id))
-          .map((to) => ({ from, to })),
-      )
-      if (options.length) {
-        const chosen = best(
-          options,
-          ({ from, to }) => {
-            if (easy && !strategic) return 0
-            const count = pipes.filter((p) => p.from === from && p.to === to).length
-            return (
-              wells(room, to) * (hard || strategic ? pipeRates[count + 1] - pipeRates[count] : pipeRates[1])
-            )
-          },
-          random,
-        )
-        return { type: 'pipe', ...chosen }
-      }
+    // Leave Hard its previous two-drill construction cushion. On a
+    // depleted field keep the no-site fine available as well.
+    const spare = cash - reserve() - (hard ? 2 * maxBill : 0) - (open.length ? 0 : noSiteFee)
+    if (spare >= (room.config?.refineries ? refineryPrice : pipePrice) && owned.length) {
+      const options = investments(room, me, neighbors, spare, lines, forecast())
+      if (options.length) return best(options, (o) => (easy && !strategic ? 0 : o.score), random).move
     }
     if (contacts.length) {
       // A discount pays back in two bills at current production. Prefer
       // the largest real saving and keep a reserve for the undiscounted bill.
-      if (room.config?.agreements && !easy) {
+      if (room.config?.agreements && !easy && forecast().horizon(2) >= 2) {
         const line = lines
           .filter(
             (r) =>

@@ -411,3 +411,103 @@ it('avoids charging a teammate even when the route would pay', () => {
   room.seats[2].plots.push(2)
   expect(choose(room)).toEqual({ type: 'end' })
 })
+
+function linkedField() {
+  const room = table('end')
+  room.config = { ...presetConfig('sandbox'), refineries: true, victory: 'rounds', target: 30 }
+  room.round = 20
+  room.seats[0].plots.push(6)
+  room.pipes = [{ id: 'a', from: 1, to: 6 }]
+  produce(room, 1, 4)
+  produce(room, 6, 6)
+  return room
+}
+
+it('builds on connected production late in a match only if enough royalty draws remain', () => {
+  const room = linkedField()
+  const prior = structuredClone(room)
+  expect(choose(room)?.type).toBe('refine')
+  expect(room).toEqual(prior)
+  room.round = 28
+  expect(choose(room)).toEqual({ type: 'end' })
+  room.round = 20
+  room.bank = 2000
+  expect(choose(room)).toEqual({ type: 'end' })
+})
+
+it('ignores overlapping coverage and a deck without production cards', () => {
+  const room = linkedField()
+  room.plants = [1]
+  expect(choose(room)).toEqual({ type: 'end' })
+  room.plants = []
+  const config = room.config!
+  config.deck = 'custom'
+  for (const key of Object.keys(config.quantities)) if (key.startsWith('royalty')) config.quantities[key] = 0
+  expect(choose(room)).toEqual({ type: 'end' })
+})
+
+it('rejects a refinery subsidizing rivals and prefers a productive parallel pipeline', () => {
+  const room = linkedField()
+  room.seats[0].plots = [1]
+  room.seats[1].plots.push(6)
+  expect(choose(room)).toEqual({ type: 'end' })
+  room.strikes = room.strikes.filter((s) => !s.siteId.startsWith('1-'))
+  produce(room, 1, 5)
+  expect(choose(room)).toEqual({ type: 'pipe', from: 1, to: 6 })
+})
+
+it('reserves the gross invoice even for an aggressive Medium buyer', () => {
+  const room = table('auction')
+  room.seats[0].bot = 'medium'
+  room.seats[0].personality = 'aggressive'
+  room.seats[0].cash = 12000
+  room.auction = {
+    lots: [3],
+    index: 0,
+    bid: 4000,
+    leader: 'human',
+    deadline: 30000,
+    pausedAt: null,
+    passed: [],
+  }
+  produce(room, 1, 4)
+  produce(room, 2, 4)
+  expect(choose(room)?.type).toBe('bid')
+  room.pipes = [{ from: 2, to: 1, id: 'bill' }]
+  expect(choose(room)).toEqual({ type: 'pass' })
+})
+
+it('keeps the last drillable field when a different sale can avert bankruptcy', () => {
+  const room = table('debt')
+  room.seats[0].cash = 500
+  room.seats[0].plots = [2, 3]
+  room.seats[1].plots = [1]
+  room.config = { ...presetConfig('sandbox'), computerOffers: true }
+  room.computerContacts = ['human']
+  room.debt = { to: 'bank', amount: 6000, category: 'drill', plot: 3 }
+  room.strikes = sites
+    .filter((s) => s.plot === 3)
+    .map((s) => ({ siteId: s.id, seatId: 'bot', outcome: 'dry', cost: 6000, at: 1 }))
+  expect(choose(room)).toMatchObject({ type: 'offer', plot: 3, seller: 'bot' })
+})
+
+it('distinguishes conservative and aggressive payback windows at equal skill and cash', () => {
+  const room = table('end')
+  produce(room, 1, 4)
+  produce(room, 2, 2)
+  room.seats[0].personality = 'conservative'
+  expect(choose(room)).toEqual({ type: 'end' })
+  room.seats[0].personality = 'aggressive'
+  expect(choose(room)).toEqual({ type: 'pipe', from: 1, to: 2 })
+})
+
+it('keeps random drilling within the funded range after pipeline obligations', () => {
+  const room = table('declare')
+  room.seats[0].bot = 'easy'
+  room.seats[0].cash = 15500
+  room.card = { kind: 'royalty', max: 4, rate: 1000, purchase: false }
+  produce(room, 1, 4)
+  produce(room, 2, 4)
+  room.pipes = [{ id: 'bill', from: 2, to: 1 }]
+  expect(chooseBotAction(room, 'bot', (n) => n - 1)).toEqual({ type: 'declare', count: 1 })
+})

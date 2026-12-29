@@ -154,6 +154,7 @@ export function simulate(
     drillCards: 0,
     allowedDrills: 0,
     pipelines: 0,
+    refineries: 0,
     retired: 0,
     royalties: 0,
     failures: 0,
@@ -258,6 +259,7 @@ export function simulate(
       net[plotOfSite(strike.siteId) - 1] -= strike.cost
     }
     if (move.type === 'pipe') counts.pipelines++
+    if (move.type === 'refine') counts.refineries++
     counts.retired += Math.max(0, before.pipes.length - game.pipes.length)
     if (game.auction && (!before.auction || game.auction.index !== before.auction.index)) counts.lots++
     if (
@@ -414,6 +416,21 @@ export function scenarios(group: string): Scenario[] {
         12,
         { ...presetConfig('sandbox'), computerOffers: true, agreements: true, offerInterval: i + 1 },
         'interval-' + (i + 1),
+      ),
+    )
+  if (group === 'investment')
+    return [6, 12].map((n) =>
+      experiment(
+        n,
+        {
+          ...presetConfig('sandbox'),
+          maxPlayers: n,
+          refineries: true,
+          agreements: true,
+          computerOffers: true,
+          purchasePercent: 30,
+        },
+        'investment-' + n,
       ),
     )
   if (group === 'negotiators')
