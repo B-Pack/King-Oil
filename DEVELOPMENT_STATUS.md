@@ -1,5 +1,15 @@
 # Development status
 
+## v0.9.1 · Scattered wells and clearer turn sounds
+
+Based on main 01fc3ac after PR #34. The root, server, web client and example image target 0.9.1. The existing release workflow runs after merge and successful main checks.
+
+- [Odd-shaped fields](docs/EXPANDED_BOARD.md#scattered-wells-in-v091) now sample the full polygon around markers. Classic and rectangular fields retain their existing positions. The generated positions are deterministic and use only public terrain. Saved strikes and replays retain the same plots, site IDs and underground assignments.
+- Across four 54-plot layouts (terrain 0, 47, 83052227 and 1073741823), the mean distance to each site's closest neighbour on the same plot increased from 46.85–47.33 to 70.71–73.51 drawing units. Regression checks cover sizes 7–81, edge and marker clearance, spacing, connectivity and individual disc assignments.
+- The phone drill map scales the site markers and gives each tap up to half the space to the next well. The 3D and fallback boards use larger odd-field hit areas. The phone test previews all ten sites on plot 28 using off-centre taps and checks that no drill was committed. Terrain 242388659 matches the v0.9.0 review screenshot.
+- The music [briefly fades](docs/ARCHITECTURE.md#background-music) under drilling, auction and bell cues. Local Chromium verification observed the temporary gain move to 45% and recover to 100% of the player's saved setting after a drill.
+- The web build and focused board and phone tests passed locally. Verify the full test suite and both image jobs on the PR. Next, review drilling accuracy on a physical phone and levels on actual TV speakers.
+
 ## v0.9.0 · Expanded well spacing and audio controls
 
 Based on main 52ced45 after PR #33. Root, web, server and example image tag target 0.9.0. Existing release automation runs after merge and successful main checks.

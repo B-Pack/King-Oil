@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.1 scatters sites throughout odd-shaped parcels, enlarges well targets and reduces music during important cues. Next, evaluate touch accuracy and the automatic fade on physical phones and TV speakers at a shared table.
+
 v0.9.0 widens well spacing on rectangular and odd-shaped expansion boards and adds local volume controls and background music. Review touch accuracy on dense plots and check the mix during drilling and auctions on real phones and shared TVs.
 
 v0.8.1 adds Google registration with custom usernames, explicit linking to an existing password account and private cross-device setup presets. Next, verify [operator configuration](PROVIDERS.md#enabling-google-on-the-hosted-game) with controlled Google accounts, including a mobile browser that separates the verification window from the game.

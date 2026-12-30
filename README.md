@@ -1,6 +1,6 @@
-# King Oil · v0.9.0 local review
+# King Oil · v0.9.1 local review
 
-In **Settings**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Expanded fields have [wider well spacing](docs/EXPANDED_BOARD.md#well-spacing-in-v090).
+In **Settings**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Music briefly softens for drilling, auction and bell sounds. Odd-shaped fields have [scattered wells and larger tap targets](docs/EXPANDED_BOARD.md#scattered-wells-in-v091).
 
 Sign in for [three solo saves](docs/ACCOUNTS.md#solo-saves). **Settings → Save & exit** pauses your game. Resume or close it in **Account & history → Games**. At untimed multiplayer tables the first person to join is the admin. To move past a stalled turn, choose **Admin** or **Settings**, check the player’s name and confirm the skip.
 
