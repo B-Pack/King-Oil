@@ -1,3 +1,4 @@
+import { basinRadius } from './siteTargets'
 import { Refinery } from './Refinery'
 import { RegionMark, EffectStrip, useRegions } from './Regions'
 import { Highlands } from './Highlands'
@@ -165,6 +166,7 @@ function Plan({
         const fire = room?.hold?.kind === 'fire' && room.hold.sites?.includes(id)
         return (
           <g key={id} transform={`translate(${x} ${y})`} onClick={() => pick(plot, id)}>
+            {map.highlands && <circle r={basinRadius} fill="transparent" />}
             {piece && !piece.capped ? (
               <path d="M-10 7 L-4 -20 4 -20 10 7Z" fill={piece.colour} stroke="#271e16" strokeWidth="3" />
             ) : (

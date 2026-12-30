@@ -6,6 +6,14 @@ Auto uses a randomized field surrounded by green ridges at exactly 12 occupied s
 
 Game options shows a sample layout. The server assigns a public terrain number when creating a new table. The lobby previews the actual layout for the current roster with a minimum of two seats. Start locks this field. Clients, bots and replays reconstruct the same parcels from that number and property count. Virtual neighbours trim the perimeter. The generator clips each parcel to its nearest centre, reserves room for markers and sockets, and accepts each shared border for pipelines. The original quality check still looks for two neighbours per parcel and a connected graph using borders of at least 60 drawing units. It falls back to evenly spaced centres after eight failed attempts. This preserves the field selected by a saved terrain number. Shorter borders also support up to three crossings. Spacing contracts to fit the edge and bar lengths shrink as needed to keep both tips inside their respective parcels. Corner contacts alone never qualify. This is an artistic expansion of the supplied board. Hole identity and underground disc positions remain independent of the terrain.
 
+## Scattered wells in v0.9.1
+
+Odd-shaped fields use the whole parcel, including open ground beside and above the price and ownership markers. Each plot samples 208 locations from its bounding box using the public terrain seed. Reject points inside the marker areas or closer than 22 units to an edge. Start with a safe position for each well and make two passes, moving each well to the candidate farthest from its nearest neighbour while maintaining at least 40 units between centres. This bounded search accommodates even the smallest twelve-hole parcels. Number the resulting points roughly north to south and west to east so nearby numbers tend to stay together.
+
+The larger invisible hit areas on the 3D and fallback boards have a radius of 20 drawing units. A focused phone map can use up to 30 units, limited to half the distance to its nearest neighbour, including spent sites. A tap previews a site. The player still confirms before drilling.
+
+Classic and rectangular fields retain their v0.9.0 coordinates. Expanded saves and replays use the current display positions for the same site IDs and underground assignments.
+
 ## Well spacing in v0.9.0
 
 On generated fields, short rows use more of the parcel width. Rectangular boards keep well centres at least 38 drawing units apart. Odd-shaped fields start with 40 units between sites and try twelve seeded adjustments per site. Each candidate must leave the label strip clear, stay at least 22 units inside the convex boundary and preserve the 40-unit minimum. The most separated eligible candidate wins.

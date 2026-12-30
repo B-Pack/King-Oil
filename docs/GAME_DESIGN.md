@@ -2,6 +2,10 @@
 
 The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.1. On twelve-seat fields, generated green ridges and irregular boundaries approximate the original visual style. The public terrain number is retained on reload and replay. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
 
+## Scattered sites · v0.9.1
+
+[Odd-shaped fields](EXPANDED_BOARD.md#scattered-wells-in-v091) use irregular spacing to make drilling sites easier to distinguish. Only display coordinates and touch targets change. Each site's price contribution, owner, geology and drilling eligibility stay the same. The music briefly softens during important cues so bids and discoveries remain audible.
+
 ## Board and audio · v0.9.0
 
 [Expanded well spacing](EXPANDED_BOARD.md#well-spacing-in-v090) makes adjacent sites easier to distinguish. All gameplay distances and rewards still use the existing rules. A quiet [Western soundtrack](ARCHITECTURE.md#background-music) plays at the table. Companion phones and secondary displays start with music off to avoid overlapping copies. Each device can choose its own mix.

@@ -10,10 +10,23 @@ function createMixer(ctx: AudioContext) {
   const effects = ctx.createGain()
   effects.connect(ctx.destination)
   const music = ctx.createGain()
-  music.connect(ctx.destination)
+  // Keep temporary cue fades separate from the user's music slider.
+  const duck = ctx.createGain()
+  music.connect(duck).connect(ctx.destination)
+  function balance(until = 0) {
+    const at = ctx.currentTime
+    duck.gain.cancelScheduledValues(at)
+    if (until > at && effects.gain.value > 0) {
+      duck.gain.setTargetAtTime(0.45, at, 0.025)
+      duck.gain.setTargetAtTime(1, until, 0.14)
+    } else {
+      duck.gain.setTargetAtTime(1, at, 0.1)
+    }
+  }
   let player: HTMLAudioElement | undefined
   // Route both through Web Audio so the sliders also work on mobile Safari.
   function sync(levels: Levels) {
+    if (!levels.effects && effects.gain.value) balance()
     effects.gain.value = levels.effects / 100
     music.gain.value = levels.music / 100
     if (!levels.music || document.hidden) {
@@ -38,7 +51,7 @@ function createMixer(ctx: AudioContext) {
     player?.load()
     void ctx.close().catch(() => {})
   }
-  return { ctx, effects, sync, dispose }
+  return { ctx, effects, sync, balance, dispose }
 }
 
 // One context per page. Audio is optional and never gates a game command.
@@ -66,6 +79,7 @@ export function useEffects(
     sequence.current++
     for (const sound of playing.current) sound.stop()
     playing.current.clear()
+    audio.current?.balance()
   }
   useEffect(() => {
     if (!window.AudioContext) return
@@ -142,6 +156,7 @@ export function useEffects(
     void pending
       .then((data) => {
         if (key !== sequence.current || ctx.state !== 'running') return
+        let quietUntil = 0
         for (const { clip, delay, rate } of cues(room, duration, reduced)) {
           const [offset, total] = clips[clip]
           const time = delay - (now() - at) / 1000
@@ -167,7 +182,10 @@ export function useEffects(
           sound.start(start, offset + missed, length - missed)
           sound.stop(end)
           playing.current.add(sound)
+          if (['drill', 'oil', 'cap', 'bid', 'gavel', 'bell'].includes(clip))
+            quietUntil = Math.max(quietUntil, end)
         }
+        if (quietUntil) mixer.balance(quietUntil)
       })
       .catch(() => {})
   }, [room, muted, skipped, reduced, duration])
