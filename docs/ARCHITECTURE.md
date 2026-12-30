@@ -126,6 +126,12 @@ Ownership for recovery is unique per seat and per account in a room. An authenti
 
 The web app decodes one small MP3 containing 14 original, isolated effects on the first browser gesture. The cue table maps committed reveals and public activity to offsets. Web Audio schedules events against the estimated server clock, including the drill midpoint at either speed. New snapshots of the same reveal do not retrigger it. Clients cancel sounds on mute, pause, a hidden tab or fast-forward. Reduced motion avoids long lead-ins. Audio availability never determines game progress.
 
+## Background music
+
+The local mixer sends scheduled cues and one looping media element through independent Web Audio gain nodes. Effects default to 100% of the original cue levels. Music defaults to 20% at the host display, in solo and in pass & play. Companion seats and secondary Watch displays default to 0%. An explicit slider setting overrides the corresponding default on this browser. Master mute preserves both levels. Muting, hiding the tab, disconnecting, pausing or leaving stops playback. The next eligible gesture can resume a blocked player. No audio state is sent to the server.
+
+[**Richer**](https://opengameart.org/content/richer) and [**Country**](https://opengameart.org/content/country) by Alex McCulloch (Pro Sensory) are available on OpenGameArt under the [CC0 1.0 public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/). The 5:20 local MP3 joins both recordings in that order, with a 4 dB cut and short fades. The service worker skips the soundtrack during installation. Enabled players stream it from the game origin. Audio is optional when offline.
+
 ## Account services
 
 The existing SQLite database keeps social data separate from gameplay. Authenticated profile, history, game list and social requests share a per-account budget so polling through one proxy does not exhaust other players’ sign-in allowance. Private statistics derive from committed history. See [identity](PROVIDERS.md) and [friends](SOCIAL.md) for consent and visibility.

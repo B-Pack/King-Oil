@@ -1,3 +1,4 @@
+import { drillRows, offset } from './drillRows'
 import { basin } from './basin'
 import type { Plot, Point, Edge, Site } from './index'
 import { plots, sites, edges, rim } from './map'
@@ -68,22 +69,21 @@ function field(count: number): BoardMap {
       border(cells.get(cell - columns), plot, 2)
       cells.set(cell, plot)
       plots.push(plot)
-      for (let r = 0; r < 3; r++) {
-        const a = Math.round((r * source.length) / 3)
-        const b = Math.round(((r + 1) * source.length) / 3)
-        const line = source.slice(a, b).sort((u, v) => u.x - v.x)
-        line.forEach(({ ring, slot }, j) => {
-          const site = a + j + 1
-          sites.push({
-            id: id + '-' + String(site).padStart(2, '0'),
-            plot: id,
-            region,
-            ring,
-            slot,
-            x: x + pitch / 2 + 38 * (j - (line.length - 1) / 2) + Math.round(3 * Math.sin(site * 9 + id)),
-            y: y + 69 + 39 * r + Math.round(3 * Math.cos(site * 7 + id * 9)),
+      for (const { row: r, start, slots } of drillRows(source)) {
+        slots
+          .sort((u, v) => u.x - v.x)
+          .forEach(({ ring, slot }, j) => {
+            const site = start + j + 1
+            sites.push({
+              id: id + '-' + String(site).padStart(2, '0'),
+              plot: id,
+              region,
+              ring,
+              slot,
+              x: x + pitch / 2 + offset(j, slots.length) + Math.round(Math.sin(site * 9 + id)),
+              y: y + 68 + 43 * r + Math.round(Math.cos(site * 7 + id * 9)),
+            })
           })
-        })
       }
     }
   }

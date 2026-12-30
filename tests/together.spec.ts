@@ -351,3 +351,69 @@ test('the player admin can confirm or cancel skipping a disconnected player', as
     await game.close()
   }
 })
+
+test('device volume persists from the lobby and controls the live soundtrack independently', async ({
+  browser,
+}, info) => {
+  const game = await serve(info.outputPath('music.sqlite'))
+  const phone = await browser.newPage(mobile)
+  const settings = phone.getByLabel('Settings', { exact: true }).first()
+  const effects = phone.getByRole('slider', { name: 'Sound effects' })
+  const music = phone.getByRole('slider', { name: 'Background music' })
+  const mute = phone.getByRole('switch', { name: 'Mute sound' })
+  type Probe = Window & { radio?: HTMLMediaElement; gains: GainNode[] }
+  try {
+    await phone.addInitScript(() => {
+      const probe = window as unknown as Probe
+      probe.gains = []
+      const gain = AudioContext.prototype.createGain
+      AudioContext.prototype.createGain = function () {
+        const node = gain.call(this)
+        probe.gains.push(node)
+        return node
+      }
+      const attach = AudioContext.prototype.createMediaElementSource
+      AudioContext.prototype.createMediaElementSource = function (element) {
+        probe.radio = element
+        return attach.call(this, element)
+      }
+    })
+    const playback = () =>
+      phone.evaluate(() => {
+        const { gains, radio } = window as unknown as Probe
+        return {
+          volumes: gains.slice(0, 2).map((node) => Math.round(node.gain.value * 100)),
+          playing: !!radio?.loop && !radio.paused,
+          seconds: radio?.currentTime,
+        }
+      })
+    await phone.goto(game.url)
+    await settings.tap()
+    await expect(effects).toHaveValue('100')
+    await expect(music).toHaveValue('20')
+    await effects.fill('35')
+    await music.fill('0')
+    await phone.reload()
+    await phone.getByTestId('play-solo').tap()
+    await phone.getByTestId('start-solo').tap()
+    await settings.tap()
+    await expect(effects).toHaveValue('35')
+    await expect(music).toHaveValue('0')
+    expect((await playback()).seconds).toBeUndefined()
+    await music.fill('25')
+    await expect.poll(async () => (await playback()).seconds ?? 0).toBeGreaterThan(0.1)
+    expect(await playback()).toMatchObject({ volumes: [35, 25], playing: true })
+    await capture(phone, 'audio-settings')
+    await effects.fill('0')
+    await expect.poll(playback).toMatchObject({ volumes: [0, 25], playing: true })
+    await mute.tap()
+    await expect.poll(playback).toMatchObject({ volumes: [0, 0], playing: false })
+    await mute.tap()
+    await expect.poll(playback).toMatchObject({ volumes: [0, 25], playing: true })
+    await music.fill('0')
+    await expect.poll(playback).toMatchObject({ playing: false })
+  } finally {
+    await phone.close()
+    await game.close()
+  }
+})

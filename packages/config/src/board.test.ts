@@ -60,7 +60,7 @@ test('every generated board has connected, drillable land and three valid straig
       for (const s of holes) {
         if (!contains(p.polygon, [s.x, s.y]) || s.region !== Math.floor((p.id - 1) / 18))
           throw new Error('Misplaced site')
-        if (holes.some((other) => other !== s && Math.hypot(other.x - s.x, other.y - s.y) < 31))
+        if (holes.some((other) => other !== s && Math.hypot(other.x - s.x, other.y - s.y) < 38))
           throw new Error('Colliding sites')
       }
     }
@@ -143,14 +143,23 @@ test('twelve-seat basins preserve each drilling template and usable straight rou
       const wells = map.plots.map(() => [] as typeof map.sites)
       for (const [i, site] of map.sites.entries()) {
         const ref = baseline.sites[i]
+        const { polygon, label } = map.plots[site.plot - 1]
+        for (const [index, [x, y]] of polygon.entries()) {
+          const [u, v] = polygon[(index + 1) % polygon.length]
+          const cross = (u - x) * (site.y - y) - (v - y) * (site.x - x)
+          if (cross < 22 * Math.hypot(u - x, v - y) - 1e-7) throw Error('well too close to border')
+        }
         if (
           site.id !== ref.id ||
+          site.region !== ref.region ||
+          site.plot !== ref.plot ||
+          site.y < label[1] + 36 ||
           site.ring !== ref.ring ||
           site.slot !== ref.slot ||
-          !contains(map.plots[site.plot - 1].polygon, [site.x, site.y])
+          !contains(polygon, [site.x, site.y])
         )
           throw Error('bad site')
-        if (wells[site.plot - 1].some((s) => Math.hypot(s.x - site.x, s.y - site.y) < 31))
+        if (wells[site.plot - 1].some((s) => Math.hypot(s.x - site.x, s.y - site.y) < 40))
           throw Error('colliding wells')
         wells[site.plot - 1].push(site)
       }

@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.0 widens well spacing on rectangular and odd-shaped expansion boards and adds local volume controls and background music. Review touch accuracy on dense plots and check the mix during drilling and auctions on real phones and shared TVs.
+
 v0.8.1 adds Google registration with custom usernames, explicit linking to an existing password account and private cross-device setup presets. Next, verify [operator configuration](PROVIDERS.md#enabling-google-on-the-hosted-game) with controlled Google accounts, including a mobile browser that separates the verification window from the game.
 
 The [nine expansion milestones](../DEVELOPMENT_STATUS.md) follow the seven original milestones below. Next work includes human testing of 12-seat pacing, native phone performance, physical calibration and reviewing the [balance data](BALANCE.md). Portfolio purchases are available for experimental tables in v0.6.3. Pipeline agreements and regional refineries are experimental in v0.6.4. v0.6.5 adds team objectives, voluntary transfers and simultaneous preparation with sequential execution. Next, review shared victory and planning time with human teams. v0.6.8 adds regional suspension markers and team-aware bidding, pipeline construction and limited cash support. Review public versus private team finances in human playtests.

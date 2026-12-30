@@ -2,6 +2,10 @@
 
 The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.1. On twelve-seat fields, generated green ridges and irregular boundaries approximate the original visual style. The public terrain number is retained on reload and replay. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
 
+## Board and audio · v0.9.0
+
+[Expanded well spacing](EXPANDED_BOARD.md#well-spacing-in-v090) makes adjacent sites easier to distinguish. All gameplay distances and rewards still use the existing rules. A quiet [Western soundtrack](ARCHITECTURE.md#background-music) plays at the table. Companion phones and secondary displays start with music off to avoid overlapping copies. Each device can choose its own mix.
+
 ## Computer investments · v0.7.4
 
 Computer players use the same published settings, visible investments and board information as a person in that seat. The strategy does not inspect deck order or hidden wells. It estimates the frequency and average payout of production cards from the configured inventory, excluding events that allow a redraw. Temporary market moves and future drilling are uncertain and are excluded from this estimate.

@@ -808,3 +808,35 @@ a svg {
   display: block;
   line-height: 1.4;
 }
+
+.ko-mixer {
+  border-block: 1px solid var(--rule);
+  padding: 14px 0 12px;
+  margin-top: 12px;
+}
+.ko-mixer label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  font-weight: 600;
+}
+.ko-mixer b {
+  background: #efe4c3;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ko-mixer input[type='range'] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  height: 42px;
+  cursor: pointer;
+  accent-color: var(--green);
+}
+.ko-mixer small {
+  display: block;
+  color: var(--ink);
+  text-align: center;
+}
