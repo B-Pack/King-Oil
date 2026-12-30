@@ -55,8 +55,16 @@ it('keeps the camera still for private decisions, human actions, pauses, fast tu
 })
 it('respects server redaction and keeps the bankruptcy visible across a turn boundary', () => {
   const game = room()
-  const failed = { kind: 'bankruptcy', revision: 5, seatId: 'a', payments: [] } as Activity
-  const next = { kind: 'turn', revision: 5, seatId: 'b' } as Activity
+  const failed: Activity = {
+    kind: 'bankruptcy',
+    revision: 5,
+    seatId: 'a',
+    at: 9000,
+    turn: 8,
+    text: 'Ada declared bankruptcy.',
+    payments: [],
+  }
+  const next: Activity = { ...failed, kind: 'turn', seatId: 'b', turn: 9, text: 'Bo begins turn 9.' }
   game.activity = [failed, next]
   expect(latestAction(game)).toBe(failed)
   expect(transfers(failed)).toEqual([])
@@ -67,7 +75,15 @@ it('groups visible payments without netting, changing direction or touching the 
   const row = { from: 'a', to: 'b', category: 'payment' as const, amount: 3000 }
   const reverse = { ...row, from: 'b', to: 'a' }
   const second = { ...row, to: 'c' }
-  const entry = { payments: [row, row, reverse, second] } as Activity
+  const entry: Activity = {
+    kind: 'payment',
+    revision: 6,
+    seatId: 'a',
+    at: 9500,
+    turn: 9,
+    text: 'Settled.',
+    payments: [row, row, reverse, second],
+  }
   expect(transfers(entry)).toEqual([{ ...row, amount: 6000 }, reverse, second])
   expect(row.amount).toBe(3000)
 })

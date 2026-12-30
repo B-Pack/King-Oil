@@ -10,7 +10,16 @@ function render(event: Partial<Activity>, overrides: Partial<Snapshot> = {}) {
   const room = {
     seats: [{ id: 'a', name: 'Ada', company: 'Prairie Oil', colour: 'red' }],
     activity: [
-      { at: 9500, revision: 3, kind: 'payment', seatId: 'a', text: 'Settled.', payments: [], ...event },
+      {
+        at: 9500,
+        turn: 2,
+        revision: 3,
+        kind: 'payment',
+        seatId: 'a',
+        text: 'Settled.',
+        payments: [],
+        ...event,
+      },
     ],
     ...overrides,
   } as Snapshot
