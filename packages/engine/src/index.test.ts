@@ -703,3 +703,84 @@ it('stops a statement at the first shortfall and preserves every frozen invoice 
   expect(f.game.pipelineBills).toBeUndefined()
   expect(f.game.phase).toBe('draw')
 })
+
+it('lets only the first human skip another human on an untimed table, without buying or charging a fine', () => {
+  const f = table(3, () => 1)
+  const skip = { type: 'skipTurn', seatId: 'b' } as const
+  expect(() => f.play('a', skip)).toThrow()
+  f.play(host, { type: 'start' })
+  expect(f.game.active).toBe('b')
+  for (const actor of [host, 'b', 'c', 'viewer', 'system']) expect(() => f.play(actor, skip)).toThrow()
+  expect(() => f.play('a', { ...skip, seatId: 'c' })).toThrow()
+  f.play(host, { type: 'pause', paused: true })
+  expect(() => f.play('a', skip)).toThrow()
+  f.play(host, { type: 'pause', paused: false })
+  const result = f.play('a', skip)
+  expect(result.entries).toEqual([])
+  expect(f.game.active).toBe('c')
+  expect(f.game.seats[1].plots).toEqual([])
+  expect(f.game.events.join(' ')).toContain('a (admin) skipped b')
+  expect(() => f.play('a', skip)).toThrow()
+  f.play('a', { type: 'skipTurn', seatId: 'c' })
+  expect(() => f.play('a', { type: 'skipTurn', seatId: 'a' })).toThrow()
+})
+
+it('protects timed play, planning, other modes, bot turns and live bidding from manual forfeiture', () => {
+  const f = table(3)
+  f.setup([2, 1, 3])
+  const skip = { type: 'skipTurn', seatId: 'b' } as const
+  const blocked = () => expect(() => f.play('a', skip)).toThrow()
+  expect(f.game.active).toBe('b')
+  f.game.inactivity = true
+  blocked()
+  f.game.inactivity = false
+  f.game.config = { ...presetConfig('tycoon'), turnSeconds: 45 }
+  blocked()
+  delete f.game.config
+  f.game.planUntil = 100000
+  blocked()
+  delete f.game.planUntil
+  f.game.solo = true
+  blocked()
+  delete f.game.solo
+  f.game.passPlay = { seat: 'a', locked: false }
+  blocked()
+  delete f.game.passPlay
+  f.game.seats[1].bot = 'easy'
+  blocked()
+  delete f.game.seats[1].bot
+  insolvent(f.game)
+  f.play('a', skip)
+  expect(f.game.auction?.bankrupt).toBe('b')
+  blocked()
+})
+
+it('settles just the committed drill when the admin skips a player during a reveal', () => {
+  const f = table()
+  f.setup([2, 1])
+  f.game.deck = [inventory[0]]
+  f.turn({ type: 'draw' })
+  f.ack()
+  f.turn({ type: 'declare', count: 2 })
+  f.turn({ type: 'drill', siteId: '1-01' })
+  const { entries } = f.play('a', { type: 'skipTurn', seatId: 'b' })
+  expect(entries.filter((r) => r.amount < 0)).toMatchObject([
+    { participant: 'b', turn: 1, amount: -6000, category: 'drill' },
+  ])
+  expect(f.drill).toHaveBeenCalledTimes(1)
+  expect(f.game).toMatchObject({ active: 'a', turn: 2, hold: null, remaining: 0 })
+  expect(f.game.drillDueAt).toBeUndefined()
+  expect(f.game.activity?.at(-2)).toMatchObject({ seatId: 'b', kind: 'skipTurn', turn: 1 })
+})
+
+it('resolves outstanding fire losses on a skip without mutating the previous state', () => {
+  const f = table()
+  f.setup([2, 1])
+  strike(f.game, 1, 5)
+  f.game.deck = [inventory[31]]
+  f.turn({ type: 'draw' })
+  const prior = f.game
+  f.play('a', { type: 'skipTurn', seatId: 'b' })
+  expect(f.game.strikes.filter((s) => s.capped)).toHaveLength(1)
+  expect(prior.strikes.some((s) => s.capped)).toBe(false)
+})

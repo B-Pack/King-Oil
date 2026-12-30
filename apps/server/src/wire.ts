@@ -3,7 +3,7 @@ import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
 import { fieldPlan, bidStep, setupSchema } from '@king/config'
-import { computerContacts, host, type Game } from '@king/engine'
+import { tableAdmin, canSkipTurn, computerContacts, host, type Game } from '@king/engine'
 import { companyMarks, personalities, playerColours, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
@@ -29,6 +29,7 @@ const player = {
   mark: z.enum(companyMarks).optional(),
   colour: z.enum(playerColours),
 }
+export const closeSave = z.strictObject({ code, seatId: z.uuid() })
 export const access = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('passPlay'),
@@ -97,6 +98,7 @@ export const command = z.strictObject({
     }),
     z.strictObject({ type: z.literal('botSpeed'), speed }),
     z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
+    z.strictObject({ type: z.literal('skipTurn'), seatId: z.uuid() }),
     z.strictObject({ type: z.literal('remove'), seatId: z.uuid() }),
     z.strictObject({ type: z.literal('pause'), paused: z.boolean() }),
     z.strictObject({ type: z.literal('pauseTimer'), paused: z.boolean() }),
@@ -174,6 +176,8 @@ export function snapshot(
   return {
     // Keep the watch URL and session read-only. A separate invitation
     // may be displayed only while a new seat can be claimed.
+    adminId: tableAdmin(game),
+    canSkipTurn: canSkipTurn(game, actor) || undefined,
     inviteOnly: game.inviteOnly,
     rematchLobby: game.rematchLobby,
     joinCode:

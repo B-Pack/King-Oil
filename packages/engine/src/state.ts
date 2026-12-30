@@ -37,7 +37,7 @@ export function check(condition: unknown, message: string): asserts condition {
 export type Player = Omit<Seat, 'connected' | 'cash'> & { cash: number }
 export type Game = Omit<
   Snapshot,
-  'seats' | 'ledger' | 'surveys' | 'maxBid' | 'computerContacts' | 'offerInbox'
+  'adminId' | 'canSkipTurn' | 'seats' | 'ledger' | 'surveys' | 'maxBid' | 'computerContacts' | 'offerInbox'
 > & {
   mutedOffers?: string[]
   negotiationPrices?: OfferReceipt['prices']

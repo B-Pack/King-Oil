@@ -87,7 +87,7 @@ export function recordNegotiation(game: Game, prior: Offer, actor: string, move:
     computer: buying ? prior.seller : prior.buyer,
     prices,
     result:
-      move.type === 'timeout'
+      move.type === 'timeout' || move.type === 'skipTurn'
         ? 'expired'
         : move.type !== 'cancelOffer'
           ? 'agreed'
