@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BoxGeometry, Group, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bands, type Site } from '@king/config'
+import type { Site } from '@king/config'
+import { plungerHeight, strikePoint } from '../plunger'
 import type { Strike } from '@king/protocol'
 import { table, TAU } from './mould'
 import { Shade } from './Pieces'
@@ -140,12 +141,11 @@ export function Rig({
     rig.current!.visible = t >= 0.11 && t < 0.83
     rig.current!.position.set(-42 * lift, 0.6 + 222 * lift, -35 * lift)
     shade.current!.scale.setScalar(1 - lift)
-    plunger.current!.position.y =
-      bodyHeight - bandHeight * (3 - bands[strike.outcome]) * MathUtils.smoothstep(t, 0.33, 0.5)
+    plunger.current!.position.y = bodyHeight - bandHeight * (3 - plungerHeight(t, strike.outcome))
 
     // Ballistic droplets and spreading dust use the same clock as the
     // plunger, so a slow or rejoining screen can jump directly to its frame.
-    const burst = (t - 0.5) / (dry ? 0.29 : 0.25)
+    const burst = (t - strikePoint) / (dry ? 0.29 : 0.25)
     const particles = spray.current!
     particles.visible = burst > 0 && burst < 1
     if (haze.current) haze.current.visible = particles.visible

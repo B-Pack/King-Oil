@@ -944,14 +944,6 @@ a svg {
   box-shadow: inset 3px 0 var(--red);
   padding-left: 8px;
 }
-.ko-playlist p {
-  font-size: 0.85em;
-  line-height: 1.45;
-  margin-bottom: 12px;
-}
-.ko-playlist [role='alert'] {
-  color: #9a2f1b;
-}
 .ko-playlist button {
   min-height: 40px;
   padding: 0 10px;
@@ -960,31 +952,11 @@ a svg {
   background: var(--green);
   color: var(--paper);
 }
-.ko-playlist .ko-actions {
-  display: grid;
-  gap: 6px;
+
+.ko-playlist details > small {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
 }
-.ko-playlist .ko-actions button:last-child {
-  background: none;
-  color: var(--red);
-  border: 1px solid var(--rule);
-}
-.ko-playlist form {
-  flex: 0 0 100%;
-  min-width: 0;
-}
-.ko-playlist form label {
-  display: block;
-  margin: 0 0 10px;
-}
-.ko-playlist form input {
-  display: block;
-  width: 100%;
-  min-height: 42px;
-  padding: 8px;
-  font-size: 16px;
-  margin-top: 5px;
-  border: 1px solid var(--rule);
-  background: #fffbee;
-  border-radius: 6px;
+.ko-playlist button svg {
+  vertical-align: middle;
 }

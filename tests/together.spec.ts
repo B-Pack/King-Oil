@@ -418,7 +418,7 @@ test('device volume persists from the lobby and controls the live soundtrack ind
   }
 })
 
-test('the local Western playlist credits each source, loops and restores the built-in music', async ({
+test('the Western playlist credits each artist, loops and carries from the main menu into play', async ({
   browser,
 }, info) => {
   const game = await serve(info.outputPath('playlist.sqlite'))
@@ -426,20 +426,8 @@ test('the local Western playlist credits each source, loops and restores the bui
   const settings = phone.getByLabel('Settings', { exact: true }).first()
   const list = phone.locator('.ko-playlist')
   const ids = [618214, 636460, 350098, 314736, 149423]
-  // 30 seconds of silence. End each track with a seek to test real media events.
-  const buffer = Buffer.alloc(44 + 8000 * 30, 128)
-  buffer.write('RIFF')
-  buffer.writeUInt32LE(buffer.length - 8, 4)
-  buffer.write('WAVEfmt ', 8)
-  buffer.writeUInt32LE(16, 16)
-  buffer.writeUInt16LE(1, 20)
-  buffer.writeUInt16LE(1, 22)
-  buffer.writeUInt32LE(8000, 24)
-  buffer.writeUInt32LE(8000, 28)
-  buffer.writeUInt16LE(1, 32)
-  buffer.writeUInt16LE(8, 34)
-  buffer.write('data', 36)
-  buffer.writeUInt32LE(buffer.length - 44, 40)
+  const artists = ['The_Mountain', 'Monume', 'TuneTank', 'VinceMcGill', 'Roybushband']
+  const starts = [0, 128.7, 256.4, 411.4, 524.7]
   const requests: string[] = []
   phone.on('request', (req) => {
     if (req.url().includes('pixabay.com')) requests.push(req.url())
@@ -464,54 +452,47 @@ test('the local Western playlist credits each source, loops and restores the bui
     await capture(phone, 'settings')
     await list.locator('summary').tap()
     await expect(list.locator('li a')).toHaveCount(5)
-    await list.locator('summary').evaluate((node) => node.scrollIntoView({ block: 'start' }))
+
+    await list.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await capture(phone, 'music')
-    for (const id of ids) {
-      const row = list.locator('li').filter({ hasText: String(id) })
+    const player = phone.locator('#test-player')
+    const current = list.locator('.ko-playing')
+    await expect
+      .poll(() =>
+        player.evaluate(
+          (e: HTMLMediaElement) =>
+            e.loop && !e.paused && e.currentTime > 0 && Math.abs(e.duration - 644) < 0.1,
+        ),
+      )
+      .toBe(true)
+    for (const [i, id] of ids.entries()) {
+      const row = list.locator('li').nth(i)
+      await expect(row).toContainText(artists[i])
       await expect(row.locator('a')).toHaveAttribute(
         'href',
         new RegExp('^https://pixabay.com/music/.*-' + id + '/$'),
       )
-      await row.getByRole('button', { name: 'Add ' + id }).tap()
-      await row.getByLabel('Artist').fill('Test artist ' + id)
-      const file = row.locator('input[type=file]')
-      if (id === ids[0]) {
-        await file.setInputFiles({
-          name: 'invalid.mp3',
-          mimeType: 'audio/mpeg',
-          buffer: Buffer.from('invalid'),
-        })
-        await row.getByText('Save track').tap()
-        await expect(list.getByRole('alert')).toContainText('could not play')
-      }
-      await file.setInputFiles({ name: 'silent.wav', mimeType: 'audio/wav', buffer })
-      await row.getByText('Save track').tap()
-      await expect(row.getByRole('button', { name: 'Remove ' + id })).toBeEnabled()
+      await expect(current).toContainText(artists[i])
+      await player.evaluate(
+        (e: HTMLMediaElement, boundary) => {
+          e.currentTime = boundary - 0.3
+        },
+        starts[i + 1] ?? 644,
+      )
     }
-    await phone.reload()
+    await expect(current).toContainText(artists[0])
+    await current.getByLabel('Next track').tap()
+    await expect(current).toContainText(artists[1])
+    await list.locator('li').nth(3).getByRole('button').tap()
+    await expect(current).toContainText(artists[3])
+    await phone.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).tap()
     await phone.getByTestId('play-solo').tap()
     await phone.getByTestId('start-solo').tap()
     await settings.tap()
-    const player = phone.locator('#test-player')
-    const current = list.locator('.ko-playing')
-    for (const id of ids) {
-      await expect(current).toContainText('Test artist ' + id)
-      await expect
-        .poll(() =>
-          player.evaluate((e: HTMLMediaElement) => !e.paused && e.duration === 30 && e.currentTime > 0),
-        )
-        .toBe(true)
-      await player.evaluate((e: HTMLMediaElement) => {
-        e.currentTime = e.duration - 0.12
-      })
-    }
-    await expect(current).toContainText('Test artist ' + ids[0])
-    await current.getByLabel('Next track').tap()
-    await expect(current).toContainText('Test artist ' + ids[1])
-    await list.locator('summary').tap()
-    for (const id of ids) await list.getByRole('button', { name: 'Remove ' + id }).tap()
-    await expect(current).toContainText('Alex McCulloch')
-    await expect(player).toHaveAttribute('src', /oilfield-radio/)
+    await expect(current).toContainText(artists[3])
+    await expect
+      .poll(() => player.evaluate((e: HTMLMediaElement) => !e.paused && e.currentTime > 411.4))
+      .toBe(true)
     expect(requests).toEqual([])
   } finally {
     await phone.close()

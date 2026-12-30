@@ -124,19 +124,25 @@ Ownership for recovery is unique per seat and per account in a room. An authenti
 
 ## Animation sound
 
-The web app decodes one small MP3 containing 14 original, isolated effects on the first browser gesture. The cue table maps committed reveals and public activity to offsets. Web Audio schedules events against the estimated server clock, including the drill midpoint at either speed. New snapshots of the same reveal do not retrigger it. Clients cancel sounds on mute, pause, a hidden tab or fast-forward. Reduced motion avoids long lead-ins. Audio availability never determines game progress.
+The web app decodes a small MP3 on the first browser gesture. The cue table maps committed reveals and public activity to offsets. The original cues retain their positions. For dry holes v0.9.2 uses a 1.65 s excerpt from the supplied **Slips Air Release V1** by Freesound_Community (Pixabay 107120) at offset 16 s. New snapshots of the same reveal do not retrigger it. Clients cancel sounds on mute, pause, a hidden tab or fast-forward. Reduced motion avoids long lead-ins. Audio availability never determines game progress.
+
+The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
 ## Background music
 
-In v0.9.2 the five Pixabay entries in `apps/web/src/soundtrack.ts` are source links. The numeric IDs distinguish identical titles. The release includes no Pixabay audio. **Settings → Audio** accepts a player’s own MP3 or WAV and artist credit per entry. A local media probe checks playback before storing the recording and credit in IndexedDB (`king-oil:soundtrack`). The store belongs to the browser profile on this origin and does not sync across devices. A shared TV retains added files until someone removes them or clears site data.
+The v0.9.2 soundtrack combines five owner-supplied MP3s with level matching (approximately −18 LUFS per track) and short edge fades in one 10:44 stereo stream. The browser loops it natively. The offsets in `apps/web/src/soundtrack.ts` map the media clock to the credit and act as seek targets. Keep them aligned with the mix when changing songs. Source links only open at the player’s request. Credits use the supplied file names.
 
-The mixer plays the saved subset in catalogue order. A single recording repeats natively. With multiple tracks the media element’s ended event advances to the next song and wraps at the end. Changing recordings revokes the previous object URL. Empty or unavailable storage leaves the bundled soundtrack available. Source pages open only on request.
+| Start (seconds) | Song | Artist |
+| ---: | --- | --- |
+| 0 | [Dark Western](https://pixabay.com/music/modern-country-dark-western-618214/) | The_Mountain |
+| 128.7 | [American Western Country](https://pixabay.com/music/usa-american-western-country-636460/) | Monume |
+| 256.4 | [American Western Country](https://pixabay.com/music/folk-american-western-country-350098/) | TuneTank |
+| 411.4 | [Western Upbeat](https://pixabay.com/music/acoustic-group-western-upbeat-314736/) | VinceMcGill |
+| 524.7 | [Dark Western](https://pixabay.com/music/modern-country-dark-western-149423/) | Roybushband |
 
-From v0.9.1 the player’s music gain feeds a second gain node. Audible drill, strike, dry cap, bid, gavel and bell cues temporarily lower this node to 45%. The Web Audio clock schedules recovery after the last overlapping cue. Stopping a cue or turning off effects cancels the pending fade. Neither slider nor the playback position changes.
+Effects default to 100%. Music defaults to 20% on the main menu, host, solo and pass & play, and to 0% on companions and secondary Watch displays. A saved slider setting overrides the corresponding default on this browser. The first eligible gesture starts playback. Menu, lobby and game share one media element. Master mute, a hidden tab, a lost game connection or pause suspends playback. The service worker skips the soundtrack during installation. Enabled players stream it from the game origin. Audio is optional when offline.
 
-The local mixer sends scheduled cues and one looping media element through independent Web Audio gain nodes. Effects default to 100% of the original cue levels. Music defaults to 20% at the host display, in solo and in pass & play. Companion seats and secondary Watch displays default to 0%. An explicit slider setting overrides the corresponding default on this browser. Master mute preserves both levels. Muting, hiding the tab, disconnecting, pausing or leaving stops playback. The next eligible gesture can resume a blocked player. No audio state is sent to the server.
-
-[**Richer**](https://opengameart.org/content/richer) and [**Country**](https://opengameart.org/content/country) by Alex McCulloch (Pro Sensory) are available on OpenGameArt under the [CC0 1.0 public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/). The 5:20 local MP3 joins both recordings in that order, with a 4 dB cut and short fades. The service worker skips the soundtrack during installation. Enabled players stream it from the game origin. Audio is optional when offline.
+The mixer routes music and effects through independent Web Audio gains. A second music gain temporarily reduces the music to 45% of the selected level for drilling, oil, air release, auction and bell cues. Recovery follows the last overlapping cue. Cancelling effects cancels the fade. No audio preferences are sent to the server.
 
 ## Account services
 

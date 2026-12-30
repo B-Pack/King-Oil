@@ -3,10 +3,10 @@ import { Settlement } from '../Settlement'
 import { RegionNotice } from '../RegionNotice'
 import { regionalDraw } from '@king/config'
 import { technology } from './planning'
+import { plungerHeight } from '../plunger'
 import { useState, useEffect, useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, Flame, X } from 'lucide-react'
 import {
-  bands,
   capacity,
   drillPrice,
   landAvailable,
@@ -601,10 +601,22 @@ export function Fire({ room, me, act, disabled, preview }: Table) {
 
 export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { strike: Strike }) {
   const driller = player(room, strike.seatId)
-  const revealAt = strike.at + duration / 2
+  const revealAt = strike.at + duration * 0.66
   const [revealed, setRevealed] = useState(() => now() >= revealAt)
   const button = useRef<HTMLButtonElement>(null)
-  const [delay] = useState(() => Math.min(0, strike.at - now()))
+  const gauge = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (revealed || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let frame: number
+    const update = () => {
+      if (!gauge.current) return
+      const height = plungerHeight((now() - strike.at) / duration, strike.outcome)
+      gauge.current.style.transform = 'translateY(' + (3 - height) * 26 + 'px)'
+      frame = requestAnimationFrame(update)
+    }
+    update()
+    return () => cancelAnimationFrame(frame)
+  }, [strike.at, strike.outcome, duration, now, revealed])
   useEffect(() => {
     const timer = setTimeout(() => setRevealed(true), Math.max(0, revealAt - now()))
     return () => clearTimeout(timer)
@@ -625,14 +637,8 @@ export function Reveal({ strike, room, duration, now, skip }: ScreenProps & { st
           {revealed ? (
             <Result room={room} strike={strike} />
           ) : (
-            <div className="ph-gauge" aria-label="Lowering the plunger">
-              <i
-                style={{
-                  animationDuration: duration / 2 + 'ms',
-                  animationDelay: delay + 'ms',
-                  transform: 'translateY(' + (3 - bands[strike.outcome]) * 26 + 'px)',
-                }}
-              />
+            <div className="ph-gauge" aria-label="Drilling depth">
+              <i ref={gauge} />
             </div>
           )}
         </div>

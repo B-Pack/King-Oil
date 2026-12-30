@@ -79,134 +79,45 @@ function TrackLink({ track }: { track: Track }) {
 }
 
 function Playlist({ soundtrack }: { soundtrack: Soundtrack }) {
-  const { current, playlist, next, select, change, busy, error } = soundtrack
-  const [adding, open] = useState<number>()
+  const { current, next, select } = soundtrack
   return (
     <div className="ko-playlist">
       <div className="ko-playing">
         <ListMusic size={21} aria-hidden />
-        {current ? (
-          <>
-            <div>
-              <TrackLink track={current} />
-              <small>
-                {current.artist} · {current.id}
-              </small>
-            </div>
-            {playlist.length > 1 && (
-              <button type="button" onClick={next} aria-label="Next track">
-                <SkipForward size={18} />
-              </button>
-            )}
-          </>
-        ) : (
-          <div>
-            <a href="https://opengameart.org/content/richer" target="_blank" rel="noopener noreferrer">
-              Richer
-            </a>{' '}
-            &amp;{' '}
-            <a href="https://opengameart.org/content/country" target="_blank" rel="noopener noreferrer">
-              Country
-            </a>
-            <small>Alex McCulloch · CC0</small>
-          </div>
-        )}
+        <div aria-live="polite">
+          <TrackLink track={current} />
+          <small>
+            {current.artist} · {catalogue.indexOf(current) + 1} of {catalogue.length}
+          </small>
+        </div>
+        <button type="button" onClick={next} aria-label="Next track">
+          <SkipForward size={18} />
+        </button>
       </div>
       <details>
         <summary>
-          Western playlist{' '}
-          <span>
-            {playlist.length} / {catalogue.length}
-          </span>
+          Western playlist <span>On repeat</span>
         </summary>
-        <p>
-          Add your MP3 or WAV copies to replace the built-in music. Added songs loop in the order below and
-          stay on this device.
-        </p>
         <ol>
-          {catalogue.map((track) => {
-            const saved = playlist.find((row) => row.id === track.id)
-            const artist = saved?.artist || track.artist
-            return (
-              <li key={track.id} aria-current={current?.id === track.id ? 'true' : undefined}>
-                <div>
-                  <TrackLink track={track} />
-                  <small>
-                    {artist && artist + ' · '}
-                    {track.category} · {track.id}
-                  </small>
-                </div>
-                {saved ? (
-                  <div className="ko-actions">
-                    {current?.id !== track.id && (
-                      <button
-                        type="button"
-                        aria-label={'Select ' + track.id}
-                        onClick={() => select(track.id)}
-                      >
-                        Select
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={'Remove ' + track.id}
-                      onClick={() => void change(track.id)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-expanded={adding === track.id}
-                    aria-label={(adding === track.id ? 'Cancel ' : 'Add ') + track.id}
-                    onClick={() => {
-                      soundtrack.clearError()
-                      open(adding === track.id ? undefined : track.id)
-                    }}
-                  >
-                    {adding === track.id ? 'Cancel' : 'Add'}
-                  </button>
-                )}
-                {adding === track.id && !saved && (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault()
-                      const data = new FormData(e.currentTarget)
-                      const file = data.get('file')
-                      const artist = String(data.get('artist') ?? '').trim()
-                      if (file instanceof File && artist && (await change(track.id, file, artist)))
-                        open(undefined)
-                    }}
-                  >
-                    <label>
-                      Artist
-                      <input
-                        name="artist"
-                        defaultValue={track.artist}
-                        placeholder="Artist on Pixabay"
-                        maxLength={80}
-                        required
-                        pattern=".*\S.*"
-                      />
-                    </label>
-                    <label>
-                      Audio file · up to 32 MB
-                      <input name="file" type="file" required accept=".mp3,.wav" />
-                    </label>
-                    {error && <p role="alert">{error}</p>}
-                    <button disabled={busy} type="submit">
-                      Save track
-                    </button>
-                  </form>
-                )}
-              </li>
-            )
-          })}
+          {catalogue.map((track) => (
+            <li key={track.id} aria-current={current === track ? 'true' : undefined}>
+              <div>
+                <TrackLink track={track} />
+                <small>{track.artist}</small>
+              </div>
+              {current !== track && (
+                <button
+                  type="button"
+                  aria-label={'Select ' + track.title + ' by ' + track.artist}
+                  onClick={() => select(track)}
+                >
+                  Select
+                </button>
+              )}
+            </li>
+          ))}
         </ol>
-        {!adding && error && <p role="alert">{error}</p>}
+        <small>Dry well sound · Slips Air Release V1 by Freesound_Community</small>
       </details>
     </div>
   )

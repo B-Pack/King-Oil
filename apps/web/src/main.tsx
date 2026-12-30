@@ -43,7 +43,6 @@ import { Inspect, GamePanel, Title } from './Panel'
 import Account, { accountToken, post } from './account'
 import { useSocialNotice } from './account/Social'
 import { OfferPreference } from './OfferPreference'
-import { useSoundtrack } from './soundtrack'
 import { AudioSettings, useLevels } from './AudioSettings'
 import { useEffects } from './useEffects'
 import { WatchEntry } from './Watch'
@@ -203,8 +202,14 @@ function App() {
   const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
   const duration = prefs.fast || fastBot ? drillDuration.fast : drillDuration.normal
   const mix = useLevels(!!room && !room.solo && !room.passPlay && !!(room.viewer || seatId))
-  const soundtrack = useSoundtrack()
-  useEffects(room, prefs.muted || !connected, prefs.reduced, duration, skipped, mix.levels, soundtrack)
+  const soundtrack = useEffects(
+    room,
+    prefs.muted || (!!room && !connected),
+    prefs.reduced,
+    duration,
+    skipped,
+    mix.levels,
+  )
   const animation =
     !room?.skipping && last && last.at !== skipped && !prefs.reduced && now() < last.at + duration
       ? last

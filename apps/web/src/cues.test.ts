@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Snapshot, Hold } from '@king/protocol'
+import { plungerHeight, strikePoint } from './plunger'
 import { cues, newTrade } from './cues'
 
 const game = (kind: Hold['kind']) =>
@@ -24,9 +25,11 @@ it('covers all the shared reveals, with no sound when paused or skipping', () =>
     expect(cues({ ...state, skipping: true }, 5000, false)).toEqual([])
   }
 })
-it('aligns the effect with the drill midpoint and never sounds a dry cap for a strike', () => {
+it('aligns the effect with the drill midpoint and never sounds the dry air release for a strike', () => {
   const state = game('drill')
-  expect(cues(state, 5000, false)[1]).toMatchObject({ clip: 'cap', delay: 2.5 })
+  expect(cues(state, 5000, false)[1]).toMatchObject({ clip: 'air', delay: 2.5 })
+  expect(cues(state, 1800, false)[1]).toMatchObject({ clip: 'air', delay: 0.9 })
+  expect(cues(state, 5000, true)).toEqual([{ clip: 'air', delay: 0, rate: 1 }])
   state.strikes[0].outcome = 'deep'
   expect(cues(state, 1800, false)[1]).toMatchObject({ clip: 'oil', delay: 0.9 })
   expect(cues(state, 5000, true).map((c) => c.clip)).toEqual(['oil'])
@@ -43,4 +46,19 @@ it('announces new offers and counters, without replaying the jingle on reconnect
   expect(newTrade(room, offered)).toBe(false)
   expect(cues(offered, 5000, true).map((s) => s.clip)).toEqual(['trade', 'bell'])
   expect(cues({ ...offered, paused: true }, 5000, true)).toEqual([])
+})
+
+it.each([
+  ['shallow', 3],
+  ['medium', 2],
+  ['deep', 1],
+  ['dry', 0],
+] as const)('drops completely before revealing %s', (outcome, count) => {
+  expect(plungerHeight(0.33, outcome)).toBe(3)
+  expect(plungerHeight(0.395, outcome)).toBeCloseTo(1.5)
+  expect(plungerHeight(0.46, outcome)).toBe(0)
+  expect(plungerHeight(strikePoint, outcome)).toBe(0)
+  expect(plungerHeight(strikePoint + 0.0475, outcome)).toBeCloseTo(count * 0.875)
+  expect(plungerHeight(0.6, outcome)).toBe(count)
+  expect(plungerHeight(0.75, outcome)).toBe(count)
 })
