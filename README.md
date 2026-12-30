@@ -1,6 +1,10 @@
-# King Oil · v0.9.1 local review
+# King Oil · v0.9.2 local review
 
-In **Settings**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Music briefly softens for drilling, auction and bell sounds. Odd-shaped fields have [scattered wells and larger tap targets](docs/EXPANDED_BOARD.md#scattered-wells-in-v091).
+Under **Settings → Audio → Western playlist**, each of the five song titles opens its Pixabay page. Match the track number, choose **Add**, confirm the artist, select your MP3 or WAV (up to 32 MB) and choose **Save track**. The game cycles through the saved songs in list order. Use **Next track** to skip or **Select** to jump to a song. Remove them all to return to the built-in music. These files stay in this browser, separate from your account and game saves. Clearing site data removes them.
+
+Use **Gameplay** for vibration and drilling speed, **Display & accessibility** for readability, motion and graphics, and **About King Oil** for versions and installation.
+
+In **Settings → Audio**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Music briefly softens for drilling, auction and bell sounds. Odd-shaped fields have [scattered wells and larger tap targets](docs/EXPANDED_BOARD.md#scattered-wells-in-v091).
 
 Sign in for [three solo saves](docs/ACCOUNTS.md#solo-saves). **Settings → Save & exit** pauses your game. Resume or close it in **Account & history → Games**. At untimed multiplayer tables the first person to join is the admin. To move past a stalled turn, choose **Admin** or **Settings**, check the player’s name and confirm the skip.
 

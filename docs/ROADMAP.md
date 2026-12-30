@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.2 groups settings, orders experimental options and adds a device-local Western playlist. Before distributing the requested recordings, obtain the audio files and confirm credits and redistribution terms. Review the mix on a shared TV.
+
 v0.9.1 scatters sites throughout odd-shaped parcels, enlarges well targets and reduces music during important cues. Next, evaluate touch accuracy and the automatic fade on physical phones and TV speakers at a shared table.
 
 v0.9.0 widens well spacing on rectangular and odd-shaped expansion boards and adds local volume controls and background music. Review touch accuracy on dense plots and check the mix during drilling and auctions on real phones and shared TVs.
