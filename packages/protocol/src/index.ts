@@ -250,7 +250,11 @@ export const signalKinds = [
 ] as const
 export type SignalIntent = { kind: (typeof signalKinds)[number]; plot?: number }
 export type TeamSignal = SignalIntent & { from: string; round: number }
+export const soloSaveLimit = 3
+export type SoloSave = 'saved' | 'full' | 'unlinked'
 export interface Snapshot {
+  adminId?: string
+  canSkipTurn?: boolean
   teamSignals?: TeamSignal[]
   /** Only the acting computer receives its eligible recipients. */
   computerContacts?: string[]
@@ -334,6 +338,7 @@ export type Action =
   | { type: 'takeSeat' }
   | { type: 'payFine' }
   | { type: 'skipBots' }
+  | { type: 'skipTurn'; seatId: string }
   | { type: 'configure'; setup: GameSetup; publicCash: boolean }
   | { type: 'options'; drilling: Difficulty; inactivity: boolean }
   | { type: 'addBot'; difficulty: Difficulty; personality?: Personality }
@@ -388,7 +393,7 @@ export type Access =
 export type Preview = { plot: number; siteId?: string } | null
 export type Reply =
   | { ok: false; error: string; revision?: number }
-  | { ok: true; revision: number; token?: string; seatId?: string; snapshot?: Snapshot }
+  | { ok: true; revision: number; token?: string; seatId?: string; snapshot?: Snapshot; soloSave?: SoloSave }
 export type Ack = (reply: Reply) => void
 export type RematchPass = Extract<Access, { type: 'rematch' }>
 export type RematchStatus = { open: boolean; remainingMs: number }
@@ -398,6 +403,7 @@ export interface ClientEvents {
   access: (request: Access, ack: Ack) => void
   signal: (code: string, round: number, intent: SignalIntent | null, ack: Ack) => void
   muteOffers: (code: string, muted: boolean, ack: Ack) => void
+  closeSoloSave: (code: string, seatId: string, ack: Ack) => void
   endSolo: (code: string, ack: Ack) => void
   command: (command: Command, ack: Ack) => void
   preview: (target: Preview) => void

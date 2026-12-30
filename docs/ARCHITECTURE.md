@@ -1,5 +1,11 @@
 # Local architecture
 
+## v0.8.5 solo saves and multiplayer admin
+
+The SQLite view `active_solo_saves` derives current saves from unfinished solo rooms and their authenticated seat owners. This preserves pre-upgrade saves without copying room data. The sweep, room load, resume probe and account listing retain these rooms beyond seven days. The three-slot check runs when ownership is inserted, inside the same immediate transaction as game creation or rematch. A full account rolls back a new start. A guest reclaim can continue without adding a save. Completed rooms leave the view immediately. Account closure checks a fresh login, room and original seat ID together before deleting the room, then cancels scheduled work and disconnects controllers. Account ownership stays separate from participation history.
+
+The first human in join order is the admin even if a computer joined first or another player won the opening draw. A seat transfer keeps that role. The game engine evaluates skip eligibility for both the player projection and command. The request names the expected active seat and carries the usual revision and receipt ID. Only another human’s untimed turn can be skipped. Solo, shared devices, paused games, auctions, simultaneous planning, inactivity forfeits and fixed turn clocks are excluded. The admin retains the role after elimination. Skipping ends the remaining turn through the normal forfeit path. It settles committed drilling, invoices, required fines and fire losses without an inactivity fine. An unpaid bill can trigger bankruptcy. Pending trades lapse and no optional purchase or new drill is chosen. The activity feed names both parties.
+
 ## v0.8.4 return from home
 
 On the first finished broadcast per authenticated shared controller session, the server sends a random 256-bit rematch pass privately. SQLite stores its digest with the source controller and credential digest. Expiry is enforced on use and the room sweep deletes expired rows. Source credential removal cascades. No pass enters snapshots, account history, watch links or the command log. Solo and shared-device restarts still use the live results screen.

@@ -124,7 +124,7 @@ function useMediaQuery(query: string) {
 }
 
 function App() {
-  const { room, seatId, connected, error, target } = useSession()
+  const { room, seatId, connected, error, target, busy, soloSave } = useSession()
   const readability = useReadability(seatId)
   const viewScope = room
     ? ['king-oil:view', room.code, seatId ?? 'tv', room.plotCount ?? 18, room.terrain ?? 'flat'].join(':')
@@ -274,6 +274,8 @@ function App() {
       setModal('rules')
     },
   }
+  const skipTarget = room?.canSkipTurn && room.seats.find((s) => s.id === room.active)
+  const savingSolo = room?.solo && room.phase !== 'finished' && soloSave === 'saved'
   const player = !!room && !!seatId
   const autoBoard = !!(room?.solo || room?.passPlay) && !onePane
   const onBoard = player && (!!review || boardOpen || autoBoard)
@@ -429,7 +431,12 @@ function App() {
                   ) : sharing ? (
                     <SharedTable />
                   ) : configuring ? (
-                    <PlayerSetup extended={extended} mode="solo" publicCash={prefs.publicCash} />
+                    <PlayerSetup
+                      account={() => setModal('account')}
+                      extended={extended}
+                      mode="solo"
+                      publicCash={prefs.publicCash}
+                    />
                   ) : (
                     <Title
                       extended={extended}
@@ -527,6 +534,60 @@ function App() {
             <Guide initial={section} room={room} close={() => setModal(null)} />
           ) : (
             <>
+              {skipTarget && (
+                <section className="save-panel" data-testid="admin-controls">
+                  <strong>Table admin · No turn timer</strong>
+                  <p>
+                    Skip the rest of {skipTarget.name}’s turn if play is stuck. No inactivity fine applies.
+                  </p>
+                  <button
+                    className="cta outline"
+                    data-testid="skip-turn"
+                    disabled={!connected || busy}
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          'Skip the rest of ' +
+                            skipTarget.name +
+                            '’s turn? Pending trades will be cancelled. Required bills and fire losses still apply and unpaid bills can cause bankruptcy.',
+                        )
+                      )
+                        return
+                      if (await send({ type: 'skipTurn', seatId: skipTarget.id })) setModal(null)
+                    }}
+                  >
+                    Skip {skipTarget.name}’s turn
+                  </button>
+                </section>
+              )}
+              {room?.solo && room.phase !== 'finished' && (
+                <section className="save-panel">
+                  <strong>{savingSolo ? 'Saved to your account' : 'Solo game'}</strong>
+                  <p>
+                    {savingSolo
+                      ? 'Resume from Account & history on any device.'
+                      : soloSave === 'full'
+                        ? 'No free slots. This game is still a guest game.'
+                        : soloSave === 'unlinked'
+                          ? 'This game is not linked to this account.'
+                          : 'Sign in to save this game to your account if a slot is free.'}
+                  </p>
+                  {savingSolo && (
+                    <button
+                      className="cta outline"
+                      data-testid="save-exit"
+                      disabled={busy || !connected}
+                      onClick={async () => {
+                        if (!room.paused && !(await send({ type: 'pause', paused: true }))) return
+                        setModal(null)
+                        leave()
+                      }}
+                    >
+                      Save &amp; exit
+                    </button>
+                  )}
+                </section>
+              )}
               {(
                 Object.entries({
                   muted: 'Mute sound',
@@ -572,7 +633,7 @@ function App() {
                 <BookOpen size={18} />
                 Rulebook
               </button>
-              {room && (
+              {room && (!savingSolo || !connected) && (
                 <button
                   className="plain"
                   onClick={() => {

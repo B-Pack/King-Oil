@@ -107,6 +107,7 @@ export function recordActivity(
   } else {
     const id =
       bankrupt?.id ??
+      (move.type === 'skipTurn' ? move.seatId : undefined) ??
       (newHold ? game.active : undefined) ??
       acting?.id ??
       input.auction?.bidder ??

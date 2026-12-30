@@ -1243,3 +1243,17 @@ it.each([2, 12])('retains a full circuit or five previous turns for %i seats thr
   expect(f.game.activity![0].turn).toBe(2)
   expect(markers()).toHaveLength(windowSize + 1)
 })
+
+it('allows a timed solo save to suspend and restore the active turn budget', () => {
+  const f = table(2, { turnSeconds: 45 })
+  f.game.solo = true
+  f.game.seats[1].bot = 'easy'
+  f.start()
+  f.ack()
+  const due = f.game.idleDeadline!
+  f.act({ type: 'pause', paused: true })
+  const left = due - f.ctx.at
+  f.ctx.at += 10 * 86400000
+  f.act({ type: 'pause', paused: false })
+  expect(f.game.idleDeadline).toBe(f.ctx.at + left)
+})

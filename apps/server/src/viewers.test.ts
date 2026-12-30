@@ -668,3 +668,62 @@ it('rematches pass-and-play without multiplying credentials or copying hidden st
   await start()
   expect((await enter(request)).token).toBe(next.token)
 })
+
+it('retains three solo saves independently and releases slots only on closure or completion', async () => {
+  const login = await signIn('save@example.org')
+  const other = await signIn('other@example.org')
+  const request: Access = { type: 'solo', colour: 'red', name: 'Field', bots: ['easy'], publicCash: false }
+  const saves = async (token: string) => (await account('games', {}, token)).games
+  const a = await enter(request, login)
+  const b = await enter(request, login)
+  const c = await enter(request, login)
+  const { code } = a.initial
+  const extra = await connect(login).emitWithAck('access', request)
+  expect(extra).toMatchObject({ ok: false, error: expect.stringContaining('3 solo saves') })
+  expect(db.prepare('SELECT code FROM rooms').all()).toHaveLength(3)
+  expect(await saves(other)).toEqual([])
+  expect((await connect(other).emitWithAck('closeSoloSave', code, a.seat!)).ok).toBe(false)
+  expect((await connect(login).emitWithAck('closeSoloSave', code, b.seat!)).ok).toBe(false)
+  const guest = await enter(request)
+  const guestResume = { type: 'resume', code: guest.initial.code, token: guest.token! } as const
+  expect(await connect(login).emitWithAck('access', guestResume)).toMatchObject({
+    ok: true,
+    soloSave: 'full',
+  })
+  expect(await saves(login)).toHaveLength(3)
+  await stop()
+  await start()
+  db.prepare('UPDATE rooms SET touched=0').run()
+  await stop()
+  await start()
+  expect(db.prepare('SELECT code FROM rooms').all()).toHaveLength(3)
+  expect(await saves(login)).toHaveLength(3)
+  expect(await connect().emitWithAck('resumable', { type: 'resume', code, token: a.token! })).toBe(true)
+  const moved = await enter({ type: 'recover', code }, login)
+  expect(moved.seat).toBe(a.seat)
+  const ended = vi.fn()
+  moved.socket.on('soloEnded', ended)
+  expect((await connect(login).emitWithAck('closeSoloSave', code, a.seat!)).ok).toBe(true)
+  await moved.socket.emitWithAck('clock')
+  expect(ended).toHaveBeenCalledWith(code)
+  expect((await connect(login).emitWithAck('access', { type: 'recover', code })).ok).toBe(false)
+  expect((await account('history', {}, login)).games).toHaveLength(0)
+  const replacement = await enter(request, login)
+  expect(await saves(login)).toHaveLength(3)
+  const finish = db.prepare(
+    "UPDATE rooms SET touched=?,snapshot=json_set(snapshot,'$.phase','finished','$.hold',NULL,'$.report',json(?)) WHERE code=?",
+  )
+  finish.run(Date.now(), JSON.stringify({ places: {}, history: [], winners: [] }), b.initial.code)
+  expect(await saves(login)).toHaveLength(2)
+  await enter(request, login)
+  const again = { type: 'rematch', code: b.initial.code, token: b.token! } as const
+  expect(await connect(login).emitWithAck('access', again)).toMatchObject({
+    ok: false,
+    error: expect.stringContaining('3 solo saves'),
+  })
+  expect(db.prepare('SELECT * FROM rematches').all()).toHaveLength(0)
+  expect((await replacement.socket.emitWithAck('endSolo', replacement.initial.code)).ok).toBe(true)
+  expect((await enter(again, login)).initial.solo).toBe(true)
+  expect(await saves(login)).toHaveLength(3)
+  expect((await saves(login)).some((row: { code: string }) => row.code === c.initial.code)).toBe(true)
+}, 15000)

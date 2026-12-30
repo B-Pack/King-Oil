@@ -191,11 +191,33 @@ function resolveFireLosses(game: Game, p: Player) {
   }
 }
 
-// A hold records the result of an already committed action. Only the active
-// player can release it, except for an explicitly enabled inactivity timeout.
+// Join order is stable across the random opening draw, transfers and bankruptcy.
+export function tableAdmin(game: Game) {
+  if (!game.solo && !game.passPlay) return game.seats.find((s) => !s.bot)?.id
+}
+
+export function canSkipTurn(game: Game, actor: string) {
+  return (
+    tableAdmin(game) === actor &&
+    actor !== game.active &&
+    !game.config?.turnSeconds &&
+    !game.inactivity &&
+    game.idleDeadline === undefined &&
+    !game.paused &&
+    !game.planUntil &&
+    !game.auction &&
+    game.phase !== 'lobby' &&
+    game.phase !== 'finished' &&
+    game.seats.some((s) => s.id === game.active && !s.bot && !s.eliminated)
+  )
+}
+
+// Only the active player can confirm a reveal. Forfeits settle a whole
+// turn instead and cannot choose any optional action for that player.
 export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   // Histories, activity rows, setup, cards and pipes are immutable. Copy
   // strike records only for actions that may permanently cap a well.
+  const forfeiting = move.type === 'timeout' || move.type === 'skipTurn'
   const { history, activity, config, deck, strikes, pipes, ...mutable } = input
   const game: Game = {
     ...structuredClone(mutable),
@@ -204,13 +226,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     config,
     deck,
     pipes: pipes.slice(),
-    strikes:
-      move.type === 'fire' || move.type === 'timeout' ? strikes.map((s) => ({ ...s })) : strikes.slice(),
+    strikes: move.type === 'fire' || forfeiting ? strikes.map((s) => ({ ...s })) : strikes.slice(),
   }
   const { seats, phase, auction, hold } = game
   const entries: Posting[] = []
   const pay = (from: string, charge: Debt) => {
-    const turn = move.type === 'timeout' && game.turn === input.turn ? input.turn : undefined
+    const turn = forfeiting && game.turn === input.turn ? input.turn : undefined
     post(game, entries, from, charge, turn)
   }
   const say = (message: string) => game.events.push(message)
@@ -504,7 +525,7 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
     game.queue = []
     game.remaining = 0
     game.card = null
-    say(p.name + ' ' + (move.type === 'timeout' ? 'went bankrupt.' : 'declared bankruptcy.'))
+    say(p.name + ' ' + (forfeiting ? 'went bankrupt.' : 'declared bankruptcy.'))
     const teams = rosterTeams(seats, game.config?.teamSize)
     if (
       seats.filter((s) => !s.eliminated).length === 1 ||
@@ -526,10 +547,15 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
       game.hold = null
       return finish(game, 'bank')
     }
-    const penalty = !game.config?.turnSeconds
-    say(
-      p.name + (penalty ? ' forfeited the turn after five minutes of inactivity.' : ' ran out of turn time.'),
-    )
+    const penalty = move.type === 'timeout' && !game.config?.turnSeconds
+    if (move.type === 'skipTurn') {
+      const admin = seats.find((s) => s.id === actor)!
+      say(admin.name + ' (admin) skipped ' + p.name + '’s turn.')
+    } else
+      say(
+        p.name +
+          (penalty ? ' forfeited the turn after five minutes of inactivity.' : ' ran out of turn time.'),
+      )
     game.offer = null
     if (hold && phase !== 'land') advance(p, hold)
     game.hold = null
@@ -582,6 +608,12 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   }
   if (move.type === 'takeSeat') {
     takeSeat(game, actor, ctx.at)
+  } else if (move.type === 'skipTurn') {
+    check(
+      canSkipTurn(game, actor) && move.seatId === game.active,
+      'Only the first player can skip another human’s untimed turn.',
+    )
+    forfeit(activePlayer(game, move.seatId))
   } else if (move.type === 'skipBots') {
     check(
       (actor === host || seatedHuman) &&
@@ -612,7 +644,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   } else if (move.type === 'pause') {
     check(
       (controlsTable || (game.inactivity && seatedHuman)) &&
-        (!move.paused || actor !== game.active || game.idleDeadline === undefined || !!auction) &&
+        (!move.paused ||
+          game.solo ||
+          actor !== game.active ||
+          game.idleDeadline === undefined ||
+          !!auction) &&
         phase !== 'lobby' &&
         game.paused !== move.paused,
       'You cannot pause or resume this table.',

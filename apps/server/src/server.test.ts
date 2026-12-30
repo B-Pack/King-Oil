@@ -1651,3 +1651,33 @@ it('isolates a live offer preference from the host, watch TV, other seats and sh
   await move(tv, { type: 'pause', paused: false })
   expect((await sync(a)).offerInbox?.muted).toBe(true)
 })
+
+it('authorizes only the first player to skip the current human once across retries and reconnects', async () => {
+  const { tv, a, b, code } = await lobby()
+  const watch = await client().emitWithAck('access', { type: 'watch', code: tv.room.watchCode! })
+  expect(watch.ok && watch.snapshot?.canSkipTurn).toBeUndefined()
+  const buyer = await startPlay(a, [a, b])
+  if (buyer === a) {
+    await move(a, { type: 'continue' })
+    await move(a, { type: 'buy', plot: 1 })
+    await move(a, { type: 'continue' })
+  }
+  const before = await sync(a)
+  expect(before).toMatchObject({ adminId: a.seatId, active: b.seatId, canSkipTurn: true })
+  const action = { type: 'skipTurn', seatId: b.seatId! } as const
+  for (const player of [tv, b]) {
+    expect((await sync(player)).canSkipTurn).toBeUndefined()
+    expect((await player.command(randomUUID(), before.revision, action)).ok).toBe(false)
+  }
+  a.socket.disconnect()
+  b.socket.disconnect()
+  const admin = await enter({ type: 'resume', code, token: a.token })
+  const id = randomUUID()
+  const first = await admin.command(id, before.revision, action)
+  expect(first).toEqual({ ok: true, revision: before.revision + 1 })
+  expect(await admin.command(id, before.revision, action)).toEqual(first)
+  expect((await admin.command(randomUUID(), before.revision, action)).ok).toBe(false)
+  expect((await sync(admin)).active).toBe(a.seatId)
+  expect(admin.room.activity?.filter((row) => row.kind === 'skipTurn')).toHaveLength(1)
+  expect(admin.room.canSkipTurn).toBeUndefined()
+})

@@ -1,5 +1,15 @@
 # Development status
 
+## v0.8.5 · Solo saves and multiplayer admin
+
+Based on main 4b0459b after PR #32. Root, web, server and the example image tag target 0.8.5. Existing release automation runs after merge and successful main checks.
+
+- Signed-in players have [three active solo saves](docs/ACCOUNTS.md#solo-saves). Closing and finishing free slots. Existing saves survive the normal seven-day cleanup, including older accounts already over the cap. Save & exit pauses play. Closing the browser alone leaves deadlines running.
+- At an untimed multiplayer table the first human to join can confirm skipping the remainder of another player’s turn from Settings. The [server checks eligibility](docs/ARCHITECTURE.md#v085-solo-saves-and-multiplayer-admin), settles mandatory charges and fire losses and logs the action. Manual skips carry no inactivity fine.
+- Local review covered a phone save, desktop transfer, cancellation and closure from the original phone, a disconnected player skip, restart, simulated room expiry, full-account rollback, pending drill payments and mandatory fire losses. Build, disc simulation, unchanged calibration and Compose validation passed. Check the PR suite and both native review images before merging.
+- Next, review saved games across real phones and desktops. Test a group with an absent participant. No new services, deployment settings or secrets are required.
+
+
 ## v0.8.4 · Return to a rematch from home
 
 Based on main d96308a after PR #31. The owner confirmed the migration and the live site reported v0.8.3. The root, server, web and example image versions now target 0.8.4. Existing release automation runs after merge and successful main checks.

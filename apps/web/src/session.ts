@@ -5,6 +5,7 @@ import { accountToken } from './account'
 import { create } from 'zustand'
 import { io, type Socket } from 'socket.io-client'
 import type {
+  SoloSave,
   SignalIntent,
   Action,
   Access,
@@ -24,6 +25,7 @@ const savedKey = 'king-oil:seat'
 type Session = { code: string; token: string; seatId: string | null }
 export const saved = (): Session | null => JSON.parse(localStorage.getItem(savedKey) || 'null')
 interface State {
+  soloSave?: SoloSave
   room: Snapshot | null
   seatId: string | null
   target: Preview
@@ -50,9 +52,10 @@ export const preview = (target: Preview) => {
   if (!state().room?.viewer && state().connected && socket.connected) socket.volatile.emit('preview', target)
 }
 
-export function statusSocket(): Socket<ServerEvents, ClientEvents> {
+export function statusSocket(account?: string): Socket<ServerEvents, ClientEvents> {
   return io(import.meta.env.VITE_SERVER_URL || location.origin, {
     path: import.meta.env.VITE_SOCKET_PATH || '/socket.io/',
+    auth: { account },
     forceNew: true,
     reconnection: false,
   })
@@ -85,7 +88,7 @@ export function leave() {
   watching = null
   pending = null
   socket.disconnect()
-  update({ room: null, seatId: null, connected: false, target: null, busy: false })
+  update({ room: null, soloSave: undefined, seatId: null, connected: false, target: null, busy: false })
   location.hash = '/'
 }
 
@@ -122,7 +125,14 @@ async function authenticate(access: Access) {
       rememberPass(null)
       localStorage.setItem(savedKey, JSON.stringify(credential))
     }
-    update({ room: result.snapshot, seatId: credential.seatId, connected: true, error: '', target: null })
+    update({
+      room: result.snapshot,
+      seatId: credential.seatId,
+      connected: true,
+      soloSave: result.soloSave,
+      error: result.soloSave === 'full' ? 'Solo saves are full. This game is still a guest game.' : '',
+      target: null,
+    })
     location.hash = '/room/' + code
   } catch {
     if (access.type === 'resume' && id === socket.id) {
@@ -192,6 +202,24 @@ export async function muteOffers(code: string, muted: boolean) {
   return 'Reconnect to change computer offers.'
 }
 
+export async function closeSoloSave(account: string, code: string, seatId: string) {
+  const check = statusSocket(account)
+  try {
+    const result = await check.timeout(5000).emitWithAck('closeSoloSave', code, seatId)
+    if (!result.ok) return result.error
+    const previous = saved()
+    if (previous?.code === code && previous.seatId === seatId) {
+      localStorage.removeItem(savedKey)
+      window.dispatchEvent(new Event('king-oil:save-closed'))
+    }
+    return ''
+  } catch {
+    return 'Could not confirm closure. Reopen your account to check your saves.'
+  } finally {
+    check.disconnect()
+  }
+}
+
 export async function endSolo() {
   const room = state().room
   if (!room?.solo || !socket.connected) return warn('Reconnect to your solo game first.')
@@ -227,7 +255,13 @@ export function open(access: Access) {
   update({ busy: true, error: '' })
   if (access.type === 'resume' && saved()?.code === access.code) credential = saved()
   // Recovery must use the current tab's latest signed-in identity.
-  if ((access.type === 'recover' || access.type === 'join' || access.type === 'create') && socket.connected)
+  if (
+    (access.type === 'recover' ||
+      access.type === 'join' ||
+      access.type === 'create' ||
+      access.type === 'solo') &&
+    socket.connected
+  )
     socket.disconnect()
   if (socket.connected) void authenticate(access)
   else {

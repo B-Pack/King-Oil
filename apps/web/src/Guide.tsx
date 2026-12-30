@@ -1,3 +1,4 @@
+import { soloSaveLimit } from '@king/protocol'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import {
@@ -57,6 +58,14 @@ function chapters(room: Snapshot | null) {
         'Host a table for up to ' +
           c.maxPlayers +
           ' companies. Join by QR or code and tap Ready. The host or first person can start after everyone is connected and ready. In Pass & play, confirm each handoff privately.',
+        'Sign in to keep up to ' +
+          soloSaveLimit +
+          ' unfinished solo games. Settings → Save & exit pauses play. Open Account & history to resume on any device or permanently close an unfinished save. Completing a game also frees its slot.',
+        ...(!room?.solo && !room?.passPlay && !c.turnSeconds && !room?.inactivity
+          ? [
+              'On untimed multiplayer tables the first human to join is admin. In Settings, the admin can skip another human’s remaining turn. Required charges and fire losses still apply. Pending trades are cancelled. There is no inactivity fine. Bidding and planning windows cannot be skipped.',
+            ]
+          : []),
         'The spinner chooses the first buyer. Buy clockwise. Press Continue on your own device after each result. Computers confirm only their own results. Resume a disconnected seat in the same browser.',
         cash(plan.supply) +
           ' total. With ' +

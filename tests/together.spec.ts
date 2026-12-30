@@ -245,3 +245,109 @@ test('home offers a private rematch after leaving results, including after refre
     await game.close()
   }
 })
+
+test('a solo player saves from Settings, resumes on another device and closes a save', async ({
+  browser,
+}, info) => {
+  const game = await serve(info.outputPath('saves.sqlite'))
+  const phone = await browser.newPage(mobile)
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
+  async function login(page: Page, create = false) {
+    await page.goto(game.url)
+    await page.getByTestId('account-open').click()
+    if (create) await page.getByTestId('account-register').click()
+    await page.getByTestId('account-email').fill('solo-saves@example.org')
+    await page.getByTestId('account-password').fill('local save fixture only')
+    await page.getByTestId('account-submit').click()
+    await expect(page.getByTestId('account-history')).toBeVisible()
+  }
+  try {
+    await login(phone, true)
+    await expect(phone.getByTestId('save-count')).toHaveText('0 / 3')
+    await phone.getByRole('button', { name: 'Done', exact: true }).click()
+    await phone.getByTestId('play-solo').tap()
+    await phone.getByTestId('start-solo').tap()
+    await phone.getByLabel('Settings', { exact: true }).first().tap()
+    await expect(phone.getByTestId('save-exit')).toBeVisible()
+    await capture(phone, 'save-exit')
+    await phone.getByTestId('save-exit').tap()
+    await expect(phone.getByTestId('play-solo')).toBeVisible()
+    await login(desktop)
+    await expect(desktop.getByTestId('save-count')).toHaveText('1 / 3')
+    await expect(desktop.getByTestId('solo-save')).toContainText('Paused')
+    await capture(desktop, 'solo-saves')
+    await desktop.getByTestId('move-seat').click()
+    await desktop.getByTestId('confirm-transfer').click()
+    await expect(desktop.getByTestId('solo-pause')).toHaveAccessibleName('Resume play')
+    await phone.getByTestId('account-open').tap()
+    await phone.getByRole('button', { name: 'Close game', exact: true }).tap()
+    await phone.getByRole('button', { name: 'Cancel', exact: true }).tap()
+    await expect(phone.getByTestId('save-count')).toHaveText('1 / 3')
+    await phone.getByRole('button', { name: 'Close game', exact: true }).tap()
+    await phone.getByTestId('confirm-close-save').tap()
+    await expect(phone.getByTestId('save-count')).toHaveText('0 / 3')
+    await expect(desktop.getByTestId('play-solo')).toBeVisible()
+    await phone.getByRole('button', { name: 'Done', exact: true }).tap()
+    await expect(phone.getByText(/^Resume /)).toHaveCount(0)
+  } finally {
+    await Promise.all([phone.close(), desktop.close()])
+    await game.close()
+  }
+})
+
+test('the player admin can confirm or cancel skipping a disconnected player', async ({ browser }, info) => {
+  const path = info.outputPath('admin.sqlite')
+  const store = new Store(path)
+  const host = store.access({
+    type: 'create',
+    publicCash: false,
+    setup: { config: { ...presetConfig('expanded'), assistance: 'experienced' } },
+  })
+  const code = host.game.code
+  const admin = store.access({ type: 'join', name: 'Clara', colour: 'red', code })
+  const away = store.access({ type: 'join', name: 'Erin', colour: 'blue', code })
+  const present = new Set([admin.actor, away.actor])
+  for (const { actor } of [admin, away])
+    store.command(
+      { actor, code },
+      { id: randomUUID(), revision: store.read(code).revision, action: { type: 'ready', ready: true } },
+      present,
+    )
+  const started = store.command(
+    { actor: admin.actor, code },
+    { id: randomUUID(), revision: store.read(code).revision, action: { type: 'start' } },
+    present,
+  )
+  store.command(
+    { code, actor: started.game.active! },
+    { id: randomUUID(), revision: started.game.revision, action: { type: 'continue' } },
+    present,
+  )
+  store.close()
+  const db = new DatabaseSync(path)
+  db.prepare("UPDATE rooms SET snapshot=json_set(snapshot,'$.active',?) WHERE code=?").run(away.actor, code)
+  db.close()
+  const game = await serve(path)
+  const phone = await browser.newPage(mobile)
+  try {
+    await phone.addInitScript((data) => localStorage.setItem('king-oil:seat', JSON.stringify(data)), {
+      seatId: admin.actor,
+      code,
+      token: admin.token,
+    })
+    await phone.goto(game.url + '/#/room/' + code)
+    await phone.getByTestId('admin-options').tap()
+    await expect(phone.getByTestId('skip-turn')).toHaveText('Skip Erin’s turn')
+    await capture(phone, 'admin-skip')
+    phone.once('dialog', (dialog) => dialog.dismiss())
+    await phone.getByTestId('skip-turn').tap()
+    await expect(phone.getByTestId('active-player')).toHaveAttribute('data-seat', away.actor)
+    phone.once('dialog', (dialog) => dialog.accept())
+    await phone.getByTestId('skip-turn').tap()
+    await expect(phone.getByTestId('active-player')).toHaveAttribute('data-seat', admin.actor)
+    await expect(phone.getByTestId('admin-options')).toHaveCount(0)
+  } finally {
+    await phone.close()
+    await game.close()
+  }
+})

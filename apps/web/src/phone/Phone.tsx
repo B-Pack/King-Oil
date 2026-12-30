@@ -133,7 +133,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
   const canPause =
     playing &&
     !!(room.solo || room.passPlay || room.inactivity) &&
-    (room.paused || room.idleDeadline === undefined || room.active !== seatId || !!room.auction)
+    (room.solo || room.paused || room.idleDeadline === undefined || room.active !== seatId || !!room.auction)
   const busy = !connected || pending
   const buzz = useRef('')
   const turn = bidding
@@ -353,6 +353,11 @@ function Game(props: GameProps) {
               <ChevronRight size={17} />
             </button>
           )}
+          {room.canSkipTurn && (
+            <button className="ph-skip" data-testid="admin-options" onClick={props.settings}>
+              <SkipForward size={16} /> Admin
+            </button>
+          )}
           {active.bot && !room.auction && (
             <button
               className="ph-skip"
@@ -533,6 +538,7 @@ function Lobby({ room, me, disabled, act }: Panel & Pick<Controls, 'act' | 'disa
               {teamNumber(room, s.id) > 0 && 'T' + teamNumber(room, s.id) + ' · '}
               {s.name}
               {s.id === me.id && ' (you)'}
+              {room.adminId === s.id && ' · Admin'}
               {s.company && ' · ' + s.company}
             </b>
             {s.bot ? (

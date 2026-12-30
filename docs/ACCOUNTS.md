@@ -20,6 +20,14 @@ Signing out, disconnecting or changing a password after linking preserves partic
 
 Sign in again on any supported device to see completed games, newest first. Each entry shows your finishing place, ties, number of players, date, player name and solo or table play. Expand a game for company, final net worth or bankruptcy, turn count, drilling difficulty and ending. The summary remains after the room expires. It contains no invitation, other player names, private offers or ledger. It cannot resume or replay the game.
 
+## Solo saves
+
+Sign in before you start a solo game. Each unfinished game uses one of three slots. The server saves each committed move, including the turn, board, hidden field and finances. Use **Settings → Save & exit** before a break to pause the game and its clocks. Simply closing the browser does not pause a timed turn. The sign-in session can expire without losing your saves.
+
+From home or solo setup, open **Account & history → Games**. Check the game code and turn, then choose **Resume here → Move seat**. Tap **Resume** when ready to unpause. A solo rematch uses a slot just like a new game. When all slots are in use, finish a game or choose **Close game → Close permanently**. Closing a game disconnects its controller, deletes the unfinished save and records no result. A normal finish frees a slot and keeps the result in history.
+
+Guest games use the ordinary seven-day room lifetime. Signing in during guest play saves the game if you have room. If your slots are full, the game remains a guest game. Free a slot, then resume that guest seat while signed in to link it. Signing out never transfers an existing save to a different account. Older accounts above the limit can still open all their existing games and must get below three to save another.
+
 ## Move an active game
 
 Sign in while controlling your seat. The first authenticated account bound to that seat on v0.4.0 or later can move it. For a game from an older release, resume on the original browser and sign in there once. A history entry alone gives no control. A different login on the same device cannot displace the owner.
