@@ -7,6 +7,7 @@ import { replayAt } from '../replay'
 import { FieldMap } from '../phone/Map'
 import { matches } from './Finder'
 import { extent } from './usePlan'
+import { basinRadius, focusedRadius } from './siteTargets'
 import { punchedInsert } from './Expansion'
 
 const map = boardFor({ plotCount: 81 })
@@ -33,6 +34,25 @@ test('the 3D insert has one recessed socket for every site and fits the SVG coor
       expect(uv.getY(i)).toBeCloseTo(0.5 - z / board.height)
     }
     insert.dispose()
+  }
+})
+
+test('odd-shaped fields enlarge touch targets without reaching adjacent or spent wells', () => {
+  const board = boardFor({ plotCount: 54, terrain: 47 })
+  for (const plot of board.plots) {
+    const local = board.sites.filter((s) => s.plot === plot.id)
+    for (const site of local) {
+      const r = focusedRadius(site, local)
+      expect(r).toBeGreaterThanOrEqual(basinRadius)
+      expect(r).toBeLessThanOrEqual(30)
+      for (const other of local) {
+        if (
+          other !== site &&
+          r + focusedRadius(other, local) > Math.hypot(site.x - other.x, site.y - other.y) + 1e-7
+        )
+          throw Error('Overlapping touch targets')
+      }
+    }
   }
 })
 

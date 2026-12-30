@@ -34,7 +34,18 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
   store.close()
   const code = game.code
   // Reorder only this disposable save, keeping the complete real deck.
-  const sequence = ['boom', 'crash', 'shortage', 'moratorium', 'rebate', 'failure', 'grant', 'technology', 'discovery', 'inspection']
+  const sequence = [
+    'boom',
+    'crash',
+    'shortage',
+    'moratorium',
+    'rebate',
+    'failure',
+    'grant',
+    'technology',
+    'discovery',
+    'inspection',
+  ]
   sequence.forEach((id, index) => {
     const i = game.deck.findIndex((card) => card.event === id)
     expect(i).toBeGreaterThanOrEqual(0)
@@ -135,7 +146,7 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await expect(page.getByTestId('suspended-19-01')).toHaveCount(0)
     await expect(page.locator('[data-region-plot="18"]').first()).toBeAttached()
     await expect(page.locator('[data-region-plot="19"]')).toHaveCount(0)
-    const regions = page.getByRole('button', {name: /Region boundaries/}).first()
+    const regions = page.getByRole('button', { name: /Region boundaries/ }).first()
     await regions.tap()
     await expect(page.locator('[data-region-mark="19"]').first()).toContainText('R2')
     await expect(page.getByTestId('board-effects').first()).toContainText('R1 No drilling · 12 turns left')
@@ -185,6 +196,79 @@ test('twelve-seat Tycoon shows a real Wildcat effect on the shared field and res
     await expect.poll(() => page.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
     await expect(page).toHaveURL(/#\/$/)
     expect(errors).toEqual([])
+  } finally {
+    await page.close()
+    await server.close()
+  }
+})
+
+test('a phone can preview every scattered well on a twelve-seat plot without drilling', async ({
+  browser,
+}, info) => {
+  const path = info.outputPath('scattered.sqlite')
+  const store = new Store(path)
+  const { game, actor, token } = store.access({
+    type: 'solo',
+    name: 'Mara',
+    company: 'Summit Oil',
+    colour: 'red',
+    publicCash: false,
+    bots: Array(11).fill('medium'),
+    setup: {
+      config: { ...presetConfig('tycoon'), mapShape: 'odd', assistance: 'experienced' },
+      seed: 'summit',
+    },
+  })
+  store.close()
+  game.turn = 1
+  game.active = actor
+  // Same public parcel shape as the v0.9.0 plot 28 comparison.
+  game.terrain = 242388659
+  game.phase = 'drill'
+  game.remaining = 1
+  game.hold = null
+  game.card = game.deck.find((c) => !c.event && c.max > 0)!
+  game.seats.forEach((seat, i) => (seat.plots = seat.id === actor ? [28] : [i + 1]))
+  const db = new DatabaseSync(path)
+  db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), game.code)
+  db.close()
+  const server = createGameServer(path)
+  server.http.listen(0, '127.0.0.1')
+  await once(server.http, 'listening')
+  const address = server.http.address()
+  if (!address || typeof address === 'string') throw Error('No local port')
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    await page.addInitScript((session) => localStorage.setItem('king-oil:seat', JSON.stringify(session)), {
+      code: game.code,
+      seatId: actor,
+      token,
+    })
+    await page.goto('http://127.0.0.1:' + address.port + '/#/room/' + game.code)
+    const sites = boardFor(game).sites.filter((s) => s.plot === 28)
+    expect(sites).toHaveLength(10)
+    for (const site of sites) {
+      const target = page.getByTestId('site-' + site.id)
+      await expect(target).toBeVisible()
+      const radius = Number(await target.getAttribute('r'))
+      expect(radius).toBeGreaterThanOrEqual(20)
+      // Tap outside the old 18-unit circle but inside the new target.
+      const box = (await target.boundingBox())!
+      await page.touchscreen.tap(box.x + box.width * (0.5 + 19 / (2 * radius)), box.y + box.height / 2)
+      await expect(page.locator('.ph-selection')).toContainText('Site ' + site.id)
+    }
+    await expect(page.getByTestId('drill')).toBeEnabled()
+    if (process.env.CAPTURE_DIR) {
+      mkdirSync(process.env.CAPTURE_DIR, { recursive: true })
+      await page.screenshot({ path: process.env.CAPTURE_DIR + '/scattered-phone.png' })
+    }
+    await page.reload()
+    await expect(page.locator('[data-testid^="site-28-"]')).toHaveCount(sites.length)
   } finally {
     await page.close()
     await server.close()

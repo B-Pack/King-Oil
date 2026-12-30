@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentRef } from 'react'
+import { basinRadius } from './siteTargets'
 import { saveView, savedView } from './viewMemory'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -237,7 +238,8 @@ export function Camera({
       return
     }
     previous.current = { time: performance.now(), x: event.clientX, y: event.clientY }
-    const site = sites.find((p) => Math.hypot(p.x - x, p.y - y) < 14)
+    const radius = map.highlands ? basinRadius : 14
+    const site = sites.find((p) => Math.hypot(p.x - x, p.y - y) < radius)
     const plot = plots.find((p) => contains(p.polygon, [x, y]))
     if (room && plot && !matches(room, plot.id, search.filter)) return
     if (site && room?.phase === 'drill' && suspended(room, site.region)) return

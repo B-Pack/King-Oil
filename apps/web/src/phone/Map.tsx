@@ -1,3 +1,4 @@
+import { focusedRadius } from '../board/siteTargets'
 import { Refinery } from '../board/Refinery'
 import { ViewScope } from '../board/viewMemory'
 import { Minus, Plus, LocateFixed } from 'lucide-react'
@@ -361,11 +362,11 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                   : {})}
               >
                 <circle
-                  r="18"
+                  r={map.highlands ? focusedRadius(s, holes) : 18}
                   fill="transparent"
                   data-testid={strike || !choose ? undefined : 'site-' + s.id}
                 />
-                <g pointerEvents="none">
+                <g pointerEvents="none" transform={map.highlands ? 'scale(1.16)' : undefined}>
                   {active && <circle r="17" fill="#ffda64" stroke="#913620" strokeWidth="2" />}
                   <circle
                     className="ko-site"
