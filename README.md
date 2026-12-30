@@ -1,10 +1,10 @@
-# King Oil · v0.8.3 local review
+# King Oil · v0.8.4 local review
 
-The [combined VPS release](docs/DEPLOYMENT.md) serves the app and game server at one address. Before merging v0.8.3, prepare the private simulation mount and Google callback. No separate frontend publish is needed.
+The [combined VPS release](docs/DEPLOYMENT.md) serves the app and game server at one address. No separate frontend publish is needed.
 
 Open **Account & history** to [sign up with Google or link an existing account](docs/PROVIDERS.md) on a configured server. Use the same mailbox to keep your custom username, friends and games. [Gmail aliases](docs/ACCOUNTS.md#matching-your-email) are recognized. In **Game options → My presets**, save a [private game configuration](docs/EXPANSION.md#account-presets) to reuse on another phone or computer. Password accounts can use the same library. Guest play and local JSON files still work.
 
-Sign in and select **Host by invitation only** before hosting to restrict new seats to invited accounts. In **Friends**, enable online status to mark yourself **Ready to play**. At a team table, use **Company** to flag a plot privately for human teammates. After the game, select **Play again** on each player’s results screen to return to the same lineup with a fresh oil field. [Multiplayer guide](docs/SOCIAL.md)
+Sign in and select **Host by invitation only** before hosting to restrict new seats to invited accounts. In **Friends**, enable online status to mark yourself **Ready to play**. At a team table, use **Company** to flag a plot privately for human teammates. After a shared game, select **Play again** on the results screen. If you leave results, the same tab offers **Play again** or **Join rematch** on the home screen for 15 minutes from results. [Multiplayer guide](docs/SOCIAL.md)
 
 Use **Game options** before creating a table or **Edit game settings** above the QR code in your hosted lobby. Applying lobby changes keeps the room and everyone’s seat. Human players must ready up again. **Classic** keeps the original 2–4 companies. **Expanded** scales to 12, with up to 11 computer opponents in solo play. Choose **Oil Tycoon** for all ten Wildcat events and surveys. **Custom Sandbox** starts with experiments off. Start with 12 seated companies for a randomized mountain board. Selecting exactly 18 properties always restores the Classic map. Review the projected land, bank reserve and deck, then apply your settings. A hosted table recalculates its size as seats fill.
 

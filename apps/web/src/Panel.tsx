@@ -1,3 +1,4 @@
+import { ReturnOffer } from './ReturnOffer'
 import { TradeNotice } from './TradeNotice'
 import { GameOptions, TableSummary, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
@@ -81,7 +82,7 @@ export function Title({
         <span>★</span> 1974 EDITION <span>★</span>
       </div>
       <h1>KING OIL</h1>
-      <Engraving />
+      {together ? <ReturnOffer /> : <Engraving />}
       <div className="players">
         {expanded ? (
           <>
@@ -735,7 +736,7 @@ export function GamePanel({
         <>
           <h2>{room.rematchLobby ? 'Rematch' : room.inviteOnly ? 'Private table' : 'Join the table'}</h2>
           {room.rematchLobby ? (
-            <p>Players return from their results screen. Everyone must ready up again.</p>
+            <p>Return from results or the home screen in the same tab. Everyone must ready up again.</p>
           ) : room.inviteOnly ? (
             <p>
               Use Invite friends to fill seats. To play, sign in with the host account on another device and

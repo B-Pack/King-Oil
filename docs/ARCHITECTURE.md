@@ -1,5 +1,11 @@
 # Local architecture
 
+## v0.8.4 return from home
+
+On the first finished broadcast per authenticated shared controller session, the server sends a random 256-bit rematch pass privately. SQLite stores its digest with the source controller and credential digest. Expiry is enforced on use and the room sweep deletes expired rows. Source credential removal cascades. No pass enters snapshots, account history, watch links or the command log. Solo and shared-device restarts still use the live results screen.
+
+The browser keeps this shortcut in session storage. A visible home screen checks availability on entry, on visibility changes and every 15 seconds. The server returns lobby availability and remaining milliseconds without opening, touching or claiming a room. Only tapping the shortcut enters the existing rematch transaction. It validates the pass again and restricts pass holders to the lobby. A repeated request derives the same new credential for a lost reply. A different pass, removal or transfer cannot override an existing claim. The original results screen keeps its own credential in memory.
+
 ## v0.8.3 same-origin delivery
 
 The native image jobs build the frontend at the root and copy just the public Vite output into the existing Express static directory. The same process serves the page, accounts, Socket.IO and version endpoints. Assets include the generated service worker, manifest, icons, local fonts and effects. The Docker context excludes the supplied simulation and photos. The server imports the unchanged simulation through a read-only runtime bind. See [deployment and rollback](DEPLOYMENT.md).

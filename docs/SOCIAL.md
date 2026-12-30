@@ -24,7 +24,13 @@ In a team game with at least two solvent humans on the same team using separate 
 
 ## Play again
 
-Select **Play again** before leaving the live results. Solo and pass-and-play start immediately. At shared tables the first returning player or host opens the rematch. Other players see **Join rematch** on their results screen. Each human uses their original device, returns to their reserved seat and chooses **Ready**. The host or first player starts as usual. The returning host can remove absent players and adjust options. To invite different people, host a new game instead.
+Select **Play again** on the live results screen. Solo and pass-and-play start immediately. At shared tables the first returning player or host opens the rematch. Other players see **Join rematch** on their results screen. Each human uses their original device, returns to their reserved seat and chooses **Ready**. The host or first player starts as usual. The returning host can remove absent players and adjust options. To invite different people, host a new game instead.
+
+### Left results already?
+
+In a shared game, go back to the home screen in the same browser tab. Select **Play again** to open the new lobby, or **Join rematch** if someone else has already opened it. The countdown starts when you receive results and runs for 15 minutes. Refreshing home keeps the remaining time. The button on the live results screen still works after that countdown.
+
+You can dismiss the shortcut with **×**. Signing out or entering another game as a player or host also clears it. It cannot take back a seat the host removed, move a seat back from another device or join a game already underway. If you leave results, keep the tab open until you have joined the new lobby. If the host replaces an absent teammate, check the team order before starting.
 
 The lineup, team order, computer settings, drilling difficulty and table rules carry over. Everyone starts with fresh balances and no holdings. The server draws a new field, deck and opening order, even if the last table used a test seed. Use **Replay game** to review the old timeline. A saved replay or account history cannot claim a seat. A TV needs the new watch code.
 

@@ -1,4 +1,5 @@
 import { costPrompt, helpScope, preferences, standard } from './assistance'
+import { rememberPass } from './rematch'
 import { settlePause } from './pause'
 import { accountToken } from './account'
 import { create } from 'zustand'
@@ -49,14 +50,18 @@ export const preview = (target: Preview) => {
   if (!state().room?.viewer && state().connected && socket.connected) socket.volatile.emit('preview', target)
 }
 
-// A room may finish while its player is on the home screen. This check
-// neither joins the table nor advances it, even during a computer turn.
-export async function resumable(session: Session) {
-  const check: Socket<ServerEvents, ClientEvents> = io(import.meta.env.VITE_SERVER_URL || location.origin, {
+export function statusSocket(): Socket<ServerEvents, ClientEvents> {
+  return io(import.meta.env.VITE_SERVER_URL || location.origin, {
     path: import.meta.env.VITE_SOCKET_PATH || '/socket.io/',
     forceNew: true,
     reconnection: false,
   })
+}
+
+// A room may finish while its player is on the home screen. This check
+// neither joins the table nor advances it, even during a computer turn.
+export async function resumable(session: Session) {
+  const check = statusSocket()
   try {
     const valid = await check
       .timeout(4500)
@@ -113,7 +118,10 @@ async function authenticate(access: Access) {
     const { code } = result.snapshot
     credential = { code, token, seatId: result.seatId ?? null }
     if (result.snapshot.phase === 'finished') clearFinished(result.snapshot)
-    else localStorage.setItem(savedKey, JSON.stringify(credential))
+    else {
+      rememberPass(null)
+      localStorage.setItem(savedKey, JSON.stringify(credential))
+    }
     update({ room: result.snapshot, seatId: credential.seatId, connected: true, error: '', target: null })
     location.hash = '/room/' + code
   } catch {
@@ -144,6 +152,7 @@ socket.on('connect_error', () => {
   }
 })
 socket.on('disconnect', () => update({ connected: false, target: null, busy: false }))
+socket.on('rematchPass', rememberPass)
 socket.on('snapshot', (room) => {
   const last = state().room
   if (last?.code === room.code && room.revision >= last.revision) {

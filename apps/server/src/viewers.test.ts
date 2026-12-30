@@ -7,8 +7,17 @@ import { join } from 'node:path'
 import { DatabaseSync, backup } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
-import type { Access, Action, ClientEvents, Preview, ServerEvents, Snapshot } from '@king/protocol'
+import type {
+  RematchPass,
+  Access,
+  Action,
+  ClientEvents,
+  Preview,
+  ServerEvents,
+  Snapshot,
+} from '@king/protocol'
 import type { Game } from '@king/engine'
+import { digest } from './accountAuth'
 import { createGameServer } from './server'
 import * as computers from './computers'
 
@@ -79,6 +88,8 @@ async function enter(request: Access, login?: string) {
   const socket = connect(login)
   let room: Snapshot
   const previews: Preview[] = []
+  const passes: RematchPass[] = []
+  socket.on('rematchPass', (pass) => passes.push(pass))
   socket.on('snapshot', (value) => {
     room = value
   })
@@ -94,6 +105,7 @@ async function enter(request: Access, login?: string) {
   return {
     socket,
     previews,
+    passes,
     sync,
     seat: result.seatId,
     token: result.token,
@@ -521,6 +533,72 @@ it('returns a mixed table in one fresh lobby, protecting each seat and recheckin
   await transferred.move({ type: 'ready', ready: true })
   await second.move({ type: 'ready', ready: true })
   expect((await display.move({ type: 'start' })).phase).toBe('land')
+})
+
+it('keeps time-limited return passes separate from the game and rechecks every rematch seat', async () => {
+  const host = await enter({
+    type: 'create',
+    publicCash: false,
+    setup: { config: { ...presetConfig('tycoon'), teamSize: 2 } },
+  })
+  const { code, watchCode } = host.initial
+  const watch = await enter({ type: 'watch', code: watchCode! })
+  const a = await enter({ type: 'join', code, colour: 'red', name: 'Ava' })
+  const b = await enter({ type: 'join', code, colour: 'blue', name: 'Bea' })
+  await host.move({ type: 'addBot', difficulty: 'easy' })
+  await host.move({ type: 'addBot', difficulty: 'medium' })
+  for (const player of [a, b]) await player.move({ type: 'ready', ready: true })
+  await host.move({ type: 'start' })
+  expect(a.passes).toHaveLength(0)
+  db.prepare(
+    "UPDATE rooms SET snapshot=json_set(snapshot,'$.phase','finished','$.hold',NULL,'$.report',json(?)) WHERE code=?",
+  ).run(JSON.stringify({ places: {}, history: [], winners: [] }), code)
+  // Rejoining publishes the final snapshot to the whole table.
+  const again = await enter({ type: 'resume', code, token: a.token! })
+  await Promise.all([a.sync(), b.sync(), host.sync(), watch.sync(), again.sync()])
+  expect(watch.passes).toHaveLength(0)
+  const [pass] = a.passes
+  expect(pass.token).not.toBe(a.token)
+  expect(JSON.stringify(await a.sync())).not.toContain(pass.token)
+  expect(JSON.stringify(db.prepare('SELECT * FROM rematch_passes').all())).not.toContain(pass.token)
+  const [expired] = again.passes
+  expect(expired.token).not.toBe(pass.token)
+  const probe = (request: RematchPass) => connect().emitWithAck('rematchStatus', request)
+  const denied = async (request: RematchPass) => {
+    expect(await probe(request)).toBeNull()
+    expect((await connect().emitWithAck('access', request)).ok).toBe(false)
+  }
+  expect((await connect().emitWithAck('access', { ...pass, type: 'resume' })).ok).toBe(false)
+  await denied({ ...pass, code: code === 'ABCDEF' ? 'GHIJKL' : 'ABCDEF' })
+  const status = await probe(pass)
+  expect(status?.open).toBe(false)
+  expect(status?.remainingMs).toBeGreaterThan(14 * 60_000)
+  expect(status?.remainingMs).toBeLessThanOrEqual(15 * 60_000)
+  expect(db.prepare('SELECT * FROM rematches').all()).toHaveLength(0)
+  db.prepare('UPDATE rematch_passes SET expires=0 WHERE digest=?').run(digest(expired.token))
+  await denied(expired)
+  await stop()
+  await start()
+  const login = await signIn('table@example.org')
+  const results = await enter({ type: 'resume', code, token: b.token! })
+  expect(results.initial.rematchOpen).toBeUndefined()
+  const returning = await enter(pass, login)
+  expect((await results.sync()).rematchOpen).toBe(true)
+  const next = returning.initial
+  expect((await enter(pass)).token).toBe(returning.token)
+  expect((await probe(b.passes[0]))?.open).toBe(true)
+  const display = await enter(host.passes[0])
+  expect(display.initial.code).toBe(next.code)
+  expect(display.initial.watchCode).toBeTruthy()
+  expect(next.seats.slice(0, 2).map((s) => s.name)).toEqual(['Ava', 'Bea'])
+  await display.move({ type: 'remove', seatId: next.seats[1].id })
+  await denied(b.passes[0])
+  await display.move({ type: 'addBot', difficulty: 'hard' })
+  const moved = await enter({ type: 'recover', code: next.code }, login)
+  await denied(pass)
+  await moved.move({ type: 'ready', ready: true })
+  expect((await display.move({ type: 'start' })).phase).toBe('land')
+  await denied(host.passes[0])
 })
 
 it('scopes team signals to solvent human teammates without disturbing play or the clock', async () => {

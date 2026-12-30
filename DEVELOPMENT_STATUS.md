@@ -1,5 +1,15 @@
 # Development status
 
+## v0.8.4 · Return to a rematch from home
+
+Based on main d96308a after PR #31. The owner confirmed the migration and the live site reported v0.8.3. The root, server, web and example image versions now target 0.8.4. Existing release automation runs after merge and successful main checks.
+
+- Hosts and players can [return to a shared table](docs/SOCIAL.md#left-results-already) in the original tab. The 15-minute window starts at results. The original results action, solo and pass-and-play flows stay available. The shortcut never lists a completed game under Resume.
+- A [private pass](docs/ARCHITECTURE.md#v084-return-from-home) can only open or join the rematch lobby. SQLite creates the pass table and expiry index at startup. No new secrets, mounts, OAuth settings or services are required.
+- The targeted socket test exercised a server restart, expiration, transfer, retries and a team rematch with an absent player replaced by a bot. Chromium verified desktop and mobile return, dismissal, refresh and ready checks. The local build, supplied simulation, unchanged calibration and Compose validation passed. Check the full PR suite and both native images before merging.
+- Next, try the 15-minute window on physical phones after a team game. Include a player who stays on results while someone else starts the rematch from home. Check friend discovery on those devices.
+
+
 ## v0.8.3 · Same-origin VPS delivery
 
 Based on main 59ce8e1 after PR #30. The four release version files target 0.8.3. The existing automatic tag and deployment triggers remain in place. [Read the one-time cutover checklist before merging](docs/DEPLOYMENT.md). The approved merge starts release automation after main passes.
