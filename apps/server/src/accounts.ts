@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import express, { type Response } from 'express'
 import { z } from 'zod'
 import { host, type Game } from '@king/engine'
-import type { Replay } from '@king/protocol'
+import { soloSaveLimit, type Replay } from '@king/protocol'
 
 const minute = 60_000
 const pageSize = 12
@@ -86,6 +86,9 @@ export class Accounts {
         FOREIGN KEY (room, actor) REFERENCES credentials ON DELETE CASCADE, PRIMARY KEY (room, actor), UNIQUE (room,account)
       ) STRICT;
       CREATE INDEX IF NOT EXISTS owner_rooms ON seat_owners(account);
+      CREATE VIEW IF NOT EXISTS active_solo_saves AS
+        SELECT o.room, o.actor, o.account FROM seat_owners o JOIN rooms r ON r.code=o.room
+        WHERE json_extract(r.snapshot,'$.solo')=1 AND json_extract(r.snapshot,'$.phase')<>'finished';
       CREATE TABLE IF NOT EXISTS account_history (
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
         actor TEXT NOT NULL, result TEXT NOT NULL, UNIQUE (account, actor)
@@ -132,9 +135,11 @@ export class Accounts {
       JOIN account_sessions s ON s.account=p.account JOIN rooms r ON r.code=p.room
       WHERE s.digest=? AND s.expires>? AND p.room=? AND p.actor=?
         AND json_extract(r.snapshot, '$.phase') <> 'finished'
+        AND (json_extract(r.snapshot,'$.solo') IS NOT 1 OR
+             (SELECT COUNT(*) FROM active_solo_saves WHERE account=p.account) < ?)
       ON CONFLICT DO NOTHING`,
       )
-      .run(digest(token), Date.now(), code, seatId)
+      .run(digest(token), Date.now(), code, seatId, soloSaveLimit)
   }
 
   // Called inside the transaction that commits the final game. Human seat UUIDs
@@ -415,12 +420,14 @@ export class Accounts {
         .prepare(
           `
         SELECT r.code AS code, r.touched AS touched, json_extract(seat.value,'$.name') AS name,
-        json_extract(r.snapshot,'$.turn') AS turn, json_extract(r.snapshot,'$.solo') AS solo
+        json_extract(r.snapshot,'$.turn') AS turn, json_extract(r.snapshot,'$.solo') AS solo,
+        CASE WHEN json_extract(r.snapshot,'$.solo') THEN p.actor END AS soloSeat,
+        json_extract(r.snapshot,'$.paused') AS paused
         FROM seat_owners p JOIN rooms r ON p.room=r.code,
           json_each(r.snapshot,'$.seats') seat
-        WHERE p.account=? AND p.actor=json_extract(seat.value,'$.id') AND r.touched>=?
+        WHERE p.account=? AND p.actor=json_extract(seat.value,'$.id') AND (r.touched>=? OR json_extract(r.snapshot,'$.solo')=1)
           AND json_extract(r.snapshot,'$.phase') <> 'finished'
-        ORDER BY r.touched DESC LIMIT 50`,
+        ORDER BY solo DESC, r.touched DESC LIMIT 50`,
         )
         .all(id, Date.now() - sessionLifetime)
       return res.json({ games })

@@ -18,7 +18,16 @@ import {
   type Move,
   type Posting,
 } from '@king/engine'
-import type { Access, RematchPass, GameSetup, Category, Command, LedgerRow } from '@king/protocol'
+import {
+  soloSaveLimit,
+  type SoloSave,
+  type Access,
+  type RematchPass,
+  type GameSetup,
+  type Category,
+  type Command,
+  type LedgerRow,
+} from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
 export interface Session {
@@ -34,6 +43,8 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const invitation = (length: number) =>
   Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('')
 const ttl = 7 * 24 * 60 * 60 * 1000
+// The same retention predicate protects sweep, resume and direct loads.
+const retained = '(touched >= ? OR EXISTS (SELECT 1 FROM active_solo_saves WHERE room=rooms.code))'
 
 export function nextDeadline(game: Game) {
   if (game.paused || game.phase === 'finished' || game.phase === 'lobby') return
@@ -161,8 +172,18 @@ export class Store {
     })
   }
 
-  endSolo(code: string, actor: string) {
+  endSolo(code: string, actor: string, fromAccount?: { login: unknown }) {
     return this.transaction(() => {
+      if (fromAccount) {
+        const account = accountFor(this.db, fromAccount.login)
+        if (
+          !account ||
+          !this.db
+            .prepare('SELECT 1 FROM active_solo_saves WHERE room=? AND actor=? AND account=?')
+            .get(code, actor, account)
+        )
+          throw new RuleError('This solo save is unavailable. Check your sign-in.')
+      }
       const { game } = this.load(code)
       if (
         !game.solo ||
@@ -180,7 +201,7 @@ export class Store {
   expire() {
     this.db.prepare('DELETE FROM rematch_passes WHERE expires<=?').run(Date.now())
     return this.db
-      .prepare('DELETE FROM rooms WHERE touched < ? RETURNING code')
+      .prepare('DELETE FROM rooms WHERE NOT ' + retained + ' RETURNING code')
       .all(Date.now() - ttl)
       .map((row) => String(row.code))
   }
@@ -205,7 +226,7 @@ export class Store {
 
   private load(code: string) {
     const row = this.db
-      .prepare('SELECT * FROM rooms WHERE code = ? AND touched >= ?')
+      .prepare('SELECT * FROM rooms WHERE code = ? AND ' + retained)
       .get(code, Date.now() - ttl)
     if (!row) throw new RuleError('Room not found or expired.')
     if (row.simulation !== discs.version || row.map_revision !== String(mapRevision))
@@ -322,7 +343,7 @@ export class Store {
     return !!this.db
       .prepare(
         `SELECT 1 FROM credentials JOIN rooms ON room=code
-      WHERE code=? AND digest=? AND touched>=? AND json_extract(snapshot,'$.phase')<>'finished'`,
+      WHERE code=? AND digest=? AND ${retained} AND json_extract(snapshot,'$.phase')<>'finished'`,
       )
       .get(code, digest(token), Date.now() - ttl)
   }
@@ -367,10 +388,32 @@ export class Store {
     return { game, actor, token }
   }
 
+  // Reserve account capacity inside the same write transaction as the new
+  // game. A rejected fourth start must not leave an orphan or a rematch link.
+  private bindSolo(game: Game, actor: string, login: unknown, creating: boolean): SoloSave | undefined {
+    if (!game.solo || game.phase === 'finished' || !login) return
+    const account = accountFor(this.db, login)
+    if (!account || typeof login !== 'string') {
+      if (creating) throw new RuleError('Sign in again to start a saved solo game.')
+      return 'unlinked'
+    }
+    this.accounts.link(login, game.code, actor)
+    const owner = this.db
+      .prepare('SELECT account FROM seat_owners WHERE room=? AND actor=?')
+      .get(game.code, actor)
+    if (owner) return owner.account === account ? 'saved' : 'unlinked'
+    if (creating)
+      throw new RuleError(
+        'All ' + soloSaveLimit + ' solo saves are in use. Finish or close a game in Account & history first.',
+      )
+    // Signing in partway through guest play must not strand the controller.
+    return 'full'
+  }
+
   access(
     request: Access,
     login?: unknown,
-  ): { game: Game; actor: string; token?: string; watchCode?: string } {
+  ): { game: Game; actor: string; token?: string; watchCode?: string; soloSave?: SoloSave } {
     if (request.type === 'watch') {
       const row = this.db.prepare('SELECT room FROM watch_codes WHERE code = ?').get(request.code)
       if (!row) throw new RuleError('Watch code not found or expired.')
@@ -379,8 +422,13 @@ export class Store {
       return { game, actor: viewer, watchCode: request.code, token: undefined }
     }
     return this.transaction(() => {
-      if (request.type === 'rematch') return this.rematch(request)
-      if (request.type === 'recover') return this.recover(request.code, login)
+      if (request.type === 'rematch' || request.type === 'recover') {
+        const result = request.type === 'rematch' ? this.rematch(request) : this.recover(request.code, login)
+        return {
+          ...result,
+          soloSave: this.bindSolo(result.game, result.actor, login, request.type === 'rematch'),
+        }
+      }
       if (request.type === 'resume') {
         const { code, token } = request
         const row = this.db
@@ -394,6 +442,7 @@ export class Store {
           game,
           actor,
           token,
+          soloSave: this.bindSolo(game, actor, login, false),
           watchCode: actor === host && !game.solo ? this.watchCode(code) : undefined,
         }
       }
@@ -487,7 +536,13 @@ export class Store {
       }
       const token = randomBytes(32).toString('base64url')
       this.db.prepare('INSERT INTO credentials VALUES (?,?,?)').run(game.code, actor, digest(token))
-      return { game, actor, token, watchCode: actor === host ? this.watchCode(game.code) : undefined }
+      return {
+        game,
+        actor,
+        token,
+        soloSave: this.bindSolo(game, actor, login, true),
+        watchCode: actor === host ? this.watchCode(game.code) : undefined,
+      }
     })
   }
 

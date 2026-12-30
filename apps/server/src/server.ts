@@ -345,9 +345,16 @@ export function createGameServer(path: string, options = socketConfig({})) {
       try {
         if (parsed.data.type === 'resume' || parsed.data.type === 'recover') checkDeadline(parsed.data.code)
         const login: unknown = client.handshake.auth?.account
-        const { game, actor, token, watchCode } = store.access(parsed.data, login)
+        const { game, actor, token, watchCode, soloSave } = store.access(parsed.data, login)
         const player = actor !== host && actor !== viewer
-        if (player && !game.passPlay && typeof login === 'string' && login.length <= 256 && !game.report) {
+        if (
+          player &&
+          !game.solo &&
+          !game.passPlay &&
+          typeof login === 'string' &&
+          login.length <= 256 &&
+          !game.report
+        ) {
           try {
             store.accounts.link(login, game.code, actor)
           } catch {
@@ -376,6 +383,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
         ack({
           ok: true,
           token,
+          soloSave,
           revision: game.revision,
           seatId: game.passPlay?.seat ?? (player ? actor : undefined),
           snapshot: view(game, session, audience),
@@ -422,6 +430,32 @@ export function createGameServer(path: string, options = socketConfig({})) {
       }
     })
 
+    function clearSolo(code: string) {
+      clearTimeout(computers.get(code)?.timer)
+      computers.delete(code)
+      schedule(code)
+      clearPreview(code)
+      for (const [other] of members(code)) {
+        sessions.delete(other)
+        other.emit('soloEnded', code)
+      }
+    }
+
+    client.on('closeSoloSave', (code, seatId, ack) => {
+      if (typeof ack !== 'function' || !messages()) return
+      const input = wire.closeSave.safeParse({ code, seatId })
+      if (!input.success) return ack({ ok: false, error: 'Invalid solo save.' })
+      try {
+        const revision = store.endSolo(input.data.code, input.data.seatId, {
+          login: client.handshake.auth?.account,
+        })
+        ack({ ok: true, revision })
+        clearSolo(input.data.code)
+      } catch (error) {
+        reject(ack, error)
+      }
+    })
+
     client.on('endSolo', (code, ack) => {
       if (typeof ack !== 'function') return
       const session = sessions.get(client)
@@ -429,15 +463,8 @@ export function createGameServer(path: string, options = socketConfig({})) {
         return ack({ ok: false, error: 'Reconnect to your solo game.' })
       try {
         const revision = store.endSolo(code, session.actor)
-        clearTimeout(computers.get(code)?.timer)
-        computers.delete(code)
-        schedule(code)
-        clearPreview(code)
         ack({ ok: true, revision })
-        for (const [other] of members(code)) {
-          sessions.delete(other)
-          other.emit('soloEnded', code)
-        }
+        clearSolo(code)
       } catch (error) {
         reject(ack, error)
       }
