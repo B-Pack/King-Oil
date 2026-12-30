@@ -128,7 +128,17 @@ The web app decodes a small MP3 on the first browser gesture. The cue table maps
 
 The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
+## Board motion in v0.9.3
+
+The web client derives short-lived visual effects from committed holds, strikes and the role-filtered activity feed. The projected server clock sets their age on mount. The last appended line and its ordinal identify the new bar on parallel routes. The deed uses the current owner and the plotted label. The well beacon starts at the rig handoff, using the drill duration at that instant. Bankruptcy takes priority over a new turn recorded in the same revision. Grouped payments retain direction and category. The banner totals only visible movements and the board batches coins in one instanced mesh, keeping the separate pipeline bill animation on each paid bar.
+
+Camera follow is a per-device Gameplay preference, enabled by default. Normal computer purchases, pipeline builds and refineries briefly frame their targets using the current bearing. Orbit input cancels the flight. Inspection, filtering, review, pause, skipping, fast computers and reduced motion suppress automatic computer close-ups. No client animation acknowledges a hold or changes any turn deadline.
+
+Compact or low-quality expanded fields cap both paper and ownership textures at 2048 pixels per side. The layout cache keys on visible piece inputs, so a new bid or clock update leaves instance buffers intact. Classic shed placement is computed on demand. Only changing pieces need falling transforms. Board coordinates, hit testing and geology remain shared with the existing map.
+
 ## Background music
+
+In v0.9.3 the default order keeps native looping. Shuffle draws from the remaining chapters before starting another pass. Previous follows up to 100 recent choices and Next retraces that path after a step back. Repeat one takes priority at the next boundary while manual track changes remain available. In these modes media events and a short timer near the chapter fade check actual playback time before seeking. Only shuffle and repeat flags persist under `king-oil:playlist`. Listening history stays in memory.
 
 The v0.9.2 soundtrack combines five owner-supplied MP3s with level matching (approximately −18 LUFS per track) and short edge fades in one 10:44 stereo stream. The browser loops it natively. The offsets in `apps/web/src/soundtrack.ts` map the media clock to the credit and act as seek targets. Keep them aligned with the mix when changing songs. Source links only open at the player’s request. Credits use the supplied file names.
 

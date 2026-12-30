@@ -391,12 +391,19 @@ test('device volume persists from the lobby and controls the live soundtrack ind
     await settings.tap()
     await expect(effects).toHaveValue('100')
     await expect(music).toHaveValue('20')
+    const follow = phone.getByRole('switch', { name: 'Follow computer moves in 3D' })
+    const gameplay = phone.locator('.settings-group > summary').filter({ hasText: 'Gameplay' })
+    await gameplay.tap()
+    await expect(follow).toBeChecked()
+    await follow.tap()
     await effects.fill('35')
     await music.fill('0')
     await phone.reload()
     await phone.getByTestId('play-solo').tap()
     await phone.getByTestId('start-solo').tap()
     await settings.tap()
+    if (!(await follow.isVisible())) await gameplay.tap()
+    await expect(follow).not.toBeChecked()
     await expect(effects).toHaveValue('35')
     await expect(music).toHaveValue('0')
     expect((await playback()).seconds).toBeUndefined()
@@ -481,8 +488,34 @@ test('the Western playlist credits each artist, loops and carries from the main 
       )
     }
     await expect(current).toContainText(artists[0])
-    await current.getByLabel('Next track').tap()
+    await list.getByLabel('Next track').tap()
     await expect(current).toContainText(artists[1])
+    await list.getByLabel('Previous track').tap()
+    await expect(current).toContainText(artists[0])
+    await list.getByLabel('Repeat current track').tap()
+    await player.evaluate((e: HTMLMediaElement) => {
+      e.currentTime = 128.45
+    })
+    await expect.poll(() => player.evaluate((e: HTMLMediaElement) => e.currentTime)).toBeLessThan(4)
+    await expect(current).toContainText(artists[0])
+    await list.getByLabel('Repeat current track').tap()
+    await list.getByLabel('Shuffle').tap()
+    await player.evaluate((e: HTMLMediaElement) => {
+      e.currentTime = 128.45
+    })
+    await expect(current).not.toContainText(artists[0])
+    const credit = await current.textContent()
+    const shuffled = artists.findIndex((artist) => credit?.includes(artist))
+    expect(shuffled).toBeGreaterThan(0)
+    // Simulate a decoder delivering the frame just before the chapter.
+    await player.evaluate(async (e: HTMLMediaElement, start) => {
+      const done = new Promise((resolve) => e.addEventListener('seeked', resolve, { once: true }))
+      e.currentTime = start - 0.025
+      await done
+    }, starts[shuffled])
+    await expect(current).toHaveText(credit!)
+    await list.getByLabel('Previous track').tap()
+    await expect(current).toContainText(artists[0])
     await list.locator('li').nth(3).getByRole('button').tap()
     await expect(current).toContainText(artists[3])
     await phone.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).tap()
@@ -493,6 +526,9 @@ test('the Western playlist credits each artist, loops and carries from the main 
     await expect
       .poll(() => player.evaluate((e: HTMLMediaElement) => !e.paused && e.currentTime > 411.4))
       .toBe(true)
+    await phone.reload()
+    await settings.tap()
+    await expect(list.getByLabel('Shuffle')).toHaveAttribute('aria-pressed', 'true')
     expect(requests).toEqual([])
   } finally {
     await phone.close()

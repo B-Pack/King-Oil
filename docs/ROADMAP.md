@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.3 adds 3D purchase, pipeline, well and bankruptcy cues, grouped payments, optional computer camera tracking, lighter expanded maps and playback controls. Next, check the camera on a physical phone and TV, especially when watching consecutive computer moves on an 81-plot board.
+
 v0.9.2 groups settings, orders experimental options and adds a five-track Western loop, a dry well air release and a full plunger stroke for all drilling outcomes. Check the mix in a shared room with both TV and companion devices.
 
 v0.9.1 scatters sites throughout odd-shaped parcels, enlarges well targets and reduces music during important cues. Next, evaluate touch accuracy and the automatic fade on physical phones and TV speakers at a shared table.

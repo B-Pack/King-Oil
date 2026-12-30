@@ -37,7 +37,15 @@ function shedSpot(plot: Plot): Point {
     }
   return spot
 }
-const spots = plots.map(shedSpot)
+const spots = new Map<Plot, Point>()
+function shedAt(plot: Plot) {
+  let point = spots.get(plot)
+  if (!point) {
+    point = shedSpot(plot)
+    spots.set(plot, point)
+  }
+  return point
+}
 const byMap = new WeakMap<BoardMap, Map<string, Site>>()
 function socketsFor(map: BoardMap) {
   let lookup = byMap.get(map)
@@ -59,7 +67,7 @@ export function layout(room: Pick<Snapshot, 'seats' | 'strikes' | 'pipes' | 'plo
       .filter((plot) => !drilled.has(plot))
       .map((plot) => {
         const [u, v] = map.plots[plot - 1].label
-        const [x, y] = map.expanded ? [u + 96, v + 3] : spots[plot - 1]
+        const [x, y] = map.expanded ? [u + 96, v + 3] : shedAt(plots[plot - 1])
         return { plot, x, y, colour: colours[seat.colour] }
       }),
   )

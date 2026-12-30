@@ -1,5 +1,16 @@
 # Development status
 
+## v0.9.3 · Board animations and playback controls
+
+Based on main 9d41774 after PR #36. Root, server, web and the example image version target 0.9.3.
+
+- A [3D purchase marker](docs/ARCHITECTURE.md#board-motion-in-v093) shows the company's name, emblem and plot number. A travelling collar marks the new line on parallel routes. A short ring marks a fresh derrick or cap. Bankruptcy highlights the company's remaining land and the auction notice gives the lot count.
+- Payment ribbons and coin paths use the visible activity feed, grouping parallel amounts by direction and category. No game state, turn timing, finances, server projections or save formats changed.
+- Normal computer moves get a brief close-up. Dragging, inspecting a plot, using fast play or disabling **Gameplay → Follow computer moves in 3D** keeps the player in control. Compact expanded maps limit texture dimensions. Existing piece layouts survive unrelated state updates.
+- **Audio** adds Shuffle, Previous and Repeat current track to the [five-track mix](docs/ARCHITECTURE.md#background-music). Listening order stays in memory, and the two mode switches are local device preferences. No new audio assets.
+- Local verification passed the disc run, unchanged calibration audit, Compose validation, web build and three mobile Chromium scenarios. A WebGL fixture rendered 12 companies and all 760 sites on 81 plots, filtered to one owner's seven plots and focused plot 81. Both compact map layers measured 2048 × 1926 pixels.
+- PR #37 caught an extra shuffle advance near a chapter boundary. Custom playback now checks the end of the selected track and tests include a seek 25 ms before its start. Require green full browser, unit and both native image checks before merge. Next, inspect the camera on physical phones and TVs with a large table. Leave merging and release automation to the owner.
+
 ## v0.9.2 · Western playlist and organized settings
 
 Based on main 173d863 after PR #35. Root, web, server and example image target 0.9.2.

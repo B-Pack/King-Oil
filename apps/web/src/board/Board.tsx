@@ -14,6 +14,7 @@ import type { BoardProps } from '../contract'
 import { Camera, fov } from './Camera'
 import { Pieces, Highlight } from './Pieces'
 import { eventTarget, layout } from './layout'
+import { Beacon } from './FieldStamp'
 import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
@@ -225,15 +226,27 @@ export default function Board(props: BoardProps) {
   useEffect(() => {
     if (props.view.mode === 'reset' || props.view.mode === 'overhead') change(overview)
   }, [props.view.key, map])
+  const compact = !!props.compact || props.quality === 'low'
   const reviewing = !!props.review
   const focus = props.review?.target
   const search = useMemo(
     () => (reviewing ? { filter: 'all', plot: focus?.plot, siteId: focus?.siteId } : liveSearch),
     [reviewing, focus, liveSearch],
   )
-  const [placed, setPlaced] = useState<number>()
+  const [placed, setPlaced] = useState<{ at: number; landed: number }>()
   const drill = props.reduced ? null : props.animation
-  const site = sites.find((s) => s.id === drill?.siteId)
+  const site = drill && sites.find((s) => s.id === drill.siteId)
+  const latest = props.room?.strikes.at(-1)
+  const landing =
+    latest &&
+    latest.at === placed?.at &&
+    !props.reduced &&
+    !reviewing &&
+    !props.room?.skipping &&
+    !props.room?.paused &&
+    props.now() < placed.landed + 1700
+      ? sites.find((s) => s.id === latest.siteId)
+      : undefined
   const lobby = !expanded && props.room?.phase === 'lobby' ? props.room.code : null
   const started = useMemo(() => (lobby ? performance.now() : 0), [lobby])
   const target = props.review
@@ -267,7 +280,7 @@ export default function Board(props: BoardProps) {
           aria-label="Interactive 3D oil field. Drag to orbit, scroll to zoom, double tap to focus."
         >
           {expanded ? (
-            <Expansion map={map} />
+            <Expansion map={map} compact={compact} />
           ) : (
             <>
               <Tabletop />
@@ -277,6 +290,7 @@ export default function Board(props: BoardProps) {
           {props.room &&
             (expanded || reviewing || props.room.modifiers?.some((m) => m.region !== undefined)) && (
               <FieldGuide
+                compact={compact}
                 room={props.room}
                 search={search}
                 focus={target?.plot}
@@ -286,12 +300,13 @@ export default function Board(props: BoardProps) {
           {props.room && (
             <Pieces
               room={props.room}
-              reduced={props.reduced}
+              reduced={props.reduced || reviewing || !!props.room.skipping || props.room.paused}
               now={props.now}
-              hidden={drill?.at === placed ? null : drill}
+              hidden={drill?.at === placed?.at ? null : drill}
             />
           )}
           <Highlight map={map} target={target} />
+          {landing && placed && <Beacon x={landing.x} y={landing.y} now={props.now} at={placed.landed} />}
           {site && drill && (
             <Rig
               key={drill.at}
@@ -299,7 +314,7 @@ export default function Board(props: BoardProps) {
               strike={drill}
               now={props.now}
               duration={props.duration}
-              onReplace={() => setPlaced(drill.at)}
+              onReplace={() => setPlaced({ at: drill.at, landed: drill.at + props.duration * 0.81 })}
             />
           )}
           <Camera {...props} started={started} search={search} />

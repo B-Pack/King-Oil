@@ -78,9 +78,9 @@ function shape(ctx: CanvasRenderingContext2D, polygon: Point[]) {
   for (const [x, y] of polygon) ctx.lineTo(x, y)
   ctx.closePath()
 }
-function paper(map: BoardMap) {
+function paper(map: BoardMap, compact: boolean) {
   const { width, height, plots, sites } = map
-  const scale = Math.min(2.5, 3072 / Math.max(width, height))
+  const scale = Math.min(2.5, (compact ? 2048 : 3072) / Math.max(width, height))
   const ctx = canvas(width * scale, height * scale)
   ctx.scale(ctx.canvas.width / width, ctx.canvas.height / height)
   const image = makeArt(true)
@@ -148,12 +148,12 @@ function plaque(total: number, sites: number) {
   return texture(c)
 }
 const rail = { color: '#10523a', shininess: 58, specular: '#354333' }
-export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
+export const Expansion = memo(function Expansion({ map, compact }: { map: BoardMap; compact: boolean }) {
   const { width, height } = map
   const parts = useMemo(
     () => ({
       ...(map.highlands ? { ridges: relief(map) } : {}),
-      art: paper(map),
+      art: paper(map, compact),
       insert: punchedInsert(map),
       base: new RoundedBoxGeometry(width + 72, 44, height + 100, 3, 17),
       side: new RoundedBoxGeometry(35, 24, height + 51, 2, 8),
@@ -161,7 +161,7 @@ export const Expansion = memo(function Expansion({ map }: { map: BoardMap }) {
       upper: new RoundedBoxGeometry(width + 55, 24, 61, 2, 8),
       plaque: plaque(map.plots.length, map.sites.length),
     }),
-    [map, width, height],
+    [map, width, height, compact],
   )
   useEffect(() => () => Object.values(parts).forEach((v) => v.dispose()), [parts])
   return (
@@ -210,7 +210,9 @@ export function FieldGuide({
   search,
   focus,
   changes,
+  compact,
 }: {
+  compact: boolean
   room: Snapshot
   search: Search
   focus?: number
@@ -235,7 +237,9 @@ export function FieldGuide({
     drilling || room.modifiers?.some((m) => m.id === 'moratorium') ? room.strikes.map((s) => s.siteId) : null,
   ])
   const layer = useMemo(() => {
-    const ctx = canvas(width, height)
+    const scale = compact ? Math.min(1, 2048 / Math.max(width, height)) : 1
+    const ctx = canvas(width * scale, height * scale)
+    ctx.scale(ctx.canvas.width / width, ctx.canvas.height / height)
     ctx.translate(width / 2 - 500, height / 2 - 500)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -364,7 +368,7 @@ export function FieldGuide({
       }
     }
     return texture(ctx)
-  }, [visualKey, search.filter, map, width, height, showRegions])
+  }, [visualKey, search.filter, map, width, height, showRegions, compact])
   useEffect(() => () => layer.dispose(), [layer])
   return (
     <mesh position={[0, 0.35, 0]} rotation={[-Math.PI / 2, 0, 0]}>

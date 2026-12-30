@@ -26,6 +26,7 @@ export interface ScreenProps {
   rules: () => void
 }
 export interface BoardProps {
+  followBots?: boolean
   review?: BoardReview
   compact?: boolean
   viewScope?: string

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentRef } from 'react'
+import { actionFocus, focusMs } from './scene'
 import { basinRadius } from './siteTargets'
 import { saveView, savedView } from './viewMemory'
 import { OrbitControls } from '@react-three/drei'
@@ -11,7 +12,7 @@ import { floor, half, table } from './mould'
 
 export const fov = 20
 type Pose = { target: Vector3; eye: Vector3 }
-type Flight = { start: Pose; end: Pose; time: number; kind: 'focus' | 'drill' | 'window' }
+type Flight = { start: Pose; end: Pose; time: number; kind: 'focus' | 'drill' | 'window' | 'move' }
 
 function viewAt(target: Vector3, distance: number, elevation: number, azimuth = 0): Pose {
   const eye = new Vector3().setFromSphericalCoords(distance, Math.PI / 2 - elevation, azimuth)
@@ -47,6 +48,9 @@ function frame(aspect: number, overhead: boolean, map: BoardMap) {
 
 export function Camera({
   room,
+  followBots = true,
+  review,
+  target: selection,
   search,
   view,
   onSelect,
@@ -61,6 +65,19 @@ export function Camera({
   const { width, height, plots, sites } = map
   const key = viewScope ? viewScope + ':3d' : ''
   const lastView = useRef(view.key)
+  const manual = useRef(false)
+  const following =
+    followBots &&
+    !review &&
+    !reduced &&
+    !room?.paused &&
+    !room?.skipping &&
+    !selection &&
+    !search.plot &&
+    search.filter === 'all'
+  const move = following ? actionFocus(room) : undefined
+  const computerDrill = !!animation && room?.seats.some((s) => s.id === animation.seatId && s.bot)
+  const showDrill = !computerDrill || (following && room?.botSpeed !== 'fast')
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const { camera, size, invalidate, gl } = useThree()
   const flight = useRef<Flight | null>(null)
@@ -179,6 +196,28 @@ export function Camera({
     }
   }, [started, reduced])
   useLayoutEffect(() => {
+    if (!move || manual.current || flight.current || now() - move.at > focusMs * 0.32) return
+    const distance = Math.max(530, (move.span * 3.25) / Math.min(1, aspect))
+    const start = pose()
+    // Keep the user's bearing. The target and eye move together, returning
+    // to the untouched view before the next normal-speed computer action.
+    const origin = start.eye.clone().sub(start.target)
+    flight.current = {
+      kind: 'move',
+      time: move.at,
+      start,
+      end: viewAt(new Vector3(...table(move.x, move.y, 12)), distance, 1.06, Math.atan2(origin.x, origin.z)),
+    }
+    invalidate()
+    return () => {
+      if (flight.current?.kind === 'move') {
+        applyPose(flight.current.start)
+        flight.current = null
+      }
+    }
+  }, [move?.at])
+  useLayoutEffect(() => {
+    if (!showDrill || manual.current) return
     const location = sites.find((s) => s.id === animation?.siteId)
     if (!animation || !location || reduced) return
     const dry = animation.outcome === 'dry'
@@ -196,21 +235,23 @@ export function Camera({
         flight.current = null
       }
     }
-  }, [animation?.at, reduced])
+  }, [animation?.at, reduced, showDrill])
   useFrame(() => {
     const current = flight.current
     if (!current) return
     const { start, end, time, kind } = current
     const t =
-      kind === 'drill'
-        ? (now() - time) / duration
+      kind === 'drill' || kind === 'move'
+        ? (now() - time) / (kind === 'move' ? focusMs : duration)
         : (performance.now() - time) / (kind === 'window' ? 2700 : 360)
     const weight =
-      kind === 'drill'
-        ? MathUtils.smoothstep(t, 0, 0.22) * (1 - MathUtils.smoothstep(t, 0.81, 1))
-        : kind === 'window'
-          ? MathUtils.smoothstep(t, 0, 0.19) * (1 - MathUtils.smoothstep(t, 0.77, 1))
-          : MathUtils.smoothstep(t, 0, 1)
+      kind === 'move'
+        ? MathUtils.smoothstep(t, 0, 0.26) * (1 - MathUtils.smoothstep(t, 0.72, 1))
+        : kind === 'drill'
+          ? MathUtils.smoothstep(t, 0, 0.22) * (1 - MathUtils.smoothstep(t, 0.81, 1))
+          : kind === 'window'
+            ? MathUtils.smoothstep(t, 0, 0.19) * (1 - MathUtils.smoothstep(t, 0.77, 1))
+            : MathUtils.smoothstep(t, 0, 1)
     applyPose({
       eye: start.eye.clone().lerp(end.eye, weight),
       target: start.target.clone().lerp(end.target, weight),
@@ -256,8 +297,12 @@ export function Camera({
         maxDistance={Math.max(4400, frame(aspect, false, map).eye.length() * 1.42)}
         maxPolarAngle={Math.PI / 2 - 0.085}
         screenSpacePanning={false}
-        onEnd={() => remember(pose())}
+        onEnd={() => {
+          manual.current = false
+          remember(pose())
+        }}
         onStart={() => {
+          manual.current = true
           flight.current = null
         }}
       />

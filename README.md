@@ -1,6 +1,10 @@
-# King Oil · v0.9.2 local review
+# King Oil · v0.9.3 local review
 
-The five-song Western playlist starts after you tap or click in the main menu. It continues through the lobby and game, then loops. **Settings → Audio** shows the current song and artist. Choose **Next track** to skip ahead, or open **Western playlist** to select a song or follow its title to Pixabay.
+On the 3D board, watch a new pipeline grow across its border, see the buyer’s logo on a sold plot and look for the gold rings around a newly drilled well. The payment banner groups visible transfers and the bankruptcy notice counts the plots going to auction.
+
+The camera follows computer moves at normal speed and returns to your view. Drag to take control, or turn off **Settings → Gameplay → Follow computer moves in 3D**. Reduced motion also disables these camera moves.
+
+The five-song Western playlist starts after you tap or click in the main menu. It continues through the lobby and game, then loops. **Settings → Audio** shows the current song and artist. Choose **Shuffle** to vary the order, **Previous track** to retrace what you heard, **Next track** to skip ahead or **Repeat current track** to loop one song. Open **Western playlist** to pick a song or follow its title to Pixabay. The browser remembers shuffle and repeat on this device.
 
 The plunger now drops all the way on each drill. Oil lifts it to three bands for shallow, two for medium or one for deep. Dry holes leave it down and release a puff of dust with a hiss.
 
