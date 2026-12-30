@@ -14,7 +14,9 @@ v0.7.3 adds local plot and well inspection from History, change outlines and tim
 
 v0.7.4 adds computer investment and reserve decisions. Follow up with human observations on negotiation pacing, plus larger simulation samples with varied decks, team sizes and bank reserves.
 
-v0.8.0 adds [invite-only tables, friend availability, team signals and rematches](SOCIAL.md). Next, playtest a full team rematch with one absentee, test friend discovery on physical phones, and review whether players need a longer return window after leaving results.
+v0.8.0 adds [invite-only tables, friend availability, team signals and rematches](SOCIAL.md). Test friend discovery on physical phones.
+
+v0.8.4 adds a timed return from the home screen for hosts and players. Playtest the 15-minute window with a group on physical phones. Check whether people have time to read the graphs, leave results and return to a team table before the group replaces an absentee.
 
 1. **Local review complete.** Published the reviewed 3D table, two controllers, drill, recovery and survey as the separate [milestone-1 branch](https://github.com/B-Pack/King-Oil/tree/milestone-1).
 2. **Full local game implemented.** Two to four seats, animated first pick, active-player confirmation, Wildcat deck, finite cash, multi-property drilling, fire, trading, pipelines, auctions, bank history, rulebook and postgame report. The supplied simulator remains provisional pending measurements on a physical copy. See [design decisions](GAME_DESIGN.md) for the assumptions.
