@@ -5,6 +5,9 @@ import { now } from './session'
 import source from './effects.mp3'
 import radio from './oilfield-radio.mp3'
 import type { Levels } from './AudioSettings'
+import type { Soundtrack } from './soundtrack'
+
+type Mix = Levels & { file?: Blob; loop: boolean; next: () => void }
 
 function createMixer(ctx: AudioContext) {
   const effects = ctx.createGain()
@@ -24,11 +27,20 @@ function createMixer(ctx: AudioContext) {
     }
   }
   let player: HTMLAudioElement | undefined
+  let current: Blob | undefined
+  let url: string | undefined
   // Route both through Web Audio so the sliders also work on mobile Safari.
-  function sync(levels: Levels) {
+  function sync(levels: Mix) {
     if (!levels.effects && effects.gain.value) balance()
     effects.gain.value = levels.effects / 100
     music.gain.value = levels.music / 100
+    if (current !== levels.file) {
+      player?.pause()
+      player?.removeAttribute('src')
+      if (url) URL.revokeObjectURL(url)
+      current = levels.file
+      url = undefined
+    }
     if (!levels.music || document.hidden) {
       player?.pause()
       return
@@ -36,10 +48,14 @@ function createMixer(ctx: AudioContext) {
     if (!player) {
       const element = new Audio()
       ctx.createMediaElementSource(element).connect(music)
-      element.loop = true
-      element.src = radio
       player = element
     }
+    if (!player.hasAttribute('src')) {
+      url = current ? URL.createObjectURL(current) : undefined
+      player.src = url ?? radio
+    }
+    player.loop = levels.loop
+    player.onended = levels.next
     if (player.paused)
       void player.play().catch(() => {
         // The next local gesture can retry if autoplay was blocked.
@@ -49,6 +65,7 @@ function createMixer(ctx: AudioContext) {
     player?.pause()
     player?.removeAttribute('src')
     player?.load()
+    if (url) URL.revokeObjectURL(url)
     void ctx.close().catch(() => {})
   }
   return { ctx, effects, sync, balance, dispose }
@@ -62,15 +79,22 @@ export function useEffects(
   duration: number,
   skipped: number,
   levels: Levels,
+  soundtrack: Soundtrack,
 ) {
   const audio = useRef<ReturnType<typeof createMixer> | null>(null)
   const music = !muted && room && !room.paused ? levels.music : 0
   const effects = muted ? 0 : levels.effects
-  const latest = useRef({ effects, music })
+  const file = soundtrack.current?.file
+  const loop = soundtrack.playlist.length < 2
+  const next = useRef(soundtrack.next)
+  const latest = useRef<Mix>({ effects, music, file, loop, next: () => next.current() })
   useEffect(() => {
-    latest.current = { effects, music }
+    next.current = soundtrack.next
+  })
+  useEffect(() => {
+    latest.current = { effects, music, file, loop, next: () => next.current() }
     audio.current?.sync(latest.current)
-  }, [effects, music])
+  }, [effects, music, file, loop])
   const buffer = useRef<Promise<AudioBuffer> | null>(null)
   const playing = useRef(new Set<AudioBufferSourceNode>())
   const sequence = useRef(0)

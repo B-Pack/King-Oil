@@ -128,6 +128,10 @@ The web app decodes one small MP3 containing 14 original, isolated effects on th
 
 ## Background music
 
+In v0.9.2 the five Pixabay entries in `apps/web/src/soundtrack.ts` are source links. The numeric IDs distinguish identical titles. The release includes no Pixabay audio. **Settings → Audio** accepts a player’s own MP3 or WAV and artist credit per entry. A local media probe checks playback before storing the recording and credit in IndexedDB (`king-oil:soundtrack`). The store belongs to the browser profile on this origin and does not sync across devices. A shared TV retains added files until someone removes them or clears site data.
+
+The mixer plays the saved subset in catalogue order. A single recording repeats natively. With multiple tracks the media element’s ended event advances to the next song and wraps at the end. Changing recordings revokes the previous object URL. Empty or unavailable storage leaves the bundled soundtrack available. Source pages open only on request.
+
 From v0.9.1 the player’s music gain feeds a second gain node. Audible drill, strike, dry cap, bid, gavel and bell cues temporarily lower this node to 45%. The Web Audio clock schedules recovery after the last overlapping cue. Stopping a cue or turning off effects cancels the pending fade. Neither slider nor the playback position changes.
 
 The local mixer sends scheduled cues and one looping media element through independent Web Audio gain nodes. Effects default to 100% of the original cue levels. Music defaults to 20% at the host display, in solo and in pass & play. Companion seats and secondary Watch displays default to 0%. An explicit slider setting overrides the corresponding default on this browser. Master mute preserves both levels. Muting, hiding the tab, disconnecting, pausing or leaving stops playback. The next eligible gesture can resume a blocked player. No audio state is sent to the server.

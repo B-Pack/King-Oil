@@ -417,3 +417,104 @@ test('device volume persists from the lobby and controls the live soundtrack ind
     await game.close()
   }
 })
+
+test('the local Western playlist credits each source, loops and restores the built-in music', async ({
+  browser,
+}, info) => {
+  const game = await serve(info.outputPath('playlist.sqlite'))
+  const phone = await browser.newPage(mobile)
+  const settings = phone.getByLabel('Settings', { exact: true }).first()
+  const list = phone.locator('.ko-playlist')
+  const ids = [618214, 636460, 350098, 314736, 149423]
+  // 30 seconds of silence. End each track with a seek to test real media events.
+  const buffer = Buffer.alloc(44 + 8000 * 30, 128)
+  buffer.write('RIFF')
+  buffer.writeUInt32LE(buffer.length - 8, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(1, 22)
+  buffer.writeUInt32LE(8000, 24)
+  buffer.writeUInt32LE(8000, 28)
+  buffer.writeUInt16LE(1, 32)
+  buffer.writeUInt16LE(8, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(buffer.length - 44, 40)
+  const requests: string[] = []
+  phone.on('request', (req) => {
+    if (req.url().includes('pixabay.com')) requests.push(req.url())
+  })
+  try {
+    await phone.addInitScript(() => {
+      const attach = AudioContext.prototype.createMediaElementSource
+      AudioContext.prototype.createMediaElementSource = function (el) {
+        el.id = 'test-player'
+        document.body.appendChild(el)
+        return attach.call(this, el)
+      }
+    })
+    await phone.goto(game.url)
+    await settings.tap()
+    await expect(phone.locator('.settings-group > summary')).toHaveText([
+      'Audio',
+      'Gameplay',
+      'Display & accessibility',
+      'About King Oil',
+    ])
+    await capture(phone, 'settings')
+    await list.locator('summary').tap()
+    await expect(list.locator('li a')).toHaveCount(5)
+    await list.locator('summary').evaluate((node) => node.scrollIntoView({ block: 'start' }))
+    await capture(phone, 'music')
+    for (const id of ids) {
+      const row = list.locator('li').filter({ hasText: String(id) })
+      await expect(row.locator('a')).toHaveAttribute(
+        'href',
+        new RegExp('^https://pixabay.com/music/.*-' + id + '/$'),
+      )
+      await row.getByRole('button', { name: 'Add ' + id }).tap()
+      await row.getByLabel('Artist').fill('Test artist ' + id)
+      const file = row.locator('input[type=file]')
+      if (id === ids[0]) {
+        await file.setInputFiles({
+          name: 'invalid.mp3',
+          mimeType: 'audio/mpeg',
+          buffer: Buffer.from('invalid'),
+        })
+        await row.getByText('Save track').tap()
+        await expect(list.getByRole('alert')).toContainText('could not play')
+      }
+      await file.setInputFiles({ name: 'silent.wav', mimeType: 'audio/wav', buffer })
+      await row.getByText('Save track').tap()
+      await expect(row.getByRole('button', { name: 'Remove ' + id })).toBeEnabled()
+    }
+    await phone.reload()
+    await phone.getByTestId('play-solo').tap()
+    await phone.getByTestId('start-solo').tap()
+    await settings.tap()
+    const player = phone.locator('#test-player')
+    const current = list.locator('.ko-playing')
+    for (const id of ids) {
+      await expect(current).toContainText('Test artist ' + id)
+      await expect
+        .poll(() =>
+          player.evaluate((e: HTMLMediaElement) => !e.paused && e.duration === 30 && e.currentTime > 0),
+        )
+        .toBe(true)
+      await player.evaluate((e: HTMLMediaElement) => {
+        e.currentTime = e.duration - 0.12
+      })
+    }
+    await expect(current).toContainText('Test artist ' + ids[0])
+    await current.getByLabel('Next track').tap()
+    await expect(current).toContainText('Test artist ' + ids[1])
+    await list.locator('summary').tap()
+    for (const id of ids) await list.getByRole('button', { name: 'Remove ' + id }).tap()
+    await expect(current).toContainText('Alex McCulloch')
+    await expect(player).toHaveAttribute('src', /oilfield-radio/)
+    expect(requests).toEqual([])
+  } finally {
+    await phone.close()
+    await game.close()
+  }
+})

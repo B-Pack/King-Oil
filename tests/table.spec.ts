@@ -771,6 +771,7 @@ test('mobile 3D stays playable for drilling and cards with a remembered plot and
     await id('all-plots').tap()
     await expect(id('inspect-plot-2')).toBeVisible()
     await p.getByLabel('Settings', { exact: true }).tap()
+    await p.getByText('Display & accessibility', { exact: true }).tap()
     for (const name of ['Larger text', 'Larger, high-contrast colours']) {
       const control = p.getByRole('switch', { name })
       await control.tap()
