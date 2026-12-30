@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { ExternalLink, ListMusic, Radio, SkipForward, Volume2 } from 'lucide-react'
+import {
+  ExternalLink,
+  ListMusic,
+  Radio,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume2,
+} from 'lucide-react'
 import { catalogue, type Soundtrack, type Track } from './soundtrack'
 
 const key = 'king-oil:audio'
@@ -90,13 +99,42 @@ function Playlist({ soundtrack }: { soundtrack: Soundtrack }) {
             {current.artist} · {catalogue.indexOf(current) + 1} of {catalogue.length}
           </small>
         </div>
-        <button type="button" onClick={next} aria-label="Next track">
+      </div>
+      <div className="ko-transport" role="group" aria-label="Playback controls">
+        <button
+          type="button"
+          title="Shuffle"
+          aria-label="Shuffle"
+          aria-pressed={soundtrack.shuffle}
+          onClick={() => soundtrack.toggle('shuffle')}
+        >
+          <Shuffle size={18} />
+        </button>
+        <button
+          type="button"
+          title="Previous track"
+          aria-label="Previous track"
+          onClick={soundtrack.previous}
+        >
+          <SkipBack size={18} />
+        </button>
+        <button type="button" title="Next track" onClick={next} aria-label="Next track">
           <SkipForward size={18} />
+        </button>
+        <button
+          type="button"
+          title="Repeat current track"
+          aria-label="Repeat current track"
+          aria-pressed={soundtrack.repeatOne}
+          onClick={() => soundtrack.toggle('repeatOne')}
+        >
+          <Repeat1 size={18} />
         </button>
       </div>
       <details>
         <summary>
-          Western playlist <span>On repeat</span>
+          Western playlist{' '}
+          <span>{soundtrack.repeatOne ? 'Repeat one' : soundtrack.shuffle ? 'Shuffle' : 'Repeat all'}</span>
         </summary>
         <ol>
           {catalogue.map((track) => (

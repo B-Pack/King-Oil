@@ -6,9 +6,18 @@ import source from './effects.mp3'
 import radio from './oilfield-radio.mp3'
 import type { Levels } from './AudioSettings'
 import { strikePoint } from './plunger'
-import { trackAt, catalogue, type Track } from './soundtrack'
+import {
+  trackAt,
+  catalogue,
+  playback,
+  savePlayback,
+  Playlist,
+  type Playback,
+  type Track,
+  type Soundtrack,
+} from './soundtrack'
 
-function createMixer(ctx: AudioContext, onTrack: (track: Track) => void) {
+function createMixer(ctx: AudioContext, onTrack: (track: Track) => void, options: Playback) {
   const effects = ctx.createGain()
   effects.connect(ctx.destination)
   const music = ctx.createGain()
@@ -26,11 +35,34 @@ function createMixer(ctx: AudioContext, onTrack: (track: Track) => void) {
     }
   }
   let player: HTMLAudioElement | undefined
-  let selected = catalogue[0]
-  function select(track: Track) {
-    selected = track
+  const queue = new Playlist()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function seek(track: Track) {
+    clearTimeout(timer)
     onTrack(track)
     if (player) player.currentTime = track.start
+  }
+  // Only override native playback for custom ordering. Check the actual media
+  // clock near the fade so buffering, pausing and delayed timers stay safe.
+  function progress() {
+    clearTimeout(timer)
+    if (!player || player.seeking || player.paused) return
+    const time = player.currentTime
+    const playing = trackAt(time)
+    if (!options.shuffle && !options.repeatOne) {
+      if (queue.current !== playing) onTrack(queue.select(playing))
+      return
+    }
+    const end = catalogue[catalogue.indexOf(queue.current) + 1]?.start ?? player.duration
+    const remaining = end - time
+    if (playing !== queue.current || remaining <= 0.045)
+      seek(options.repeatOne ? queue.current : queue.next(true))
+    else if (remaining < 1) timer = setTimeout(progress, Math.max(15, (remaining - 0.035) * 1000))
+  }
+  function configure(value: Playback) {
+    if (value.shuffle !== options.shuffle) queue.resetOrder()
+    options = value
+    progress()
   }
   // Route both through Web Audio so the sliders also work on mobile Safari.
   function sync(levels: Levels) {
@@ -45,15 +77,9 @@ function createMixer(ctx: AudioContext, onTrack: (track: Track) => void) {
       const element = new Audio()
       ctx.createMediaElementSource(element).connect(music)
       element.loop = true
-      element.ontimeupdate = () => {
-        const playing = trackAt(element.currentTime)
-        if (selected !== playing) {
-          selected = playing
-          onTrack(playing)
-        }
-      }
+      element.ontimeupdate = element.onplaying = element.onseeked = progress
       element.src = radio
-      if (selected.start) element.currentTime = selected.start
+      if (queue.current.start) element.currentTime = queue.current.start
       player = element
     }
     if (player.paused)
@@ -63,12 +89,23 @@ function createMixer(ctx: AudioContext, onTrack: (track: Track) => void) {
   }
   function dispose() {
     player?.pause()
-    if (player) player.ontimeupdate = null
+    clearTimeout(timer)
+    if (player) player.ontimeupdate = player.onplaying = player.onseeked = null
     player?.removeAttribute('src')
     player?.load()
     void ctx.close().catch(() => {})
   }
-  return { ctx, effects, sync, balance, dispose, select }
+  return {
+    ctx,
+    effects,
+    sync,
+    balance,
+    dispose,
+    configure,
+    select: (track: Track) => seek(queue.select(track)),
+    next: () => seek(queue.next(options.shuffle)),
+    previous: () => seek(queue.previous()),
+  }
 }
 
 // One context per page. Audio is optional and never gates a game command.
@@ -79,8 +116,10 @@ export function useEffects(
   duration: number,
   skipped: number,
   levels: Levels,
-) {
+): Soundtrack {
   const audio = useRef<ReturnType<typeof createMixer> | null>(null)
+  const [options, setOptions] = useState(playback)
+  const order = useRef(options)
   const [current, setCurrent] = useState(catalogue[0])
   const music = !muted && !room?.paused ? levels.music : 0
   const effects = muted ? 0 : levels.effects
@@ -103,7 +142,7 @@ export function useEffects(
     if (!window.AudioContext) return
     function unlock() {
       try {
-        const mixer = (audio.current ??= createMixer(new AudioContext(), setCurrent))
+        const mixer = (audio.current ??= createMixer(new AudioContext(), setCurrent, order.current))
         const { ctx } = mixer
         if (ctx.state !== 'running') void ctx.resume().catch(() => {})
         mixer.sync(latest.current)
@@ -211,6 +250,15 @@ export function useEffects(
   return {
     current,
     select,
-    next: () => select(catalogue[(catalogue.indexOf(current) + 1) % catalogue.length]),
+    ...options,
+    next: () => audio.current?.next(),
+    previous: () => audio.current?.previous(),
+    toggle: (option) => {
+      const next = { ...options, [option]: !options[option] }
+      order.current = next
+      audio.current?.configure(next)
+      setOptions(next)
+      savePlayback(next)
+    },
   }
 }
