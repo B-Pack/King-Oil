@@ -1,13 +1,13 @@
 import type { Snapshot } from '@king/protocol'
+import { strikePoint } from './plunger'
 
-// One original Sound recording sheet, trimmed into isolated effects. Values
-// are [offset, length] in seconds. There's 150 ms of silence between cues.
+// Original effects plus the supplied air release. [Offset, length] in seconds.
 export const clips = {
   spin: [0.0, 2.41],
   card: [2.56, 0.34],
   deed: [3.05, 0.29],
   cash: [3.49, 1.2],
-  cap: [4.84, 0.28],
+  air: [16, 1.65],
   pipe: [5.27, 0.49],
   bid: [5.91, 0.55],
   gavel: [6.61, 0.28],
@@ -73,8 +73,8 @@ export function cues(room: Snapshot, duration: number, reduced: boolean): SoundC
         if (!strike) break
         if (!reduced) add('drill', 0, duration < 3000 ? 1.35 : 1.08)
         add(
-          strike.outcome === 'dry' ? 'cap' : 'oil',
-          reduced ? 0 : duration / 2000,
+          strike.outcome === 'dry' ? 'air' : 'oil',
+          reduced ? 0 : (duration * strikePoint) / 1000,
           duration < 3000 ? 1.45 : 1,
         )
         break

@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.2 groups settings, orders experimental options and adds a five-track Western loop, a dry well air release and a full plunger stroke for all drilling outcomes. Check the mix in a shared room with both TV and companion devices.
+
 v0.9.1 scatters sites throughout odd-shaped parcels, enlarges well targets and reduces music during important cues. Next, evaluate touch accuracy and the automatic fade on physical phones and TV speakers at a shared table.
 
 v0.9.0 widens well spacing on rectangular and odd-shaped expansion boards and adds local volume controls and background music. Review touch accuracy on dense plots and check the mix during drilling and auctions on real phones and shared TVs.

@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.2 · Western playlist and organized settings
+
+Based on main 173d863 after PR #35. Root, web, server and example image target 0.9.2.
+
+- **Settings** separates Audio, Gameplay, Display & accessibility and About King Oil. The existing save, exit and admin controls remain at the top. **Game options** orders gameplay before [experimental modules](docs/EXPANSION.md#finding-experimental-settings), with prerequisites before events and each description next to its own switch. Changing the presentation leaves deck order and game rules untouched.
+- The [Western playlist](docs/ARCHITECTURE.md#background-music) uses all five supplied tracks in request order, with artist credits from the upload names and direct Pixabay links. The single 10:44 mix starts after interaction and continues from the home screen through lobby and play. Select a song or skip ahead. This supersedes the initial browser import prototype.
+- At the midpoint of a drill the plunger is fully recessed on all outcomes. It rises with the oil to expose three, two or one bands. Dry holes stay down with dust and the supplied air release. The gauge and rig use one clock function. No outcome, timing authority or confirmation changes.
+- Local checks include the disc simulation, calibration audit, Compose validation, web build, mobile options, real MP3 chapter changes, wraparound, menu-to-game continuity, volume and mute. Reviewed WebGL renders of all four outcomes side by side. Check the full regression suite and both image jobs on the latest PR head. Next, check sound levels on physical phones and TV speakers.
+
 ## v0.9.1 · Scattered wells and clearer turn sounds
 
 Based on main 01fc3ac after PR #34. The root, server, web client and example image target 0.9.1. The existing release workflow runs after merge and successful main checks.

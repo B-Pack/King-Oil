@@ -1,6 +1,12 @@
-# King Oil · v0.9.1 local review
+# King Oil · v0.9.2 local review
 
-In **Settings**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Music briefly softens for drilling, auction and bell sounds. Odd-shaped fields have [scattered wells and larger tap targets](docs/EXPANDED_BOARD.md#scattered-wells-in-v091).
+The five-song Western playlist starts after you tap or click in the main menu. It continues through the lobby and game, then loops. **Settings → Audio** shows the current song and artist. Choose **Next track** to skip ahead, or open **Western playlist** to select a song or follow its title to Pixabay.
+
+The plunger now drops all the way on each drill. Oil lifts it to three bands for shallow, two for medium or one for deep. Dry holes leave it down and release a puff of dust with a hiss.
+
+Use **Gameplay** for vibration and drilling speed, **Display & accessibility** for readability, motion and graphics, and **About King Oil** for versions and installation.
+
+In **Settings → Audio**, adjust **Sound effects** and **Background music** independently before joining or during play. The browser remembers your sliders. The [soundtrack](docs/ARCHITECTURE.md#background-music) starts quietly at the host display, in solo and in pass & play. Raise the music slider to listen on a companion or secondary TV. Music briefly softens for drilling, auction and bell sounds. Odd-shaped fields have [scattered wells and larger tap targets](docs/EXPANDED_BOARD.md#scattered-wells-in-v091).
 
 Sign in for [three solo saves](docs/ACCOUNTS.md#solo-saves). **Settings → Save & exit** pauses your game. Resume or close it in **Account & history → Games**. At untimed multiplayer tables the first person to join is the admin. To move past a stalled turn, choose **Admin** or **Settings**, check the player’s name and confirm the skip.
 
@@ -72,7 +78,7 @@ In solo play, **Settings → Back to home** keeps your save. **Settings → End 
 ## TV and account features
 
 1. Choose **Host game → Share TV**. On a second screen, scan the watch QR or open **Watch** and enter the eight-character TV code. While the lobby has room, the watching TV shows **Scan to join the game**. Players can scan the QR on their phones or enter the six-character player code. Select **Enlarge QR code** to scan from across the room. Displays follow the game without using a seat. Solo games stay private.
-2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.
+2. Tap or click once to enable browser audio. Listen for the opening spinner, deed stamp, cash, drilling, oil strikes, dry well air release, fire and auction gavel. **Mute** affects just this device. For a shared room, leave sound on at the TV and mute the phones.
 3. Sign in and open **Account & history → Friends → Edit profile** to save a name, company and logo. Exchange friend codes, accept the request, then invite a friend from an open lobby. See [friends and statistics](docs/SOCIAL.md) for privacy choices and **Stats & ranks**.
 4. To switch phones, sign in on the original player device first. On the new device sign in to that account, then select **Games → Resume here → Move seat**. This disconnects the previous controller. Guest recovery still needs the original browser.
 

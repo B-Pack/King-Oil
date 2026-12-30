@@ -417,3 +417,85 @@ test('device volume persists from the lobby and controls the live soundtrack ind
     await game.close()
   }
 })
+
+test('the Western playlist credits each artist, loops and carries from the main menu into play', async ({
+  browser,
+}, info) => {
+  const game = await serve(info.outputPath('playlist.sqlite'))
+  const phone = await browser.newPage(mobile)
+  const settings = phone.getByLabel('Settings', { exact: true }).first()
+  const list = phone.locator('.ko-playlist')
+  const ids = [618214, 636460, 350098, 314736, 149423]
+  const artists = ['The_Mountain', 'Monume', 'TuneTank', 'VinceMcGill', 'Roybushband']
+  const starts = [0, 128.7, 256.4, 411.4, 524.7]
+  const requests: string[] = []
+  phone.on('request', (req) => {
+    if (req.url().includes('pixabay.com')) requests.push(req.url())
+  })
+  try {
+    await phone.addInitScript(() => {
+      const attach = AudioContext.prototype.createMediaElementSource
+      AudioContext.prototype.createMediaElementSource = function (el) {
+        el.id = 'test-player'
+        document.body.appendChild(el)
+        return attach.call(this, el)
+      }
+    })
+    await phone.goto(game.url)
+    await settings.tap()
+    await expect(phone.locator('.settings-group > summary')).toHaveText([
+      'Audio',
+      'Gameplay',
+      'Display & accessibility',
+      'About King Oil',
+    ])
+    await capture(phone, 'settings')
+    await list.locator('summary').tap()
+    await expect(list.locator('li a')).toHaveCount(5)
+
+    await list.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await capture(phone, 'music')
+    const player = phone.locator('#test-player')
+    const current = list.locator('.ko-playing')
+    await expect
+      .poll(() =>
+        player.evaluate(
+          (e: HTMLMediaElement) =>
+            e.loop && !e.paused && e.currentTime > 0 && Math.abs(e.duration - 644) < 0.1,
+        ),
+      )
+      .toBe(true)
+    for (const [i, id] of ids.entries()) {
+      const row = list.locator('li').nth(i)
+      await expect(row).toContainText(artists[i])
+      await expect(row.locator('a')).toHaveAttribute(
+        'href',
+        new RegExp('^https://pixabay.com/music/.*-' + id + '/$'),
+      )
+      await expect(current).toContainText(artists[i])
+      await player.evaluate(
+        (e: HTMLMediaElement, boundary) => {
+          e.currentTime = boundary - 0.3
+        },
+        starts[i + 1] ?? 644,
+      )
+    }
+    await expect(current).toContainText(artists[0])
+    await current.getByLabel('Next track').tap()
+    await expect(current).toContainText(artists[1])
+    await list.locator('li').nth(3).getByRole('button').tap()
+    await expect(current).toContainText(artists[3])
+    await phone.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).tap()
+    await phone.getByTestId('play-solo').tap()
+    await phone.getByTestId('start-solo').tap()
+    await settings.tap()
+    await expect(current).toContainText(artists[3])
+    await expect
+      .poll(() => player.evaluate((e: HTMLMediaElement) => !e.paused && e.currentTime > 411.4))
+      .toBe(true)
+    expect(requests).toEqual([])
+  } finally {
+    await phone.close()
+    await game.close()
+  }
+})

@@ -10,6 +10,8 @@ import { InstallApp, registerApp } from './InstallApp'
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Monitor,
+  Info,
   UserRound,
   BookOpen,
   Check,
@@ -200,7 +202,14 @@ function App() {
   const fastBot = room?.botSpeed === 'fast' && last && room.seats.some((s) => s.id === last.seatId && s.bot)
   const duration = prefs.fast || fastBot ? drillDuration.fast : drillDuration.normal
   const mix = useLevels(!!room && !room.solo && !room.passPlay && !!(room.viewer || seatId))
-  useEffects(room, prefs.muted || !connected, prefs.reduced, duration, skipped, mix.levels)
+  const soundtrack = useEffects(
+    room,
+    prefs.muted || (!!room && !connected),
+    prefs.reduced,
+    duration,
+    skipped,
+    mix.levels,
+  )
   const animation =
     !room?.skipping && last && last.at !== skipped && !prefs.reduced && now() < last.at + duration
       ? last
@@ -277,6 +286,14 @@ function App() {
     },
   }
   const skipTarget = room?.canSkipTurn && room.seats.find((s) => s.id === room.active)
+  function preference(key: keyof Prefs, label: string) {
+    return (
+      <button className="toggle" role="switch" aria-checked={prefs[key]} onClick={() => toggle(key)}>
+        {label}
+        <span>{prefs[key] && <Check size={15} />}</span>
+      </button>
+    )
+  }
   const savingSolo = room?.solo && room.phase !== 'finished' && soloSave === 'saved'
   const player = !!room && !!seatId
   const autoBoard = !!(room?.solo || room?.passPlay) && !onePane
@@ -590,42 +607,44 @@ function App() {
                   )}
                 </section>
               )}
-              <AudioSettings {...mix} muted={prefs.muted} />
-              {(
-                Object.entries({
-                  muted: 'Mute sound',
-                  vibration: 'Vibrate on my turn',
-                  fast: 'Fast drilling',
-                  reduced: 'Reduce motion',
-                  economy: 'Lower graphics quality',
-                  publicCash: 'Public cash in new games',
-                }) as [keyof Prefs, string][]
-              ).map(
-                ([k, label]) =>
-                  (k !== 'publicCash' || !room) && (
-                    <button
-                      key={k}
-                      className="toggle"
-                      role="switch"
-                      aria-checked={prefs[k]}
-                      onClick={() => toggle(k)}
-                    >
-                      {label}
-                      <span>{prefs[k] && <Check size={15} />}</span>
-                    </button>
-                  ),
-              )}
-              {room?.offerInbox && room.phase !== 'finished' && room.seats.some((s) => s.bot) && (
-                <OfferPreference
-                  key={room.code}
-                  room={room}
-                  muted={room.offerInbox.muted}
-                  connected={connected}
-                />
-              )}
-              {readability}
-              <Versions />
-              <InstallApp />
+              <details className="settings-group" open>
+                <summary>
+                  <Volume2 size={19} /> Audio
+                </summary>
+                <AudioSettings {...mix} muted={prefs.muted} soundtrack={soundtrack} />
+                {preference('muted', 'Mute sound')}
+              </details>
+              <details className="settings-group" open={!!room?.offerInbox}>
+                <summary>
+                  <Settings size={19} /> Gameplay
+                </summary>
+                {preference('vibration', 'Vibrate on my turn')}
+                {preference('fast', 'Fast drilling')}
+                {!room && preference('publicCash', 'Public cash in new games')}
+                {room?.offerInbox && room.phase !== 'finished' && room.seats.some((s) => s.bot) && (
+                  <OfferPreference
+                    key={room.code}
+                    room={room}
+                    muted={room.offerInbox.muted}
+                    connected={connected}
+                  />
+                )}
+              </details>
+              <details className="settings-group">
+                <summary>
+                  <Monitor size={19} /> Display &amp; accessibility
+                </summary>
+                {readability}
+                {preference('reduced', 'Reduce motion')}
+                {preference('economy', 'Lower graphics quality')}
+              </details>
+              <details className="settings-group" open>
+                <summary>
+                  <Info size={19} /> About King Oil
+                </summary>
+                <Versions />
+                <InstallApp />
+              </details>
               {!room?.passPlay && (
                 <button className="plain" data-testid="account-open" onClick={() => setModal('account')}>
                   <UserRound size={18} />

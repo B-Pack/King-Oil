@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Radio, Volume2 } from 'lucide-react'
+import { ExternalLink, ListMusic, Radio, SkipForward, Volume2 } from 'lucide-react'
+import { catalogue, type Soundtrack, type Track } from './soundtrack'
 
 const key = 'king-oil:audio'
 export type Levels = { effects: number; music: number }
@@ -31,7 +32,12 @@ export function useLevels(companion: boolean) {
   return { levels, change }
 }
 
-export function AudioSettings({ levels, change, muted }: ReturnType<typeof useLevels> & { muted: boolean }) {
+export function AudioSettings({
+  levels,
+  change,
+  muted,
+  soundtrack,
+}: ReturnType<typeof useLevels> & { muted: boolean; soundtrack: Soundtrack }) {
   return (
     <div className="ko-mixer" role="group" aria-label="Audio on this device">
       {(['effects', 'music'] as const).map((channel) => {
@@ -54,9 +60,65 @@ export function AudioSettings({ levels, change, muted }: ReturnType<typeof useLe
           </label>
         )
       })}
-      <small>
-        {muted ? 'Muted on this device. Unmute to hear your mix.' : 'Richer & Country · Alex McCulloch · CC0'}
-      </small>
+      {muted && <small>Muted on this device. Unmute to hear your mix.</small>}
+      <Playlist soundtrack={soundtrack} />
+    </div>
+  )
+}
+
+function TrackLink({ track }: { track: Track }) {
+  return (
+    <a
+      href={'https://pixabay.com/music/' + track.slug + '-' + track.id + '/'}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {track.title} <ExternalLink size={13} aria-hidden />
+    </a>
+  )
+}
+
+function Playlist({ soundtrack }: { soundtrack: Soundtrack }) {
+  const { current, next, select } = soundtrack
+  return (
+    <div className="ko-playlist">
+      <div className="ko-playing">
+        <ListMusic size={21} aria-hidden />
+        <div aria-live="polite">
+          <TrackLink track={current} />
+          <small>
+            {current.artist} · {catalogue.indexOf(current) + 1} of {catalogue.length}
+          </small>
+        </div>
+        <button type="button" onClick={next} aria-label="Next track">
+          <SkipForward size={18} />
+        </button>
+      </div>
+      <details>
+        <summary>
+          Western playlist <span>On repeat</span>
+        </summary>
+        <ol>
+          {catalogue.map((track) => (
+            <li key={track.id} aria-current={current === track ? 'true' : undefined}>
+              <div>
+                <TrackLink track={track} />
+                <small>{track.artist}</small>
+              </div>
+              {current !== track && (
+                <button
+                  type="button"
+                  aria-label={'Select ' + track.title + ' by ' + track.artist}
+                  onClick={() => select(track)}
+                >
+                  Select
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+        <small>Dry well sound · Slips Air Release V1 by Freesound_Community</small>
+      </details>
     </div>
   )
 }

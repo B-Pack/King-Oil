@@ -399,6 +399,16 @@ function Presets({
 }
 
 type Change = (v: Partial<GameConfig>) => void
+// Group the controls without changing the registry or seeded deck order.
+const eventGroups = [
+  { target: 'global', title: 'All companies' },
+  { target: 'region', title: 'One region' },
+  { target: 'self', title: 'Individual company' },
+].map(({ target, title }) => ({
+  title,
+  events: eventRegistry.filter((e) => e.target === target).sort((a, b) => a.name.localeCompare(b.name, 'en')),
+}))
+
 function Events({ c, set }: { c: GameConfig; set: Change }) {
   function feature(key: 'market' | 'surveys', enabled: boolean) {
     const events = { ...c.events }
@@ -409,39 +419,7 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
   }
   return (
     <>
-      <Toggle
-        label="Portfolio acquisitions"
-        checked={!!c.portfolios}
-        onChange={(portfolios) => set({ portfolios })}
-      />
-      {c.portfolios && (
-        <p>
-          Private trades can include every plot, well and outgoing pipeline. Selling all land leaves the
-          company in play without drilling sites.
-        </p>
-      )}
-      <Toggle
-        label="Pipeline agreements"
-        checked={!!c.agreements}
-        onChange={(agreements) => set({ agreements })}
-      />
-      <Toggle
-        label="Regional refineries"
-        checked={!!c.refineries}
-        onChange={(refineries) => set({ refineries })}
-      />
-      {c.agreements && (
-        <p>
-          Negotiate one fee to reduce future pipeline bills by {money(contractDiscount)} per well until
-          ownership or line count changes.
-        </p>
-      )}
-      {c.refineries && (
-        <p>
-          Spend {money(refineryPrice)} to add {money(refiningBonus)} per producing well on royalty cards for
-          the hub and directly connected plots in its region, including competitors’ plots.
-        </p>
-      )}
+      <h3>Teams &amp; planning</h3>
       <label>
         Companies per team
         <select
@@ -487,6 +465,41 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
           </p>
         </>
       )}
+      <h3>Trading &amp; infrastructure</h3>
+      <Toggle
+        label="Portfolio acquisitions"
+        checked={!!c.portfolios}
+        onChange={(portfolios) => set({ portfolios })}
+      />
+      {c.portfolios && (
+        <p>
+          Private trades can include every plot, well and outgoing pipeline. Selling all land leaves the
+          company in play without drilling sites.
+        </p>
+      )}
+      <Toggle
+        label="Pipeline agreements"
+        checked={!!c.agreements}
+        onChange={(agreements) => set({ agreements })}
+      />
+      {c.agreements && (
+        <p>
+          Negotiate one fee to reduce future pipeline bills by {money(contractDiscount)} per well until
+          ownership or line count changes.
+        </p>
+      )}
+      <Toggle
+        label="Regional refineries"
+        checked={!!c.refineries}
+        onChange={(refineries) => set({ refineries })}
+      />
+      {c.refineries && (
+        <p>
+          Spend {money(refineryPrice)} to add {money(refiningBonus)} per producing well on royalty cards for
+          the hub and directly connected plots in its region, including competitors’ plots.
+        </p>
+      )}
+      <h3>Market &amp; surveys</h3>
       <Toggle label="Dynamic market events" checked={c.market} onChange={(v) => feature('market', v)} />
       <Toggle label="Geological surveys" checked={c.surveys} onChange={(v) => feature('surveys', v)} />
       {c.surveys && (
@@ -497,52 +510,58 @@ function Events({ c, set }: { c: GameConfig; set: Change }) {
           set={(surveyPrice) => set({ surveyPrice })}
         />
       )}
+      <h3>Wildcat events</h3>
       <Toggle label="Expansion cards" checked={c.expansion} onChange={(expansion) => set({ expansion })} />
       {c.expansion &&
-        eventRegistry.map((e) => {
-          const option = c.events[e.id] ?? { enabled: false, quantity: e.quantity, value: e.value }
-          const ready = !e.dependency || c[e.dependency]
-          const update = (v: Partial<typeof option>) =>
-            set({ events: { ...c.events, [e.id]: { ...option, ...v } } })
-          return (
-            <div className="opt-event" key={e.id}>
-              <Toggle
-                label={e.name}
-                checked={ready && option.enabled}
-                disabled={!ready}
-                onChange={(enabled) => update({ enabled })}
-              />
-              <p>
-                {e.description}{' '}
-                {!ready && (
-                  <b>
-                    Requires {e.dependency === 'market' ? 'dynamic market events' : 'geological surveys'}.
-                  </b>
-                )}
-              </p>
-              {ready && option.enabled && (
-                <>
-                  <Numeric
-                    label={e.name + ' quantity'}
-                    n={option.quantity}
-                    min={1}
-                    max={20}
-                    set={(quantity) => update({ quantity })}
+        eventGroups.map(({ title, events }) => (
+          <div className="opt-scope" key={title}>
+            <h4>{title}</h4>
+            {events.map((e) => {
+              const option = c.events[e.id] ?? { enabled: false, quantity: e.quantity, value: e.value }
+              const ready = !e.dependency || c[e.dependency]
+              const update = (v: Partial<typeof option>) =>
+                set({ events: { ...c.events, [e.id]: { ...option, ...v } } })
+              return (
+                <div className="opt-event" key={e.id}>
+                  <Toggle
+                    label={e.name}
+                    checked={ready && option.enabled}
+                    disabled={!ready}
+                    onChange={(enabled) => update({ enabled })}
                   />
-                  {!!e.value && (
-                    <Numeric
-                      label={'Effect (' + e.unit + ')'}
-                      n={option.value}
-                      min={1}
-                      max={e.unit === '%' ? 90 : 100000}
-                      set={(value) => update({ value })}
-                    />
+                  <p>
+                    {e.description}{' '}
+                    {!ready && (
+                      <b>
+                        Requires {e.dependency === 'market' ? 'dynamic market events' : 'geological surveys'}.
+                      </b>
+                    )}
+                  </p>
+                  {ready && option.enabled && (
+                    <>
+                      <Numeric
+                        label={e.name + ' quantity'}
+                        n={option.quantity}
+                        min={1}
+                        max={20}
+                        set={(quantity) => update({ quantity })}
+                      />
+                      {!!e.value && (
+                        <Numeric
+                          label={e.name + ' effect (' + e.unit + ')'}
+                          n={option.value}
+                          min={1}
+                          max={e.unit === '%' ? 90 : 100000}
+                          set={(value) => update({ value })}
+                        />
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </div>
-          )
-        })}
+                </div>
+              )
+            })}
+          </div>
+        ))}
     </>
   )
 }
@@ -624,6 +643,7 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
   const defaults = { classic: 1, solvent: 1, worth: 250000, production: 15, rounds: 12, minutes: 60 }
   return (
     <>
+      <h3>Turn timing</h3>
       <label>
         Turn clock
         <select
@@ -654,6 +674,12 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
       {!!c.turnSeconds && (
         <p>Time runs while help is open. Expiry forfeits the turn. Only mandatory obligations apply.</p>
       )}
+      <Toggle
+        label="Private off-turn planning"
+        checked={c.planning}
+        onChange={(planning) => set({ planning, ...(!planning && { planSeconds: undefined }) })}
+      />
+      <h3>Auctions</h3>
       <Numeric
         label="Seconds per bid"
         n={c.auctionSeconds}
@@ -661,6 +687,12 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
         max={120}
         set={(auctionSeconds) => set({ auctionSeconds })}
       />
+      <Toggle
+        label="Allow automatic maximum bids"
+        checked={c.autoBid}
+        onChange={(autoBid) => set({ autoBid })}
+      />
+      <h3>Finance &amp; negotiation</h3>
       <Toggle
         label="Loans, gifts and bankruptcy recovery · Experimental"
         checked={!!c.finance}
@@ -707,16 +739,7 @@ function Pacing({ c, set }: { c: GameConfig; set: Change }) {
           </p>
         </div>
       )}
-      <Toggle
-        label="Allow automatic maximum bids"
-        checked={c.autoBid}
-        onChange={(autoBid) => set({ autoBid })}
-      />
-      <Toggle
-        label="Private off-turn planning"
-        checked={c.planning}
-        onChange={(planning) => set({ planning, ...(!planning && { planSeconds: undefined }) })}
-      />
+      <h3>Winning the game</h3>
       <label>
         Victory
         <select
@@ -1072,14 +1095,14 @@ function OptionsDialog({
             <Fold name="Cards" note={c.deck}>
               <Deck key={version} c={c} set={set} plan={plan} />
             </Fold>
+            <Fold name="Gameplay" note={c.turnSeconds ? c.turnSeconds + 's turns' : 'Unlimited'}>
+              <Pacing key={version} c={c} set={set} />
+            </Fold>
             {experimental && (
               <Fold name="Experimental modules" note={c.expansion ? 'Events on' : 'Events off'}>
                 <Events c={c} set={set} />
               </Fold>
             )}
-            <Fold name="Gameplay" note={c.turnSeconds ? c.turnSeconds + 's turns' : 'Unlimited'}>
-              <Pacing key={version} c={c} set={set} />
-            </Fold>
           </>
         )}
         <Fold name="Player assistance" note={c.assistance}>

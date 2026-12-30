@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Snapshot } from '@king/protocol'
 import { clips, cues, newTrade } from './cues'
 import { now } from './session'
 import source from './effects.mp3'
 import radio from './oilfield-radio.mp3'
 import type { Levels } from './AudioSettings'
+import { strikePoint } from './plunger'
+import { trackAt, catalogue, type Track } from './soundtrack'
 
-function createMixer(ctx: AudioContext) {
+function createMixer(ctx: AudioContext, onTrack: (track: Track) => void) {
   const effects = ctx.createGain()
   effects.connect(ctx.destination)
   const music = ctx.createGain()
@@ -24,6 +26,12 @@ function createMixer(ctx: AudioContext) {
     }
   }
   let player: HTMLAudioElement | undefined
+  let selected = catalogue[0]
+  function select(track: Track) {
+    selected = track
+    onTrack(track)
+    if (player) player.currentTime = track.start
+  }
   // Route both through Web Audio so the sliders also work on mobile Safari.
   function sync(levels: Levels) {
     if (!levels.effects && effects.gain.value) balance()
@@ -37,7 +45,15 @@ function createMixer(ctx: AudioContext) {
       const element = new Audio()
       ctx.createMediaElementSource(element).connect(music)
       element.loop = true
+      element.ontimeupdate = () => {
+        const playing = trackAt(element.currentTime)
+        if (selected !== playing) {
+          selected = playing
+          onTrack(playing)
+        }
+      }
       element.src = radio
+      if (selected.start) element.currentTime = selected.start
       player = element
     }
     if (player.paused)
@@ -47,11 +63,12 @@ function createMixer(ctx: AudioContext) {
   }
   function dispose() {
     player?.pause()
+    if (player) player.ontimeupdate = null
     player?.removeAttribute('src')
     player?.load()
     void ctx.close().catch(() => {})
   }
-  return { ctx, effects, sync, balance, dispose }
+  return { ctx, effects, sync, balance, dispose, select }
 }
 
 // One context per page. Audio is optional and never gates a game command.
@@ -64,7 +81,8 @@ export function useEffects(
   levels: Levels,
 ) {
   const audio = useRef<ReturnType<typeof createMixer> | null>(null)
-  const music = !muted && room && !room.paused ? levels.music : 0
+  const [current, setCurrent] = useState(catalogue[0])
+  const music = !muted && !room?.paused ? levels.music : 0
   const effects = muted ? 0 : levels.effects
   const latest = useRef({ effects, music })
   useEffect(() => {
@@ -85,7 +103,7 @@ export function useEffects(
     if (!window.AudioContext) return
     function unlock() {
       try {
-        const mixer = (audio.current ??= createMixer(new AudioContext()))
+        const mixer = (audio.current ??= createMixer(new AudioContext(), setCurrent))
         const { ctx } = mixer
         if (ctx.state !== 'running') void ctx.resume().catch(() => {})
         mixer.sync(latest.current)
@@ -161,7 +179,7 @@ export function useEffects(
           const [offset, total] = clips[clip]
           const time = delay - (now() - at) / 1000
           const missed = Math.max(0, -time - 0.09) * rate
-          const length = clip === 'drill' ? Math.min(total, (duration / 2000) * rate) : total
+          const length = clip === 'drill' ? Math.min(total, ((duration * strikePoint) / 1000) * rate) : total
           if (missed >= length) continue
           const sound = ctx.createBufferSource()
           const gain = ctx.createGain()
@@ -182,11 +200,17 @@ export function useEffects(
           sound.start(start, offset + missed, length - missed)
           sound.stop(end)
           playing.current.add(sound)
-          if (['drill', 'oil', 'cap', 'bid', 'gavel', 'bell'].includes(clip))
+          if (['drill', 'oil', 'air', 'bid', 'gavel', 'bell'].includes(clip))
             quietUntil = Math.max(quietUntil, end)
         }
         if (quietUntil) mixer.balance(quietUntil)
       })
       .catch(() => {})
   }, [room, muted, skipped, reduced, duration])
+  const select = (track: Track) => audio.current?.select(track)
+  return {
+    current,
+    select,
+    next: () => select(catalogue[(catalogue.indexOf(current) + 1) % catalogue.length]),
+  }
 }

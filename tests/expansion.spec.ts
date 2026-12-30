@@ -54,7 +54,47 @@ test('mobile setup, local presets and a twelve-seat solo game across both layout
     await p.getByLabel('Cash supply').selectOption('custom')
     await expect(id('apply-options')).toBeEnabled()
     await p.getByLabel('Cash supply').selectOption('classic')
+    await expect(dialog.locator('.opt-body > .opt-fold > summary')).toHaveText([
+      /^General/,
+      /^Board/,
+      /^Economy/,
+      /^Cards/,
+      /^Gameplay/,
+      /^Experimental modules/,
+      /^Player assistance/,
+      /^Testing & saved presets/,
+    ])
     await fold(p, 'Experimental modules')
+    const modules = dialog.locator('.opt-fold').filter({ hasText: 'Experimental modules' })
+    await expect(modules.getByRole('heading', { level: 3 })).toHaveText([
+      'Teams & planning',
+      'Trading & infrastructure',
+      'Market & surveys',
+      'Wildcat events',
+    ])
+    await expect(modules.getByRole('heading', { level: 4 })).toHaveText([
+      'All companies',
+      'One region',
+      'Individual company',
+    ])
+    await expect(modules.locator('.opt-event .opt-check')).toHaveText([
+      'Oil boom',
+      'Oil market crash',
+      'Drilling moratorium',
+      'Regional oil shortage',
+      'Equipment failure',
+      'Geological discovery',
+      'Government drilling grant',
+      'Improved drilling technology',
+      'Pipeline inspection',
+      'Tax rebate',
+    ])
+    await modules.locator('summary').evaluate((node) => node.scrollIntoView({ block: 'start' }))
+    await capture(p, 'experimental-controls')
+    await modules
+      .getByText('Wildcat events', { exact: true })
+      .evaluate((node) => node.scrollIntoView({ block: 'start' }))
+    await capture(p, 'event-settings')
     await expect(p.getByLabel('Expansion cards')).toBeChecked()
     await expect(p.getByLabel('Oil boom', { exact: true })).toBeChecked()
     await p.getByLabel('Dynamic market events').uncheck()

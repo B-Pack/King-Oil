@@ -810,11 +810,9 @@ a svg {
 }
 
 .ko-mixer {
-  border-block: 1px solid var(--rule);
-  padding: 14px 0 12px;
-  margin-top: 12px;
+  padding: 8px 0 0;
 }
-.ko-mixer label {
+.ko-mixer > label {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -839,4 +837,126 @@ a svg {
   display: block;
   color: var(--ink);
   text-align: center;
+}
+
+.settings-group {
+  border-bottom: 1px solid var(--rule);
+}
+.settings-group > summary,
+.ko-playlist summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+}
+.settings-group summary::-webkit-details-marker {
+  display: none;
+}
+.settings-group > summary {
+  font:
+    700 1.28em 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.settings-group > summary::after,
+.ko-playlist summary::after {
+  content: '+';
+  margin-left: auto;
+  font:
+    500 22px 'DM Sans',
+    sans-serif;
+}
+.settings-group[open] > summary::after,
+.ko-playlist details[open] > summary::after {
+  content: '−';
+}
+.settings-group > .toggle:last-child {
+  border-bottom: 0;
+}
+.settings-group > .toggle {
+  text-align: left;
+  gap: 8px;
+}
+.settings-group .toggle span {
+  flex-shrink: 0;
+}
+.settings-group .ko-versions {
+  margin-top: 0;
+}
+.ko-playlist {
+  background: #1646310c;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  margin: 4px 0 0;
+  padding: 0 12px;
+}
+.ko-playing,
+.ko-playlist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.ko-playing > div,
+.ko-playlist li > div:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ko-playing > svg {
+  flex-shrink: 0;
+}
+.ko-playlist a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ko-playlist a svg {
+  vertical-align: middle;
+}
+.ko-playlist small {
+  text-align: left;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+.ko-playlist summary,
+.ko-playlist li {
+  border-top: 1px solid var(--rule);
+  font-size: 0.91em;
+}
+.ko-playlist summary span {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+.ko-playlist ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ko-playlist li {
+  flex-wrap: wrap;
+}
+.ko-playlist li[aria-current] {
+  box-shadow: inset 3px 0 var(--red);
+  padding-left: 8px;
+}
+.ko-playlist button {
+  min-height: 40px;
+  padding: 0 10px;
+  font-weight: 600;
+  border-radius: 6px;
+  background: var(--green);
+  color: var(--paper);
+}
+
+.ko-playlist details > small {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.ko-playlist button svg {
+  vertical-align: middle;
 }

@@ -633,18 +633,6 @@
   height: 78px;
   border-radius: 5px 5px 0 0;
   margin: auto;
-  animation: ph-down linear forwards;
-}
-@keyframes ph-down {
-  0%,
-  60% {
-    transform: translateY(-5px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ph-gauge i {
-    animation: none;
-  }
 }
 @media (max-height: 760px) {
   .ph-bar {

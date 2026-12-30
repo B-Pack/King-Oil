@@ -1,5 +1,9 @@
 # King Oil expansion · v1 settings
 
+## Finding experimental settings
+
+In Oil Tycoon and Custom Sandbox, **Game options → Gameplay** groups turn timing, auctions, finance and negotiation, then victory. **Experimental modules** follows Gameplay. Set up teams and planning first, then trading and infrastructure, market and surveys, and finally Wildcat events. The market and survey switches control which cards are available. Events are grouped by scope (all companies, one region, individual company) and alphabetized within each group. This order affects only the menu. The card registry, shuffle, saved presets and game rules retain their existing behavior.
+
 ## Audit and compatibility
 
 Start from PR #7 (6541166). The measured map and printed labels give 18 properties, 169 holes, $169,000 of land. See [calibration](CALIBRATION.md). The rulebook photo confirms the original 2–4 player count. The owner’s inventory in the build brief and the existing engine agree on $692,000 total, $80,000 starting cash, royalties and the $500 auction opening. Lines under common ownership **go idle** at zero income and reactivate on separation. Keep that documented behavior pending physical confirmation.
