@@ -77,21 +77,25 @@ function Cluster({
   reduced: boolean
 }) {
   const previous = useRef(new Map<string, string>())
-  const falling = useRef(new Map<string, number>())
+  const falling = useRef(new Map<string, { start: number; index: number }>())
+  const matrix = useMemo(() => new Matrix4(), [])
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(make, [make])
   useEffect(() => () => geometry.dispose(), [geometry])
   useLayoutEffect(() => {
     const changed = new Map<string, string>()
-    const started = new Map<string, number>()
+    const started = new Map<string, { start: number; index: number }>()
     const batch = mesh.current!
+    const time = performance.now()
+    const tint = new Color()
     items.forEach(({ x, y, colour }, i) => {
       const key = x + ',' + y
       changed.set(key, colour)
-      const start = previous.current.get(key) === colour ? falling.current.get(key) : performance.now()
-      if (!reduced && start !== undefined) started.set(key, start)
-      batch.setMatrixAt(i, new Matrix4().makeTranslation(...table(x, y, 0.2)))
-      batch.setColorAt(i, new Color(colour))
+      // A newly hydrated batch is already on the board. Only animate changes.
+      const start = previous.current.get(key) === colour ? falling.current.get(key)?.start : time
+      if (!reduced && previous.current.size && start !== undefined) started.set(key, { start, index: i })
+      batch.setMatrixAt(i, matrix.makeTranslation(...table(x, y, 0.2)))
+      batch.setColorAt(i, tint.set(colour))
     })
     previous.current = changed
     falling.current = started
@@ -103,11 +107,8 @@ function Cluster({
     if (!falling.current.size) return
     const now = performance.now()
     const batch = mesh.current!
-    const matrix = new Matrix4()
-    items.forEach(({ x, y }, i) => {
-      const key = x + ',' + y
-      const start = falling.current.get(key)
-      if (start === undefined) return
+    falling.current.forEach(({ start, index: i }, key) => {
+      const { x, y } = items[i]
       const t = Math.min(1, (now - start) / 330)
       const h = t < 0.76 ? 32 * (1 - (t / 0.76) ** 2) : 2.5 * Math.sin((Math.PI * (t - 0.76)) / 0.24)
       batch.setMatrixAt(i, matrix.makeTranslation(...table(x, y, 0.2 + h)))
@@ -175,9 +176,26 @@ export function Pieces({
   reduced: boolean
   now: () => number
 }) {
-  const { sheds, pieces, bars } = useMemo(() => layout(room, hidden?.siteId), [room, hidden?.siteId])
-  const dry = pieces.filter((s) => s.capped)
-  const towers = pieces.filter((s) => !s.capped)
+  // Socket updates replace the room even for bids and clock changes. Keep
+  // instance buffers intact unless a visible piece actually changes.
+  const state = JSON.stringify([
+    room.plotCount,
+    room.terrain,
+    room.seats.map((s) => [s.colour, s.plots]),
+    room.strikes.map((s) => [s.siteId, !!s.capped || s.outcome === 'dry']),
+    room.pipes,
+    hidden?.siteId,
+  ])
+  const { sheds, dry, towers, bars, contacts } = useMemo(() => {
+    const { sheds, pieces, bars } = layout(room, hidden?.siteId)
+    return {
+      sheds,
+      dry: pieces.filter((s) => s.capped),
+      towers: pieces.filter((s) => !s.capped),
+      bars,
+      contacts: [...sheds, ...pieces],
+    }
+  }, [state])
   return (
     <>
       {sheds.length > 0 && <Cluster reduced={reduced} items={sheds} make={shed} />}
@@ -185,7 +203,7 @@ export function Pieces({
         <Cluster reduced={reduced} items={dry} make={(room.plotCount ?? 18) > 18 ? fieldCap : cap} />
       )}
       {towers.length > 0 && <Cluster reduced={reduced} items={towers} make={derrick} />}
-      {sheds.length + pieces.length > 0 && <Contacts items={[...sheds, ...pieces]} />}
+      {contacts.length > 0 && <Contacts items={contacts} />}
       <BoardEvents room={room} bars={bars} reduced={reduced} now={now} />
     </>
   )

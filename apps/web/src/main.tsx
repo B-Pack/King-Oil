@@ -70,6 +70,7 @@ const defaults = {
   muted: false,
   vibration: true,
   fast: false,
+  followBots: true,
   reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   economy: false,
   publicCash: true,
@@ -480,6 +481,7 @@ function App() {
                       <Board
                         review={review}
                         compact={onePane}
+                        followBots={prefs.followBots}
                         viewScope={review ? undefined : viewScope}
                         room={room}
                         target={active}
@@ -620,6 +622,7 @@ function App() {
                 </summary>
                 {preference('vibration', 'Vibrate on my turn')}
                 {preference('fast', 'Fast drilling')}
+                {preference('followBots', 'Follow computer moves in 3D')}
                 {!room && preference('publicCash', 'Public cash in new games')}
                 {room?.offerInbox && room.phase !== 'finished' && room.seats.some((s) => s.bot) && (
                   <OfferPreference

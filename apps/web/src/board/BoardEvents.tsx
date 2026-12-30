@@ -7,15 +7,20 @@ import {
   Float32BufferAttribute,
   Group,
   MathUtils,
+  Matrix4,
+  InstancedMesh,
+  Vector3,
   MeshBasicMaterial,
   MeshPhongMaterial,
   SRGBColorSpace,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { colours, owner, boardFor, type Plot } from '@king/config'
+import { owner, boardFor, type Plot } from '@king/config'
 import { emblems } from '../CompanyLogo'
 import type { Snapshot, CompanyMark } from '@king/protocol'
 import { table, plotShape } from './mould'
+import { construction, buildFraction, latestAction, transfers, deedKinds, focusMs } from './scene'
+import { FieldStamp, LotWash } from './FieldStamp'
 import type { Bar } from './layout'
 
 type Effect = { at: number; now: () => number }
@@ -89,6 +94,7 @@ function Pipeline({
   shape,
   reduced,
   payment,
+  built,
   now,
 }: {
   bar: Bar
@@ -97,6 +103,7 @@ function Pipeline({
   shape: ReturnType<typeof pipe>
   reduced: boolean
   payment?: number
+  built?: number
   now: () => number
 }) {
   const {
@@ -108,23 +115,28 @@ function Pipeline({
   const material = useRef<MeshPhongMaterial>(null)
   const body = useRef<Group>(null)
   const fade = useRef({ at: 0, from: idle ? 0.3 : 1 })
-  const fall = useRef<number | null>(null)
+  const collar = useRef<Group>(null)
+  const span = Math.hypot(u - x, v - y)
   useLayoutEffect(() => {
     fade.current = { at: performance.now(), from: material.current!.opacity }
   }, [idle, reduced])
-  useLayoutEffect(() => {
-    fall.current = performance.now()
-  }, [colour])
   useFrame(({ invalidate }) => {
     const time = performance.now()
     const t = reduced ? 1 : Math.min(1, (time - fade.current.at) / 450)
     material.current!.opacity = MathUtils.lerp(fade.current.from, idle ? 0.3 : 1, t)
-    const placement = reduced || fall.current === null ? 1 : Math.min(1, (time - fall.current) / 720)
-    body.current!.position.y = 4.1 + 31 * (1 - placement) ** 2
-    body.current!.scale.x =
-      (Math.hypot(u - x, v - y) / 20) * (0.03 + 0.97 * MathUtils.smoothstep(placement, 0, 0.85))
-    body.current!.rotation.z = (1 - placement) * 0.45
-    if (t < 1 || placement < 1) invalidate()
+    const elapsed = built === undefined || reduced ? Infinity : now() - built
+    const fraction = buildFraction(elapsed)
+    // Local -X stays planted on the originating parcel throughout construction.
+    const section = body.current!
+    section.visible = fraction > 0
+    section.scale.x = (span * fraction) / 20
+    section.position.set((span * (fraction - 1)) / 2, 4.1, 0)
+    if (collar.current) {
+      collar.current.visible = elapsed >= 0 && elapsed < 1440
+      collar.current.position.set(span * (fraction - 0.5), 4.1, 0)
+      collar.current.scale.setScalar(1 - MathUtils.smoothstep(elapsed, 1220, 1440))
+    }
+    if (t < 1 || elapsed < 1440) invalidate()
   })
   return (
     <group position={table((x + u) / 2, (y + v) / 2)} rotation={[0, -Math.atan2(v - y, u - x), 0]}>
@@ -134,6 +146,14 @@ function Pipeline({
         </mesh>
         {!idle && company && <Mark name={company} mark={mark} />}
       </group>
+      {!reduced && built !== undefined && (
+        <group ref={collar}>
+          <mesh rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[5.2, 1.65, 8, 20]} />
+            <meshPhongMaterial color="#ffc647" emissive="#814205" shininess={95} />
+          </mesh>
+        </group>
+      )}
       {!reduced && !idle && payment !== undefined && <Coins at={payment} now={now} />}
     </group>
   )
@@ -185,84 +205,63 @@ function Mark({ name, mark }: { name: string; mark?: CompanyMark }) {
   )
 }
 
-// The centre housing stands for the bank. For sales, the two companies'
-// representative holdings anchor the transfer on either side of the deal.
+// Use a single instanced coin batch for the visible transaction paths.
+// Pipeline bills already have a directional animation on the physical bars.
 function Transfer({ room, now }: { room: Snapshot; now: () => number }) {
-  const { plots, height, width, expanded } = boardFor(room)
-  const entry = room.activity?.at(-1)
-  const movement = entry?.payments.at(-1)
-  const tokens = useRef<Group>(null)
-  const anchor = (id: string, isBuyer: boolean) => {
-    const player = room.seats.find((s) => s.id === id)
-    if (!player) return table(500, expanded ? 478 - height / 2 : 500, 68)
-    const plot = (isBuyer ? entry?.plot : undefined) ?? player.plots[0] ?? entry?.plot
-    if (plot) return table(...plots[plot - 1].label, 30)
-    if (expanded || room.seats.length > 4)
-      return table(
-        500 + width * ((room.seats.indexOf(player) + 0.5) / room.seats.length - 0.5),
-        500 + height / 2,
-        30,
-      )
-    return table(175 + room.seats.indexOf(player) * 200, 950, 30)
-  }
-  const start = movement && anchor(movement.from, movement.to !== 'bank')
-  const end = movement && anchor(movement.to, movement.from === 'bank')
-  useFrame(({ invalidate }) => {
-    if (!tokens.current || !entry || !start || !end) return
-    const elapsed = now() - entry.at
-    tokens.current.children.forEach((coin, i) => {
-      const t = MathUtils.clamp((elapsed - i * 130) / 990, 0, 1)
-      coin.visible = t > 0 && t < 1
-      coin.position.set(
-        MathUtils.lerp(start[0], end[0], t),
-        MathUtils.lerp(start[1], end[1], t) + Math.sin(t * Math.PI) * 113,
-        MathUtils.lerp(start[2], end[2], t),
-      )
-      coin.rotation.x = t * Math.PI * 3
-      coin.scale.setScalar(Math.min(1, t * 8, (1 - t) * 8))
+  const entry = latestAction(room)
+  const mesh = useRef<InstancedMesh>(null)
+  const transform = useMemo(() => new Matrix4(), [])
+  const scale = useMemo(() => new Vector3(), [])
+  const paths = useMemo(() => {
+    if (!entry || entry.kind === 'drill') return []
+    const { plots, height, width, expanded } = boardFor(room)
+    function anchor(id: string) {
+      if (id === 'bank') return table(500, expanded ? 470 - height / 2 : 500, 68)
+      const index = room.seats.findIndex((s) => s.id === id)
+      if (index < 0) return
+      const holdings = room.seats[index].plots
+      const plot = entry?.plot && holdings.includes(entry.plot) ? entry.plot : holdings[0]
+      if (plot) return table(...plots[plot - 1].label, 27)
+      return table(500 + width * ((index + 0.5) / room.seats.length - 0.5), 500 + height / 2 - 30, 30)
+    }
+    return transfers(entry).flatMap(({ from, to, category }) => {
+      if (category === 'payment' && room.hold?.kind === 'payment') return []
+      const a = anchor(from),
+        b = anchor(to)
+      return a && b ? [{ a, b }] : []
     })
-    if (elapsed < 1400) invalidate()
-  })
-  if (
-    !movement ||
-    !entry ||
-    movement.category === 'payment' ||
-    entry.kind === 'drill' ||
-    now() - entry.at > 1400
-  )
-    return null
-  return (
-    <group ref={tokens}>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i}>
-          <cylinderGeometry args={[12, 12, 3.2, 24]} />
-          <meshPhongMaterial color="#ffcd47" emissive="#89500f" shininess={80} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-function Deed({ at, now, plot, colour }: { plot: Plot; colour: string } & Effect) {
-  const ring = useRef<Group>(null)
+  }, [entry, room])
   useFrame(({ invalidate }) => {
-    const t = MathUtils.clamp((now() - at) / 1300, 0, 1)
-    ring.current!.visible = t < 1
-    ring.current!.scale.setScalar(0.2 + 1.6 * t)
-    ring.current!.position.y = 2 + 30 * Math.sin(t * Math.PI)
-    if (t < 1) invalidate()
+    const coins = mesh.current
+    if (!coins || !entry) return
+    const elapsed = now() - entry.at
+    coins.visible = elapsed < 1870
+    if (!coins.visible) return
+    coins.count = 0
+    paths.forEach(({ a, b }, i) => {
+      for (let j = 0; j < 4; j++) {
+        const t = (elapsed - j * 108 - Math.min(i * 95, 320)) / 1220
+        if (t <= 0 || t >= 1) continue
+        const travel = MathUtils.smoothstep(t, 0, 1)
+        const size = Math.min(1, t * 9, (1 - t) * 9)
+        transform.makeRotationZ(t * Math.PI * 3).scale(scale.setScalar(size))
+        transform.setPosition(
+          MathUtils.lerp(a[0], b[0], travel),
+          MathUtils.lerp(a[1], b[1], travel) + Math.sin(t * Math.PI) * 105,
+          MathUtils.lerp(a[2], b[2], travel),
+        )
+        coins.setMatrixAt(coins.count++, transform)
+      }
+    })
+    coins.instanceMatrix.needsUpdate = true
+    invalidate()
   })
+  if (!paths.length || !entry || now() - entry.at >= 1870) return null
   return (
-    <group ref={ring} position={table(...plot.label)} rotation={[-Math.PI / 2, 0, 0]}>
-      <mesh>
-        <ringGeometry args={[22, 26, 48]} />
-        <meshBasicMaterial color={colour} side={DoubleSide} />
-      </mesh>
-      <mesh>
-        <ringGeometry args={[26, 28, 48]} />
-        <meshBasicMaterial color="#fff0ba" side={DoubleSide} />
-      </mesh>
-    </group>
+    <instancedMesh frustumCulled={false} ref={mesh} args={[undefined, undefined, paths.length * 4]}>
+      <cylinderGeometry args={[12, 12, 3.4, 24]} />
+      <meshPhongMaterial color="#ffcd47" emissive="#89500f" shininess={80} />
+    </instancedMesh>
   )
 }
 
@@ -353,13 +352,19 @@ export function BoardEvents({
   const shape = useMemo(pipe, [])
   useEffect(() => () => shape.dispose(), [shape])
   const { hold } = room
-  const deed = hold?.plot && ['lot', 'land', 'sale'].includes(hold.kind) ? plots[hold.plot - 1] : undefined
+  const built = construction(room)
+  const event = latestAction(room)
+  const failed = event?.kind === 'bankruptcy' && room.seats.find((s) => s.id === event.seatId)
+  const deed = hold?.plot && deedKinds.has(hold.kind) ? plots[hold.plot - 1] : undefined
   const buyer = deed && owner(room, deed.id)
   return (
     <>
       {!reduced && !room.skipping && <Transfer room={room} now={now} />}
-      {!reduced && !room.skipping && deed && hold && buyer && (
-        <Deed plot={deed} at={hold.at} now={now} colour={colours[buyer.colour]} />
+      {!reduced && deed && hold && buyer && now() - hold.at < focusMs && (
+        <FieldStamp key={hold.at} plot={deed} seat={buyer} at={hold.at} now={now} />
+      )}
+      {!reduced && failed && event && now() - event.at < 2500 && (
+        <LotWash key={event.revision} plots={plots} ids={failed.plots} at={event.at} now={now} />
       )}
       {room.plants?.map((id) => {
         const [x, y] = plots[id - 1].label
@@ -420,6 +425,7 @@ export function BoardEvents({
             reduced={reduced}
             shape={shape}
             now={now}
+            built={built?.key === bar.key ? built.at : undefined}
             payment={paid ? hold.at : undefined}
           />
         )
