@@ -45,8 +45,19 @@ export type Soundtrack = Playback & {
   previous: () => void
   toggle: (option: keyof Playback) => void
 }
-export function trackAt(seconds: number) {
+// A seek can land just before a chapter on an MP3 frame boundary. Retain
+// the chosen credit through that short preroll instead of adding a song
+// to the history that the listener never selected.
+export function trackAt(seconds: number, selected?: Track) {
+  if (selected && seconds < selected.start && seconds >= selected.start - 0.1) return selected
   return catalogue.findLast((track) => seconds >= track.start) ?? catalogue[0]
+}
+
+export function secondsLeft(track: Track, time: number, duration: number) {
+  const next = catalogue[catalogue.indexOf(track) + 1]
+  if (next) return next.start - time
+  // The native loop may have wrapped before a delayed timer fired.
+  return time < catalogue[1].start ? 0 : duration - time
 }
 
 const key = 'king-oil:playlist'

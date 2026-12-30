@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { catalogue, Playlist } from './soundtrack'
+import { catalogue, Playlist, secondsLeft, trackAt } from './soundtrack'
 
 it('shuffles a full set before repeating and retraces both directions', () => {
   const queue = new Playlist()
@@ -19,4 +19,14 @@ it('wraps at either end and starts a new branch on direct selection', () => {
   queue.previous()
   queue.select(catalogue[4])
   expect(queue.next(false)).toBe(catalogue[0])
+})
+
+it('keeps a seek just before a chapter from consuming an extra shuffle choice', () => {
+  for (const track of catalogue.slice(1)) {
+    const time = track.start - 0.025
+    expect(trackAt(time, track)).toBe(track)
+    expect(secondsLeft(track, time, 644)).toBeGreaterThan(100)
+  }
+  expect(secondsLeft(catalogue[0], 128.71, 644)).toBeLessThan(0)
+  expect(secondsLeft(catalogue.at(-1)!, 0.08, 644)).toBe(0)
 })

@@ -504,6 +504,16 @@ test('the Western playlist credits each artist, loops and carries from the main 
       e.currentTime = 128.45
     })
     await expect(current).not.toContainText(artists[0])
+    const credit = await current.textContent()
+    const shuffled = artists.findIndex((artist) => credit?.includes(artist))
+    expect(shuffled).toBeGreaterThan(0)
+    // Simulate a decoder delivering the frame just before the chapter.
+    await player.evaluate(async (e: HTMLMediaElement, start) => {
+      const done = new Promise((resolve) => e.addEventListener('seeked', resolve, { once: true }))
+      e.currentTime = start - 0.025
+      await done
+    }, starts[shuffled])
+    await expect(current).toHaveText(credit!)
     await list.getByLabel('Previous track').tap()
     await expect(current).toContainText(artists[0])
     await list.locator('li').nth(3).getByRole('button').tap()

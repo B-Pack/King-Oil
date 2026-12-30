@@ -8,6 +8,7 @@ import type { Levels } from './AudioSettings'
 import { strikePoint } from './plunger'
 import {
   trackAt,
+  secondsLeft,
   catalogue,
   playback,
   savePlayback,
@@ -48,15 +49,13 @@ function createMixer(ctx: AudioContext, onTrack: (track: Track) => void, options
     clearTimeout(timer)
     if (!player || player.seeking || player.paused) return
     const time = player.currentTime
-    const playing = trackAt(time)
     if (!options.shuffle && !options.repeatOne) {
+      const playing = trackAt(time, queue.current)
       if (queue.current !== playing) onTrack(queue.select(playing))
       return
     }
-    const end = catalogue[catalogue.indexOf(queue.current) + 1]?.start ?? player.duration
-    const remaining = end - time
-    if (playing !== queue.current || remaining <= 0.045)
-      seek(options.repeatOne ? queue.current : queue.next(true))
+    const remaining = secondsLeft(queue.current, time, player.duration)
+    if (remaining <= 0.045) seek(options.repeatOne ? queue.current : queue.next(true))
     else if (remaining < 1) timer = setTimeout(progress, Math.max(15, (remaining - 0.035) * 1000))
   }
   function configure(value: Playback) {
@@ -70,6 +69,7 @@ function createMixer(ctx: AudioContext, onTrack: (track: Track) => void, options
     effects.gain.value = levels.effects / 100
     music.gain.value = levels.music / 100
     if (!levels.music || document.hidden) {
+      clearTimeout(timer)
       player?.pause()
       return
     }
