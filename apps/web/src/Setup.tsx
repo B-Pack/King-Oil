@@ -2,6 +2,7 @@ import { GameOptions, useTableSetup } from './GameOptions'
 import { useExpansion } from './useExpansion'
 import { marks } from './PlayerKey'
 import {
+  soloSaveLimit,
   companyMarks,
   playerColours,
   personalities,
@@ -141,7 +142,7 @@ export function DrillingLevel({
   )
 }
 
-type Setup = { mode: 'solo'; publicCash: boolean } | { mode: 'join'; code: string }
+type Setup = { mode: 'solo'; publicCash: boolean; account: () => void } | { mode: 'join'; code: string }
 
 export function PlayerSetup(props: Setup & { extended: boolean }) {
   const solo = props.mode === 'solo'
@@ -220,6 +221,14 @@ export function PlayerSetup(props: Setup & { extended: boolean }) {
         <div className="smallbrand">KING OIL</div>
       )}
       <h1>{solo ? 'Play solo' : 'Join a game'}</h1>
+      {props.mode === 'solo' && props.extended && (
+        <button type="button" className="solo-library" onClick={props.account}>
+          {accountToken()
+            ? 'Autosave on · Manage solo saves'
+            : 'Sign in to keep up to ' + soloSaveLimit + ' solo games'}
+          <ArrowRight size={16} />
+        </button>
+      )}
       {solo && <GameOptions players={count + 1} />}
       {!solo && (
         <label>

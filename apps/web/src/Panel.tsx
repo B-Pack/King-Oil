@@ -70,10 +70,13 @@ export function Title({
     let disposed = false
     if (previous)
       void resumable(previous).then((ok) => {
-        if (ok && !disposed) show(previous)
+        if (ok && !disposed && saved()?.token === previous.token) show(previous)
       })
+    const closed = () => show(null)
+    window.addEventListener('king-oil:save-closed', closed)
     return () => {
       disposed = true
+      window.removeEventListener('king-oil:save-closed', closed)
     }
   }, [])
   return (

@@ -173,3 +173,46 @@
 .move-seat p {
   margin: 0;
 }
+
+.solo-saves,
+.save-panel {
+  padding: 14px;
+  background: #1351390b;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.solo-saves h3 span {
+  font-size: 14px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  margin-left: auto;
+  background: var(--green);
+  color: var(--paper);
+}
+.solo-saves > small {
+  margin-bottom: 10px;
+}
+.solo-saves .recover-item {
+  gap: 0;
+  padding-bottom: 0;
+}
+.save-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.solo-saves .save-actions {
+  width: 100%;
+  justify-content: space-between;
+}
+.acct .close-save {
+  color: #972e18;
+}
+.save-panel p {
+  font-size: 0.94em;
+  line-height: 1.4;
+  margin: 6px 0 12px;
+}

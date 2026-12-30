@@ -324,3 +324,16 @@
     margin-right: 0.3em;
   }
 }
+
+.solo-library {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  justify-content: center;
+  margin: auto;
+  font-size: 0.95em;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
