@@ -5,7 +5,8 @@ const prefix = 'king-oil:' + scope + ':'
 const cacheName = prefix + BUILD_ID
 const url = (file) => new URL(file, scope).href
 const index = url('index.html')
-const files = new Set(SHELL_FILES.map(url))
+// Music uses byte ranges. Let the browser stream it only when enabled.
+const files = new Set(SHELL_FILES.filter((file) => !file.startsWith('assets/oilfield-radio-')).map(url))
 const board = SHELL_FILES.filter((file) => file.startsWith('assets/Board-')).map(url)
 const staticRequest = (address) =>
   new Request(address, { credentials: 'omit', cache: 'reload', redirect: 'error' })

@@ -3,6 +3,43 @@ import type { Snapshot } from '@king/protocol'
 import { clips, cues, newTrade } from './cues'
 import { now } from './session'
 import source from './effects.mp3'
+import radio from './oilfield-radio.mp3'
+import type { Levels } from './AudioSettings'
+
+function createMixer(ctx: AudioContext) {
+  const effects = ctx.createGain()
+  effects.connect(ctx.destination)
+  const music = ctx.createGain()
+  music.connect(ctx.destination)
+  let player: HTMLAudioElement | undefined
+  // Route both through Web Audio so the sliders also work on mobile Safari.
+  function sync(levels: Levels) {
+    effects.gain.value = levels.effects / 100
+    music.gain.value = levels.music / 100
+    if (!levels.music || document.hidden) {
+      player?.pause()
+      return
+    }
+    if (!player) {
+      const element = new Audio()
+      ctx.createMediaElementSource(element).connect(music)
+      element.loop = true
+      element.src = radio
+      player = element
+    }
+    if (player.paused)
+      void player.play().catch(() => {
+        // The next local gesture can retry if autoplay was blocked.
+      })
+  }
+  function dispose() {
+    player?.pause()
+    player?.removeAttribute('src')
+    player?.load()
+    void ctx.close().catch(() => {})
+  }
+  return { ctx, effects, sync, dispose }
+}
 
 // One context per page. Audio is optional and never gates a game command.
 export function useEffects(
@@ -11,8 +48,16 @@ export function useEffects(
   reduced: boolean,
   duration: number,
   skipped: number,
+  levels: Levels,
 ) {
-  const audio = useRef<AudioContext | null>(null)
+  const audio = useRef<ReturnType<typeof createMixer> | null>(null)
+  const music = !muted && room && !room.paused ? levels.music : 0
+  const effects = muted ? 0 : levels.effects
+  const latest = useRef({ effects, music })
+  useEffect(() => {
+    latest.current = { effects, music }
+    audio.current?.sync(latest.current)
+  }, [effects, music])
   const buffer = useRef<Promise<AudioBuffer> | null>(null)
   const playing = useRef(new Set<AudioBufferSourceNode>())
   const sequence = useRef(0)
@@ -26,8 +71,10 @@ export function useEffects(
     if (!window.AudioContext) return
     function unlock() {
       try {
-        const ctx = (audio.current ??= new AudioContext())
+        const mixer = (audio.current ??= createMixer(new AudioContext()))
+        const { ctx } = mixer
         if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+        mixer.sync(latest.current)
         if (!buffer.current) {
           buffer.current = fetch(source)
             .then((r) => r.arrayBuffer())
@@ -42,6 +89,7 @@ export function useEffects(
     }
     const hide = () => {
       if (document.hidden) stop()
+      audio.current?.sync(latest.current)
     }
     const inputs = ['pointerdown', 'touchend', 'keydown']
     for (const event of inputs) window.addEventListener(event, unlock, { passive: true })
@@ -50,7 +98,7 @@ export function useEffects(
       stop()
       for (const event of inputs) window.removeEventListener(event, unlock)
       document.removeEventListener('visibilitychange', hide)
-      void audio.current?.close().catch(() => {})
+      audio.current?.dispose()
       audio.current = null
       buffer.current = null
     }
@@ -86,10 +134,11 @@ export function useEffects(
       !document.querySelector('.mobile-board,.solo.split')
     )
       return
-    const ctx = audio.current
+    const mixer = audio.current
     const pending = buffer.current
     const key = sequence.current
-    if (!ctx || !pending) return
+    if (!mixer || !pending) return
+    const { ctx } = mixer
     void pending
       .then((data) => {
         if (key !== sequence.current || ctx.state !== 'running') return
@@ -109,7 +158,7 @@ export function useEffects(
           gain.gain.setValueAtTime(level, start)
           gain.gain.setValueAtTime(level, Math.max(start, end - 0.05))
           gain.gain.linearRampToValueAtTime(0, end)
-          sound.connect(gain).connect(ctx.destination)
+          sound.connect(gain).connect(mixer.effects)
           sound.onended = () => {
             playing.current.delete(sound)
             sound.disconnect()
