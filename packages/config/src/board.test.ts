@@ -89,11 +89,13 @@ test('private state is unnecessary to find open sockets, restrictions and valid 
   expect(openSites(room, 'y').length).toBeGreaterThan(0)
 })
 
-test('twelve-seat basins preserve each drilling template and usable straight routes across randomized parcels', () => {
-  expect(boardFor({ plotCount: 18, terrain: 47 })).toBe(boardFor({ plotCount: 18 }))
-  for (let plotCount = 7; plotCount <= 81; plotCount++) {
-    if (plotCount === 18) continue
-    for (const terrain of [0, 47, 83052227, 1073741823]) {
+test.each([0, 47, 83052227, 1073741823])(
+  'basins preserve each drilling template and usable straight routes for terrain %i',
+  (terrain) => {
+    expect(boardFor({ plotCount: 18, terrain: 47 })).toBe(boardFor({ plotCount: 18 }))
+    for (let plotCount = 7; plotCount <= 81; plotCount++) {
+      if (plotCount === 18) continue
+
       const room = { plotCount, terrain },
         map = boardFor(room)
       const graph = map.plots.map(() => new Set<number>())
@@ -153,7 +155,11 @@ test('twelve-seat basins preserve each drilling template and usable straight rou
           site.id !== ref.id ||
           site.region !== ref.region ||
           site.plot !== ref.plot ||
-          site.y < label[1] + 36 ||
+          (Math.abs(site.x - label[0]) < 50 && Math.abs(site.y - label[1]) < 36) ||
+          Math.hypot(site.x - label[0] - 96, site.y - label[1] - 3) < 31 ||
+          Math.hypot(site.x - label[0] - 58, site.y - label[1] - 3) < 30 ||
+          Math.hypot(site.x - label[0], site.y - label[1] + 42) < 30 ||
+          Math.hypot(site.x - label[0] - 51, site.y - label[1] + 44) < 38 ||
           site.ring !== ref.ring ||
           site.slot !== ref.slot ||
           !contains(polygon, [site.x, site.y])
@@ -164,8 +170,28 @@ test('twelve-seat basins preserve each drilling template and usable straight rou
         wells[site.plot - 1].push(site)
       }
     }
+  },
+  20000,
+)
+
+test('scattered fields use the upper flanks and leave generous gaps on the standard twelve-player field', () => {
+  for (const terrain of [0, 47, 83052227, 1073741823]) {
+    const { plots, sites } = boardFor({ plotCount: 54, terrain })
+    let flanks = 0
+    let totalGap = 0
+    for (const plot of plots) {
+      const local = sites.filter((s) => s.plot === plot.id)
+      if (local.some((site) => site.y < plot.label[1] + 36)) flanks++
+      for (const site of local) {
+        totalGap += Math.min(
+          ...local.filter((s) => s !== site).map((s) => Math.hypot(s.x - site.x, s.y - site.y)),
+        )
+      }
+    }
+    expect(flanks / plots.length).toBeGreaterThan(0.9)
+    expect(totalGap / sites.length).toBeGreaterThan(65)
   }
-}, 20000)
+})
 
 test('the eight-unit southern border of plot 9 takes three pipelines and excludes non-neighbours', () => {
   const shape = { plotCount: 54, terrain: 0 }

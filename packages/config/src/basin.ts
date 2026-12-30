@@ -1,6 +1,8 @@
 import { drillRows, offset } from './drillRows'
 import type { BoardMap, Edge, Point } from './index'
 
+const labelOffset: Point = [-39, -55]
+
 // A ring of virtual neighbours cuts the outside parcels into the same
 // irregular shapes as the interior. No geological inputs enter this function.
 export function basin(base: BoardMap, seed: number): BoardMap {
@@ -16,17 +18,21 @@ export function basin(base: BoardMap, seed: number): BoardMap {
     }
     const seen = new Set([1])
     seen.forEach((id) => graph[id - 1].forEach((other) => seen.add(other)))
-    if (seen.size === map.plots.length && graph.every((row) => row.size >= 2)) return map
+    if (seen.size === map.plots.length && graph.every((row) => row.size >= 2))
+      return placeWells(map, seed + attempt)
   }
-  return draw(base, seed, true)
+  return placeWells(draw(base, seed, true), seed)
 }
 
-function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
+function generator(seed: number) {
   let state = seed
-  function jitter(amount: number) {
+  return (amount: number) => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return Math.round((state / 2147483648 - 1) * amount)
   }
+}
+function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
+  const jitter = generator(seed)
   const count = base.plots.length
   const columns = Math.ceil(Math.sqrt(count))
   const rows = Math.ceil(count / columns)
@@ -105,48 +111,7 @@ function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
       const anchors = [0, -step, step].map((d): Point => [mx + (dx * d) / length, my + (dy * d) / length])
       edges.push({ a: id, b: neighbor.id, from, to, anchors })
     })
-    return { ...base.plots[id - 1], polygon, label: [x - 39, y - 55] as Point }
-  })
-  // Each seed centre has 108 units of clear radius. Start inside it,
-  // then use the actual convex parcel to find more space around each well.
-  const groups = plots.map(() => [] as typeof base.sites)
-  for (const site of base.sites) groups[site.plot - 1].push(site)
-  const sites = plots.flatMap(({ id, polygon }) => {
-    const center = occupied[id - 1]
-    const local = drillRows(groups[id - 1]).flatMap(({ row, slots }) =>
-      slots.map((site, j) => ({
-        ...site,
-        x: center.x + offset(j, slots.length),
-        y: center.y - 19 + row * 40,
-      })),
-    )
-    const sides = polygon.map(([x, y], i) => {
-      const [u, v] = polygon[(i + 1) % polygon.length]
-      const dx = u - x,
-        dy = v - y
-      return { x, y, dx, dy, inset: 22 * Math.hypot(dx, dy) }
-    })
-    for (const site of local) {
-      let best = 40 ** 2
-      const originX = site.x,
-        originY = site.y
-      for (let trial = 0; trial < 12; trial++) {
-        const x = originX + jitter(21),
-          y = originY + jitter(21)
-        // Reserve the price and ownership strip and all pipeline crossings.
-        if (y < center.y - 19 || sides.some((s) => s.dx * (y - s.y) - s.dy * (x - s.x) < s.inset)) continue
-        let gap = Infinity
-        for (const other of local) {
-          if (site !== other) gap = Math.min(gap, (other.x - x) ** 2 + (other.y - y) ** 2)
-        }
-        if (gap >= best) {
-          site.x = x
-          site.y = y
-          best = gap
-        }
-      }
-    }
-    return local
+    return { ...base.plots[id - 1], polygon, label: [x + labelOffset[0], y + labelOffset[1]] as Point }
   })
   const vertices = plots.flatMap((p) => p.polygon)
   const h = Math.ceil(Math.max(...vertices.map((p) => Math.abs(p[1] - 500)))) + 84
@@ -157,5 +122,88 @@ function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
     [500 + w, 500 + h],
     [500 - w, 500 + h],
   ]
-  return { plots, sites, edges, rim, width: w * 2, height: h * 2, expanded: true, highlands: true }
+  return {
+    plots,
+    sites: base.sites,
+    edges,
+    rim,
+    width: w * 2,
+    height: h * 2,
+    expanded: true,
+    highlands: true,
+  }
+}
+
+// Only populate a field after its borders pass the connectivity check.
+// The terrain seed is public and is independent of the underground discs.
+function placeWells(map: BoardMap, seed: number) {
+  const jitter = generator(seed)
+  const groups = map.plots.map(() => [] as typeof map.sites)
+  for (const site of map.sites) groups[site.plot - 1].push(site)
+  const sites = map.plots.flatMap(({ id, polygon, label }) =>
+    scatter(groups[id - 1], polygon, { x: label[0] - labelOffset[0], y: label[1] - labelOffset[1] }, jitter),
+  )
+  return { ...map, sites }
+}
+
+// Each centre has a guaranteed clear radius of 108. Start with one safe
+// position per socket so even a cramped parcel can never lose a site.
+function scatter(
+  sites: BoardMap['sites'],
+  polygon: Point[],
+  center: { x: number; y: number },
+  jitter: (n: number) => number,
+) {
+  const positions = drillRows(sites).flatMap(({ row, slots }) =>
+    slots.map((_, j) => ({ x: center.x + offset(j, slots.length), y: center.y - 19 + row * 40 })),
+  )
+  const sides = polygon.map(([x, y], i) => {
+    const [u, v] = polygon[(i + 1) % polygon.length]
+    return { x, y, dx: u - x, dy: v - y, inset: 22 * Math.hypot(u - x, v - y) }
+  })
+  const xs = polygon.map(([x]) => x),
+    ys = polygon.map(([, y]) => y)
+  const left = Math.floor(Math.min(...xs)),
+    top = Math.floor(Math.min(...ys))
+  const w = Math.ceil((Math.max(...xs) - left) / 2),
+    h = Math.ceil((Math.max(...ys) - top) / 2)
+  const candidates: { x: number; y: number }[] = []
+  for (let i = 0; i < 208; i++) {
+    const x = left + w + jitter(w),
+      y = top + h + jitter(h)
+    const dx = x - center.x,
+      dy = y - center.y
+    // Leave room for the price, company marker, shed and optional region/refinery badges.
+    const markers = dy < -19 && dy >= -85 && dx > -91 && dx < 89
+    const badges = dy < -85 && dy > -139 && dx > -91 && dx < 54
+    if (markers || badges) continue
+    if (sides.some((s) => s.dx * (y - s.y) - s.dy * (x - s.x) < s.inset)) continue
+    candidates.push({ x, y })
+  }
+
+  // Move each point into the largest available gap across the whole parcel.
+  // The second pass can use space vacated by a later point in the first.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const point of positions) {
+      let best = 40 ** 2
+      for (const candidate of candidates) {
+        let gap = Infinity
+        for (const other of positions) {
+          if (other === point) continue
+          gap = Math.min(gap, (other.x - candidate.x) ** 2 + (other.y - candidate.y) ** 2)
+          if (gap < best) break
+        }
+        if (gap >= best) {
+          point.x = candidate.x
+          point.y = candidate.y
+          best = gap
+        }
+      }
+    }
+  }
+  // Keep neighbouring socket numbers nearby without aligning their positions.
+  positions.sort((a, b) => a.y - b.y)
+  return drillRows(positions).flatMap(({ start, slots }) =>
+    slots.sort((a, b) => a.x - b.x).map((point, j) => ({ ...sites[start + j], ...point })),
+  )
 }
