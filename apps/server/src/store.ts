@@ -18,7 +18,7 @@ import {
   type Move,
   type Posting,
 } from '@king/engine'
-import type { Access, GameSetup, Category, Command, LedgerRow } from '@king/protocol'
+import type { Access, RematchPass, GameSetup, Category, Command, LedgerRow } from '@king/protocol'
 import * as discs from '../../../King-Oil-Discs.mjs'
 
 export interface Session {
@@ -98,6 +98,12 @@ export class Store {
         room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
         actor TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (room, actor)
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS rematch_passes (
+        digest TEXT PRIMARY KEY, source TEXT NOT NULL, previous TEXT NOT NULL,
+        original TEXT NOT NULL, expires INTEGER NOT NULL,
+        FOREIGN KEY(source,previous) REFERENCES credentials(room,actor) ON DELETE CASCADE
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS pass_expiry ON rematch_passes(expires);
       CREATE TABLE IF NOT EXISTS watch_codes (
         room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE, code TEXT NOT NULL UNIQUE
       ) STRICT;
@@ -172,6 +178,7 @@ export class Store {
   }
 
   expire() {
+    this.db.prepare('DELETE FROM rematch_passes WHERE expires<=?').run(Date.now())
     return this.db
       .prepare('DELETE FROM rooms WHERE touched < ? RETURNING code')
       .all(Date.now() - ttl)
@@ -408,7 +415,7 @@ export class Store {
       if (request.type === 'join') {
         const loaded = this.load(request.code)
         if (loaded.game.rematchLobby)
-          throw new RuleError('Return from your previous game’s results to take your seat.')
+          throw new RuleError('Use Play again or Join rematch on your original device to take your seat.')
         if (loaded.game.inviteOnly) {
           const account = accountFor(this.db, login)
           if (
@@ -507,38 +514,95 @@ export class Store {
       .get(code)
   }
 
-  // Only a finished game's existing controller can return. A report, room code
-  // or linked history never grants a credential. All callers converge on one room.
-  private rematch({ code: source, token: oldToken }: Extract<Access, { type: 'rematch' }>) {
-    const previous = this.db
+  // Only issued to authenticated controllers at a shared table. A pass
+  // cannot resume the finished room or authorize any other seat operation.
+  issueRematchPass(game: Game, actor: string): RematchPass | null {
+    if (game.phase !== 'finished' || !game.report || game.solo || game.passPlay || actor === viewer)
+      return null
+    const token = randomBytes(32).toString('base64url')
+    const result = this.db
+      .prepare(
+        'INSERT INTO rematch_passes SELECT ?,room,actor,digest,? FROM credentials WHERE room=? AND actor=?',
+      )
+      .run(digest(token), Date.now() + 15 * 60_000, game.code, actor)
+    return result.changes ? { type: 'rematch', code: game.code, token } : null
+  }
+
+  private pass({ code, token }: RematchPass) {
+    return this.db
+      .prepare(
+        `SELECT previous,expires FROM rematch_passes p JOIN credentials c
+        ON c.room=p.source AND c.actor=p.previous AND c.digest=p.original
+        WHERE p.digest=? AND source=? AND expires>?`,
+      )
+      .get(digest(token), code, Date.now())
+  }
+
+  private destination(source: string) {
+    const row = this.db.prepare('SELECT destination,nonce FROM rematches WHERE source=?').get(source)
+    return row && { destination: String(row.destination), nonce: String(row.nonce) }
+  }
+
+  // Checking the home screen must never create a lobby, claim a seat or
+  // extend a deadline. Recheck inside the transaction on the actual tap.
+  rematchStatus(request: RematchPass) {
+    const pass = this.pass(request)
+    if (!pass) return null
+    const prior = this.read(request.code)
+    if (!prior.report || prior.phase !== 'finished') return null
+    const link = this.destination(request.code)
+    if (link) {
+      const seat = this.rematchSeat(request, String(pass.previous), link)
+      if (!seat || seat.game.phase !== 'lobby') return null
+    }
+    return { open: !!link, remainingMs: Number(pass.expires) - Date.now() }
+  }
+
+  private rematchSeat(
+    { code: source, token: oldToken }: RematchPass,
+    previous: string,
+    link: { destination: string; nonce: string },
+  ) {
+    const game = this.read(link.destination)
+    const claim = this.db
+      .prepare('SELECT actor,claimed FROM return_seats WHERE source=? AND previous=?')
+      .get(source, previous)
+    if (!claim || game.phase === 'finished') return null
+    const actor = String(claim.actor)
+    if (actor !== host && actor !== sharedDevice && !game.seats.some((s) => s.id === actor && !s.bot))
+      return null
+    // A lost acknowledgement can be retried, but a transfer rotates the digest
+    // and a removed seat can never be reclaimed through the finished table.
+    const token = createHmac('sha256', link.nonce).update(oldToken).digest('base64url')
+    if (
+      claim.claimed &&
+      !this.db
+        .prepare('SELECT 1 FROM credentials WHERE room=? AND actor=? AND digest=?')
+        .get(game.code, actor, digest(token))
+    )
+      return null
+    return { game, actor, token, claimed: !!claim.claimed }
+  }
+
+  private rematch(request: RematchPass) {
+    const { code: source } = request
+    const controller = this.db
       .prepare('SELECT actor FROM credentials WHERE room=? AND digest=?')
-      .get(source, digest(oldToken))?.actor
+      .get(source, digest(request.token))?.actor
+    const previous = controller ?? this.pass(request)?.previous
     const denied = new RuleError('This rematch seat is unavailable.')
     if (typeof previous !== 'string') throw denied
     const prior = this.read(source)
     if (prior.phase !== 'finished' || !prior.report) throw new RuleError('Finish the current game first.')
-    const lookup = this.db.prepare('SELECT destination,nonce FROM rematches WHERE source=?')
-    if (!lookup.get(source)) this.openRematch(prior)
-    const link = lookup.get(source)!
-    const game = this.read(String(link.destination))
-    const claim = this.db
-      .prepare('SELECT actor,claimed FROM return_seats WHERE source=? AND previous=?')
-      .get(source, previous)
-    if (!claim || game.phase === 'finished') throw denied
-    const actor = String(claim.actor)
-    if (actor !== host && actor !== sharedDevice && !game.seats.some((s) => s.id === actor && !s.bot))
-      throw denied
-    // A lost acknowledgement can be retried, but a transfer rotates the digest
-    // and a removed seat can never be reclaimed through the finished table.
-    const token = createHmac('sha256', String(link.nonce)).update(oldToken).digest('base64url')
-    if (claim.claimed) {
-      if (
-        !this.db
-          .prepare('SELECT 1 FROM credentials WHERE room=? AND actor=? AND digest=?')
-          .get(game.code, actor, digest(token))
-      )
-        throw denied
-    } else {
+    let link = this.destination(source)
+    if (!link) {
+      this.openRematch(prior)
+      link = this.destination(source)!
+    }
+    const seat = this.rematchSeat(request, previous, link)
+    if (!seat || (!controller && seat.game.phase !== 'lobby')) throw denied
+    const { game, actor, token, claimed } = seat
+    if (!claimed) {
       this.db.prepare('UPDATE return_seats SET claimed=1 WHERE source=? AND previous=?').run(source, previous)
       this.db.prepare('INSERT INTO credentials VALUES(?,?,?)').run(game.code, actor, digest(token))
     }

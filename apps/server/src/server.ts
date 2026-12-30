@@ -98,6 +98,7 @@ export function createGameServer(path: string, options = socketConfig({})) {
   })
 
   const sessions = new Map<Client, Session>()
+  const offered = new WeakSet<Session>()
   const previews = new Map<string, { source: Client; target: Preview; timer: NodeJS.Timeout }>()
   let closing = false
   const computers = new Map<string, { revision: number; timer: NodeJS.Timeout }>()
@@ -162,7 +163,18 @@ export function createGameServer(path: string, options = socketConfig({})) {
       if (session.actor === viewer) {
         shared ??= view(game, session, audience)
         client.emit('snapshot', shared)
-      } else client.emit('snapshot', view(game, session, audience))
+      } else {
+        if (game.phase === 'finished' && !offered.has(session)) {
+          offered.add(session)
+          try {
+            const pass = store.issueRematchPass(game, session.actor)
+            if (pass) client.emit('rematchPass', pass)
+          } catch {
+            console.error('Could not prepare a rematch pass.')
+          }
+        }
+        client.emit('snapshot', view(game, session, audience))
+      }
     }
     scheduleComputer(game, audience.present)
   }
@@ -275,8 +287,12 @@ export function createGameServer(path: string, options = socketConfig({})) {
     // Replacing a connection in the same room publishes once, after any
     // transfer has revoked every previously connected device.
     if (closing || session.code === replacing) return
+    refreshPresence(session.code)
+  }
+
+  function refreshPresence(code: string) {
     try {
-      publish(store.read(session.code))
+      publish(store.read(code))
     } catch (error) {
       if (!(error instanceof RuleError)) console.error('Could not refresh presence.')
     }
@@ -298,6 +314,17 @@ export function createGameServer(path: string, options = socketConfig({})) {
       if (typeof ack === 'function' && messages()) ack(Date.now())
     })
 
+    client.on('rematchStatus', (input, ack) => {
+      if (typeof ack !== 'function' || !messages()) return
+      const parsed = wire.access.safeParse(input)
+      if (!parsed.success || parsed.data.type !== 'rematch') return ack(null)
+      try {
+        ack(store.rematchStatus(parsed.data))
+      } catch (error) {
+        if (error instanceof RuleError) return ack(null)
+        console.error('Could not check a rematch pass.')
+      }
+    })
     client.on('resumable', (input, ack) => {
       if (typeof ack !== 'function' || !messages()) return
       const parsed = wire.access.safeParse(input)
@@ -327,7 +354,12 @@ export function createGameServer(path: string, options = socketConfig({})) {
             console.error('Could not link player history.')
           }
         }
+        // Detaching a live results controller already refreshes its peers.
+        // A return from home arrives on a fresh socket with nothing to detach.
+        const prior = sessions.get(client)?.code
         detach(client, game.code)
+        if (parsed.data.type === 'rematch' && prior !== parsed.data.code && members(parsed.data.code).length)
+          refreshPresence(parsed.data.code)
         if (parsed.data.type === 'recover') {
           // Token rotation has committed. Evict all open tabs for the old
           // seat before publishing any more game data or handling commands.

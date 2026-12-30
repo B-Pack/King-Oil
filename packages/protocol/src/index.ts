@@ -390,7 +390,10 @@ export type Reply =
   | { ok: false; error: string; revision?: number }
   | { ok: true; revision: number; token?: string; seatId?: string; snapshot?: Snapshot }
 export type Ack = (reply: Reply) => void
+export type RematchPass = Extract<Access, { type: 'rematch' }>
+export type RematchStatus = { open: boolean; remainingMs: number }
 export interface ClientEvents {
+  rematchStatus: (pass: RematchPass, ack: (status: RematchStatus | null) => void) => void
   resumable: (request: Extract<Access, { type: 'resume' }>, ack: (active: boolean) => void) => void
   access: (request: Access, ack: Ack) => void
   signal: (code: string, round: number, intent: SignalIntent | null, ack: Ack) => void
@@ -401,6 +404,7 @@ export interface ClientEvents {
   clock: (ack: (serverTime: number) => void) => void
 }
 export interface ServerEvents {
+  rematchPass: (pass: RematchPass) => void
   snapshot: (snapshot: Snapshot) => void
   preview: (target: Preview) => void
   soloEnded: (code: string) => void
