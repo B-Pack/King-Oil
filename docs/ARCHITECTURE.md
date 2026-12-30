@@ -128,6 +128,8 @@ The web app decodes one small MP3 containing 14 original, isolated effects on th
 
 ## Background music
 
+From v0.9.1 the player’s music gain feeds a second gain node. Audible drill, strike, dry cap, bid, gavel and bell cues temporarily lower this node to 45%. The Web Audio clock schedules recovery after the last overlapping cue. Stopping a cue or turning off effects cancels the pending fade. Neither slider nor the playback position changes.
+
 The local mixer sends scheduled cues and one looping media element through independent Web Audio gain nodes. Effects default to 100% of the original cue levels. Music defaults to 20% at the host display, in solo and in pass & play. Companion seats and secondary Watch displays default to 0%. An explicit slider setting overrides the corresponding default on this browser. Master mute preserves both levels. Muting, hiding the tab, disconnecting, pausing or leaving stops playback. The next eligible gesture can resume a blocked player. No audio state is sent to the server.
 
 [**Richer**](https://opengameart.org/content/richer) and [**Country**](https://opengameart.org/content/country) by Alex McCulloch (Pro Sensory) are available on OpenGameArt under the [CC0 1.0 public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/). The 5:20 local MP3 joins both recordings in that order, with a 4 dB cut and short fades. The service worker skips the soundtrack during installation. Enabled players stream it from the game origin. Audio is optional when offline.
