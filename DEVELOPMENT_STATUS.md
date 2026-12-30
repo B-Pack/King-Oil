@@ -1,5 +1,15 @@
 # Development status
 
+## v0.9.0 · Expanded well spacing and audio controls
+
+Based on main 52ced45 after PR #33. Root, web, server and example image tag target 0.9.0. Existing release automation runs after merge and successful main checks.
+
+- [Expanded boards](docs/EXPANDED_BOARD.md#well-spacing-in-v090) give neighbouring holes more space. The minimum centre distance is 38 drawing units on rectangular fields and 40 on odd-shaped fields. The measured Classic map is unchanged. Older expanded saves show their strikes in the revised positions.
+- Compared all sizes from 7 to 81 with main, using rectangular fields and four terrain seeds (0, 47, 83052227, 1073741823). Parcel boundaries, pipeline geometry, site IDs, plots, regions, rings and slots matched. On 54-property boards the mean distance to the closest hole on the same plot increased from 36.10 to 43.56 on rectangles and from 36.24–36.66 to 46.85–47.33 on irregular fields.
+- **Settings** offers separate device-local effects and music sliders. The [two CC0 recordings](docs/ARCHITECTURE.md#background-music) loop as one 5:20 stream. The host display, solo and pass & play start at 20% music, companion seats and secondary displays at zero. Master mute keeps the mix.
+- Local checks passed for the production web build, disc simulation, map audit with unchanged calibration, Compose validation and a Chromium phone test for saved levels, live playback, independent volume and mute. Run the complete release suite and both native image checks on the PR before merging.
+- Next, compare well selection on physical touchscreens and listen for the balance between turn cues and music in a shared room. Mobile browsers may require a tap before playback.
+
 ## v0.8.5 · Solo saves and multiplayer admin
 
 Based on main 4b0459b after PR #32. Root, web, server and the example image tag target 0.8.5. Existing release automation runs after merge and successful main checks.
