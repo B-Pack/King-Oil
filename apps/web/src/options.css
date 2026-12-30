@@ -284,3 +284,38 @@
 .account-presets button:disabled {
   opacity: 0.6;
 }
+
+.opt-fold > div > h3 {
+  padding: 9px 12px;
+  border-radius: 5px;
+  background: var(--green);
+  color: var(--paper);
+  margin: 18px 0 5px;
+  font:
+    700 1.18rem 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.opt-fold > div > h3:first-child {
+  margin-top: 4px;
+}
+.opt-scope h4 {
+  border-bottom: 2px solid var(--rule);
+  padding-bottom: 6px;
+  margin: 16px 0 6px;
+}
+.opt-dialog .opt-scope .opt-number input {
+  flex-shrink: 0;
+  width: 6rem;
+}
+.opt-dialog .opt-scope .opt-number {
+  font-weight: 500;
+  font-size: 14px;
+}
+.opt-dialog .opt-scope .opt-check {
+  font-size: 16px;
+}
+.opt-dialog .opt-scope p {
+  margin-top: 0;
+}
