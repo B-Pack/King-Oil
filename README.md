@@ -1,4 +1,6 @@
-# King Oil · v0.8.4 local review
+# King Oil · v0.8.5 local review
+
+Sign in for [three solo saves](docs/ACCOUNTS.md#solo-saves). **Settings → Save & exit** pauses your game. Resume or close it in **Account & history → Games**. At untimed multiplayer tables the first person to join is the admin. To move past a stalled turn, choose **Admin** or **Settings**, check the player’s name and confirm the skip.
 
 The [combined VPS release](docs/DEPLOYMENT.md) serves the app and game server at one address. No separate frontend publish is needed.
 

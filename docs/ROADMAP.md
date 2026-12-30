@@ -16,6 +16,8 @@ v0.7.4 adds computer investment and reserve decisions. Follow up with human obse
 
 v0.8.0 adds [invite-only tables, friend availability, team signals and rematches](SOCIAL.md). Test friend discovery on physical phones.
 
+v0.8.5 adds three persistent solo saves and a first-player admin for untimed multiplayer turns. Verify phone-to-desktop handoff and return to an older save after a real week. Playtest the skip confirmation with a disconnected company that owes pipeline bills.
+
 v0.8.4 adds a timed return from the home screen for hosts and players. Playtest the 15-minute window with a group on physical phones. Check whether people have time to read the graphs, leave results and return to a team table before the group replaces an absentee.
 
 1. **Local review complete.** Published the reviewed 3D table, two controllers, drill, recovery and survey as the separate [milestone-1 branch](https://github.com/B-Pack/King-Oil/tree/milestone-1).
