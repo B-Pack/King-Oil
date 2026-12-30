@@ -2,9 +2,15 @@
 
 ## Twelve companies
 
-Auto uses a randomized field surrounded by green ridges at exactly 12 occupied seats. Choose Odd-shaped or Rectangular to override the layout for other expanded fields. Exactly 18 properties always uses the measured Classic board, including at four seats with standard density. Older saves keep their existing geometry. At standard density the board has 54 properties and 507 sockets.
+Auto uses a randomized field surrounded by green ridges at exactly 12 occupied seats. Choose Odd-shaped or Rectangular to override the layout for other expanded fields. Exactly 18 properties always uses the measured Classic board, including at four seats with standard density. Older saves keep their parcel boundaries and site identities. At standard density the board has 54 properties and 507 sockets.
 
 Game options shows a sample layout. The server assigns a public terrain number when creating a new table. The lobby previews the actual layout for the current roster with a minimum of two seats. Start locks this field. Clients, bots and replays reconstruct the same parcels from that number and property count. Virtual neighbours trim the perimeter. The generator clips each parcel to its nearest centre, reserves room for markers and sockets, and accepts each shared border for pipelines. The original quality check still looks for two neighbours per parcel and a connected graph using borders of at least 60 drawing units. It falls back to evenly spaced centres after eight failed attempts. This preserves the field selected by a saved terrain number. Shorter borders also support up to three crossings. Spacing contracts to fit the edge and bar lengths shrink as needed to keep both tips inside their respective parcels. Corner contacts alone never qualify. This is an artistic expansion of the supplied board. Hole identity and underground disc positions remain independent of the terrain.
+
+## Well spacing in v0.9.0
+
+On generated fields, short rows use more of the parcel width. Rectangular boards keep well centres at least 38 drawing units apart. Odd-shaped fields start with 40 units between sites and try twelve seeded adjustments per site. Each candidate must leave the label strip clear, stay at least 22 units inside the convex boundary and preserve the 40-unit minimum. The most separated eligible candidate wins.
+
+Only the displayed positions change. A saved strike still refers to the same site ID, plot, geological region, ring and slot. The 18-property map retains the photographed positions.
 
 ## Shared geometry
 

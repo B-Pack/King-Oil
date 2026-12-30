@@ -1,3 +1,4 @@
+import { drillRows, offset } from './drillRows'
 import type { BoardMap, Edge, Point } from './index'
 
 // A ring of virtual neighbours cuts the outside parcels into the same
@@ -106,34 +107,47 @@ function draw(base: BoardMap, seed: number, regular: boolean): BoardMap {
     })
     return { ...base.plots[id - 1], polygon, label: [x - 39, y - 55] as Point }
   })
-  const offsets = plots.map(() => [jitter(8), jitter(8), jitter(8)])
-  const sites = base.sites.map((site) => {
-    const center = occupied[site.plot - 1]
-    const [u, v] = base.plots[site.plot - 1].label
-    const row = Math.round((site.y - v - 40) / 39)
-    return {
-      ...site,
-      x: center.x + site.x - u - 42 + offsets[site.plot - 1][row],
-      y: center.y + site.y - v - 61,
-    }
-  })
-  // Break up the printed rows without disturbing socket identities, tool
-  // clearance, or the top strip reserved for the price and ownership pieces.
-  for (const plot of plots) {
-    const local = sites.filter((s) => s.plot === plot.id)
-    const center = occupied[plot.id - 1]
+  // Each seed centre has 108 units of clear radius. Start inside it,
+  // then use the actual convex parcel to find more space around each well.
+  const groups = plots.map(() => [] as typeof base.sites)
+  for (const site of base.sites) groups[site.plot - 1].push(site)
+  const sites = plots.flatMap(({ id, polygon }) => {
+    const center = occupied[id - 1]
+    const local = drillRows(groups[id - 1]).flatMap(({ row, slots }) =>
+      slots.map((site, j) => ({
+        ...site,
+        x: center.x + offset(j, slots.length),
+        y: center.y - 19 + row * 40,
+      })),
+    )
+    const sides = polygon.map(([x, y], i) => {
+      const [u, v] = polygon[(i + 1) % polygon.length]
+      const dx = u - x,
+        dy = v - y
+      return { x, y, dx, dy, inset: 22 * Math.hypot(dx, dy) }
+    })
     for (const site of local) {
-      for (let trial = 0; trial < 10; trial++) {
-        const x = site.x + jitter(15),
-          y = site.y + jitter(15)
-        if (y < center.y - 26 || Math.hypot(x - center.x, y - center.y) > 79) continue
-        if (local.some((s) => s !== site && Math.hypot(s.x - x, s.y - y) < 32)) continue
-        site.x = x
-        site.y = y
-        break
+      let best = 40 ** 2
+      const originX = site.x,
+        originY = site.y
+      for (let trial = 0; trial < 12; trial++) {
+        const x = originX + jitter(21),
+          y = originY + jitter(21)
+        // Reserve the price and ownership strip and all pipeline crossings.
+        if (y < center.y - 19 || sides.some((s) => s.dx * (y - s.y) - s.dy * (x - s.x) < s.inset)) continue
+        let gap = Infinity
+        for (const other of local) {
+          if (site !== other) gap = Math.min(gap, (other.x - x) ** 2 + (other.y - y) ** 2)
+        }
+        if (gap >= best) {
+          site.x = x
+          site.y = y
+          best = gap
+        }
       }
     }
-  }
+    return local
+  })
   const vertices = plots.flatMap((p) => p.polygon)
   const h = Math.ceil(Math.max(...vertices.map((p) => Math.abs(p[1] - 500)))) + 84
   const w = Math.max(h, Math.ceil(Math.max(...vertices.map((p) => Math.abs(p[0] - 500)))) + 84)
