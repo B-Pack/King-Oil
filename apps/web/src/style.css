@@ -171,6 +171,49 @@ a svg {
   border-bottom: 3px double #123d30;
   padding-bottom: 2px;
 }
+.return-offer {
+  margin-top: 6%;
+  padding: 0 5% 3%;
+  color: #fff4d3;
+  background: var(--green);
+  border: 4px double #efe0ad;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 var(--green);
+}
+.return-offer div,
+.return-offer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.return-offer div {
+  font-size: 0.95em;
+  text-align: left;
+}
+.return-offer div button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -4% 0 auto;
+}
+.return-button {
+  background: #f8cf76;
+  border-radius: 5px;
+  box-shadow: 0 2px #be873e;
+  font-weight: 800;
+  font-size: 1.1em;
+  min-height: 44px;
+  width: 100%;
+  color: var(--green);
+}
+.return-button:hover {
+  background: #ffe1a3;
+}
+.return-offer small {
+  display: block;
+  margin-top: 0.75em;
+  font-variant-numeric: tabular-nums;
+}
 .players {
   margin: 5% 0 7%;
   font-size: 1em;

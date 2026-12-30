@@ -135,10 +135,7 @@ test('teammates exchange and clear a private signal from Company', async ({ brow
   }
 })
 
-test('a second player sees the rematch invitation and returns to the same lobby', async ({
-  browser,
-}, info) => {
-  const path = info.outputPath('rematch.sqlite')
+async function finishedTable(path: string) {
   const store = new Store(path)
   const {
     game: { code },
@@ -148,6 +145,7 @@ test('a second player sees the rematch invitation and returns to the same lobby'
   const completed = playthrough(2, false, 1)
   const seats = completed.seats.map(({ name, colour, id }) => {
     const { actor, token } = store.access({ type: 'join', code, name, colour })
+    if (!token) throw Error('Missing controller credential.')
     return { actor, seatId: id, token }
   })
   store.close()
@@ -156,7 +154,13 @@ test('a second player sees the rematch invitation and returns to the same lobby'
   for (const { actor, seatId } of seats)
     db.prepare('UPDATE credentials SET actor=? WHERE room=? AND actor=?').run(seatId, code, actor)
   db.close()
-  const game = await serve(path)
+  return { game: await serve(path), seats, code }
+}
+
+test('a second player sees the rematch invitation and returns to the same lobby', async ({
+  browser,
+}, info) => {
+  const { game, seats, code } = await finishedTable(info.outputPath('rematch.sqlite'))
   const first = await browser.newPage(mobile)
   const other = await browser.newPage(mobile)
   try {
@@ -186,6 +190,58 @@ test('a second player sees the rematch invitation and returns to the same lobby'
     await capture(first, 'rematch-ready')
   } finally {
     await Promise.all([first.close(), other.close()])
+    await game.close()
+  }
+})
+
+test('home offers a private rematch after leaving results, including after refresh', async ({
+  browser,
+}, info) => {
+  const { game, seats, code } = await finishedTable(info.outputPath('home.sqlite'))
+  const first = await browser.newPage({ viewport: { width: 1280, height: 840 }, reducedMotion: 'reduce' })
+  const other = await browser.newPage(mobile)
+  const dismiss = await browser.newPage(mobile)
+  try {
+    for (const [page, { seatId, token }] of [
+      [first, seats[0]],
+      [other, seats[1]],
+      [dismiss, seats[0]],
+    ] as const) {
+      await page.goto(game.url + '/version')
+      await page.evaluate((data) => localStorage.setItem('king-oil:seat', JSON.stringify(data)), {
+        code,
+        seatId,
+        token,
+      })
+      await page.goto(game.url + '/#/room/' + code)
+      await page.getByTestId('report-lobby').click()
+      await expect(page.getByTestId('home-rematch')).toHaveText('Play again')
+      expect(await page.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
+      await expect(page.getByText('Resume ' + code)).toHaveCount(0)
+      expect(await page.evaluate((secret) => JSON.stringify(sessionStorage).includes(secret), token)).toBe(
+        false,
+      )
+    }
+    await dismiss.getByRole('button', { name: 'Dismiss rematch' }).click()
+    await dismiss.reload()
+    await expect(dismiss.getByTestId('play-solo')).toBeVisible()
+    expect(await dismiss.evaluate(() => sessionStorage.getItem('king-oil:rematch'))).toBeNull()
+    await expect(dismiss.getByTestId('home-rematch')).toHaveCount(0)
+    await capture(first, 'return-desktop')
+    await first.getByTestId('home-rematch').click()
+    await expect(first.getByTestId('ready')).toBeVisible()
+    await other.reload()
+    await expect(other.getByTestId('home-rematch')).toHaveText('Join rematch')
+    await capture(other, 'return-phone')
+    await other.getByTestId('home-rematch').click()
+    await expect(other.getByTestId('ready')).toBeVisible()
+    expect(first.url()).toBe(other.url())
+    expect(await other.evaluate(() => sessionStorage.getItem('king-oil:rematch'))).toBeNull()
+    await first.getByTestId('ready').click()
+    await other.getByTestId('ready').click()
+    await expect(first.getByTestId('start')).toBeEnabled()
+  } finally {
+    await Promise.all([first.close(), other.close(), dismiss.close()])
     await game.close()
   }
 })

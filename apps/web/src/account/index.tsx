@@ -1,3 +1,4 @@
+import { rememberPass } from '../rematch'
 import { reasonLabels } from '../PlayerKey'
 import Social from './Social'
 import Providers from './Providers'
@@ -217,6 +218,7 @@ export default function Account({ close, onChange, friends, extended }: Props) {
   }, [token])
 
   async function logout() {
+    rememberPass(null)
     setBusy(true)
     forget()
     try {

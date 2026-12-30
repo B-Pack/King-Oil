@@ -360,7 +360,9 @@ export function Report({ room }: { room: Snapshot }) {
           <small aria-live="polite">
             {room.rematchOpen && <strong>A rematch is waiting. </strong>}
             Same companies and rules · Fresh oil field and starting cash.
-            {!room.solo && !room.passPlay && ' Each player returns here to claim their seat and ready up.'}
+            {!room.solo &&
+              !room.passPlay &&
+              ' Return here or from home in this tab within 15 minutes. Everyone must ready up again.'}
           </small>
           {error && <small role="alert">{error}</small>}
         </section>
