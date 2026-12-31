@@ -38,6 +38,15 @@ List price is the printed amount, independent of any auction bid or negotiated o
 
 **View plot** shows the entire plot and restores all owners to the underlying map. **Show whole board** clears the zoom. Closing without jumping leaves the previous view and filter untouched. Looking around never selects a drilling site, sends a preview or places an order. The viewer can keep comparing land during other companies' moves. The panel closes for a new local turn, auction bid or incoming offer. Opening it does not pause the game.
 
+## Recent moves
+
+During live play, open **Recent moves** from the expanded map tools. The map always shows current ownership. Bright plots have matching changes and a gold circle marks your selection. Tap one to read its most recent matching entry. Use the arrows or turn list to go further back. **Latest** jumps to the newest matching move.
+
+- **Since my last turn** starts after your last recorded regular turn and includes changes on the current turn. Bidding or accepting a trade during another player's turn does not start a new turn for this filter. **All recent turns** uses the activity still available on your device. This is also the default on TV and before your first recorded turn.
+- Filter by **On my land**, drilling, property deals and closures, pipelines and refineries, or fires. A pipeline touching your current land counts even if another company built it. Other plots affected by the selected move have gold borders. Choose a plot number to inspect either end or another affected plot.
+- **View well** centres a recorded drill site that still exists. If that strike is gone, **View plot** takes you to the parcel. **Back to live** clears inspection and shows the full field. Closing the dialog with × leaves the camera where it was.
+- Inspection never pauses a timer or changes a purchase, bid or drilling choice. The dialog yields when your turn or auction decision arrives. For payments and other activity, open **History**.
+
 ## Display preferences
 
 Zoom in and drag on the property overview or an individual plot. Use the reset button to see all the wells again. Each seat and TV remembers its camera and zoom on this browser for that room and field. Automatic drill and startup close-ups are temporary. Settings offers larger type and larger high-contrast markers. Home settings supply defaults, and changes made during play are local to that seat. Clearing browser storage removes these preferences.
