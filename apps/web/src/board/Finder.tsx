@@ -1,23 +1,13 @@
 import { useEffect, useState } from 'react'
 import { LocateFixed, MapPinned, Minus, Plus } from 'lucide-react'
 import { boardFor, owner } from '@king/config'
-import type { Seat, Snapshot } from '@king/protocol'
 import { marks } from '../PlayerKey'
 import './finder.css'
 import { RegionsToggle } from './Regions'
 
-type Chart = Pick<Snapshot, 'plotCount' | 'closed'> & {
-  seats: (Pick<Seat, 'id' | 'plots' | 'colour'> & Partial<Pick<Seat, 'name'>>)[]
-}
-export type Search = { filter: string; plot?: number; siteId?: string }
-export const overview: Search = { filter: 'all' }
-export function matches(room: Chart, plot: number, filter: string) {
-  if (filter === 'all') return true
-  const player = owner(room, plot)
-  if (filter === 'vacant') return !player && !room.closed.includes(plot)
-  if (filter === 'held') return !!player
-  return filter === 'closed' ? room.closed.includes(plot) : player?.id === filter
-}
+import { type Chart, matches, overview, type Search } from './navigation'
+import { OverviewButton } from './Overview'
+export { matches, overview, type Search } from './navigation'
 
 export function useSearch(room: Chart | null) {
   const [search, change] = useState(overview)
@@ -134,7 +124,10 @@ export function Finder({
       >
         <LocateFixed size={19} />
       </button>
-      <RegionsToggle count={boardFor(room).plots.length} />
+      <div className="map-tools">
+        <OverviewButton room={room} search={search} change={change} />
+        <RegionsToggle count={boardFor(room).plots.length} />
+      </div>
     </div>
   )
   return floating ? (

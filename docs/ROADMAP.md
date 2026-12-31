@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.4 adds the expanded [field overview](EXPANDED_BOARD.md#field-overview) and fits the full outline when jumping to land. Next, evaluate touch accuracy on physical phones, legibility from a TV viewing distance and how often large tables use ownership filters. Check whether quick access to recent events would help people return to the action after inspecting their holdings.
+
 v0.9.3 adds 3D purchase, pipeline, well and bankruptcy cues, grouped payments, optional computer camera tracking, lighter expanded maps and playback controls. Next, check the camera on a physical phone and TV, especially when watching consecutive computer moves on an 81-plot board.
 
 v0.9.2 groups settings, orders experimental options and adds a five-track Western loop, a dry well air release and a full plunger stroke for all drilling outcomes. Check the mix in a shared room with both TV and companion devices.

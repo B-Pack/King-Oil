@@ -1,5 +1,15 @@
 # Development status
 
+## v0.9.4 · Field overview
+
+Based on main 20a44a7 after PR #37. Root, web, server and example image tag target 0.9.4.
+
+- Added a [field overview](docs/EXPANDED_BOARD.md#field-overview) on expanded maps in phone controls and in the 3D finder. Filter by owner, My land, Unowned or Closed. Tap a parcel or use a number selector and large previous/next controls to compare properties, then jump or reset.
+- The overview uses the existing public polygons and revealed wells. It lists physical pipelines, refinery and suspension status. No purchases, previews, bids or drilling commands originate from this dialog. Current game decisions take priority. The Classic finder remains unchanged.
+- Camera and SVG jumps now centre on the polygon bounds. A named well keeps its individual close-up. No migration, account changes, new assets or new server fields.
+- Local lint, strict TypeScript, 353 tests, web build, disc simulation, unchanged calibration audit and Compose validation passed. In mobile Chromium, a two-client 12-seat fixture selected plot 81, isolated one company's four plots, reset the view and automatically closed the map on a turn handoff. Both targeted Playwright scenarios passed. The desktop test jumped to plot 54 with another purchase pending and verified that the choice stayed unchanged. The phone test also covered Escape and 320-pixel layout width.
+- Review the full Chromium suite and native ARM64 and AMD64 checks on the PR. Next, compare phone touch accuracy and TV readability on real devices. No deployment or manual release tag.
+
 ## v0.9.3 · Board animations and playback controls
 
 Based on main 9d41774 after PR #36. Root, server, web and the example image version target 0.9.3.

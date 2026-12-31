@@ -1,7 +1,7 @@
 import { Versions } from './Versions'
 import { drillDuration } from '@king/config'
 import { useReadability } from './Readability'
-import { ViewScope } from './board/viewMemory'
+import { ViewScope, ViewSeat } from './board/viewMemory'
 import { useExpansion, usePresetLibrary } from './useExpansion'
 import type { HelpPage } from './Help'
 import { useV5, usePlayTogether } from './useV5'
@@ -399,7 +399,7 @@ function App() {
           </div>
         </div>
       ) : (
-        <>
+        <ViewSeat.Provider value={seatId}>
           {(!player || showBoard) && <Wood />}
           {watching ? (
             <main className="join-wrap">
@@ -523,7 +523,7 @@ function App() {
               )}
             </div>
           )}
-        </>
+        </ViewSeat.Provider>
       )}
       {room?.report && report.visible && (
         <Modal title="Game report" close={report.close}>

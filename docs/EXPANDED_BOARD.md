@@ -30,6 +30,14 @@ Use the owner filter to find land or a specific company. Jump to a numbered prop
 
 The map tests cover connectivity, containment, site IDs and valid crossings across all sizes. The renderer tests cover extreme navigation, mesh and SVG alignment, replay and filtering. Test high-resolution and older mobile devices separately. Chromium software rendering does not establish a hardware frame rate.
 
+## Field overview
+
+Open **Overview** above the expanded ownership or land purchase map, or in **Find land** on the 3D board. A TV can inspect every company. A player also gets **My land**. Plot numbers and selectable company names accompany the ownership colours. The next and previous buttons cycle through matching numbers. The number selector works with a keyboard.
+
+List price is the printed amount, independent of any auction bid or negotiated offer. Undrilled counts unused sockets, including any temporarily suspended by a moratorium. Producing excludes dry and fire-capped sites. Pipelines counts physical connections in both directions, including parallel and idle lines. A refinery and a regional drilling suspension are labelled separately.
+
+**View plot** shows the entire plot and restores all owners to the underlying map. **Show whole board** clears the zoom. Closing without jumping leaves the previous view and filter untouched. Looking around never selects a drilling site, sends a preview or places an order. The viewer can keep comparing land during other companies' moves. The panel closes for a new local turn, auction bid or incoming offer. Opening it does not pause the game.
+
 ## Display preferences
 
 Zoom in and drag on the property overview or an individual plot. Use the reset button to see all the wells again. Each seat and TV remembers its camera and zoom on this browser for that room and field. Automatic drill and startup close-ups are temporary. Settings offers larger type and larger high-contrast markers. Home settings supply defaults, and changes made during play are local to that seat. Clearing browser storage removes these preferences.

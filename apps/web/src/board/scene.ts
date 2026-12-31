@@ -1,3 +1,4 @@
+import { plotFrame } from './navigation'
 import { boardFor, owner, pipeSegment } from '@king/config'
 import type { Activity, Snapshot } from '@king/protocol'
 
@@ -41,19 +42,7 @@ export function actionFocus(room: Snapshot | null) {
     return { x: (x + u) / 2, y: (y + v) / 2, span: 185, at }
   }
   if (!deedKinds.has(kind) && kind !== 'refinery') return
-  const { polygon } = map.plots[plot - 1]
-  const xs = polygon.map((p) => p[0]),
-    ys = polygon.map((p) => p[1])
-  const left = Math.min(...xs),
-    right = Math.max(...xs),
-    top = Math.min(...ys),
-    bottom = Math.max(...ys)
-  return {
-    x: (left + right) / 2,
-    y: (top + bottom) / 2,
-    span: Math.max(right - left, bottom - top, 205) * 1.3,
-    at,
-  }
+  return { ...plotFrame(map.plots[plot - 1]), at }
 }
 
 // Group parallel transfers without netting opposite directions or inferring

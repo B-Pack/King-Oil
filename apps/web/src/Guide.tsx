@@ -76,6 +76,9 @@ function chapters(room: Snapshot | null) {
           cash(plan.reserve) +
           ' before land sales.',
         'Drag the board to orbit, right-drag to pan, pinch or scroll to zoom and double-tap to focus. Use the camera bar to look straight down or reset.',
+        ...((room?.plotCount ?? plan.plotCount) !== 18
+          ? ['On an expanded board, open Overview above the property map or under Find land in 3D. Filter by company, My land or Unowned. Tap a plot or use the arrows to compare sites and pipelines. View plot moves your camera only. Timers keep running.']
+          : []),
       ],
     },
     {

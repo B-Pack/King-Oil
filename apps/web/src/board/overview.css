@@ -1,0 +1,278 @@
+.map-tools {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px;
+}
+.map-tools .ko-regions {
+  grid-column: auto;
+  display: contents;
+}
+.map-tools .ko-regions > div {
+  grid-column: 1/-1;
+}
+.plot-finder .map-tools button {
+  height: 44px;
+  font-size: 13px;
+}
+.plot-finder .overview-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 13px;
+  background: #ffdb88;
+  color: #11372b;
+}
+.plot-finder .overview-open:only-child {
+  grid-column: 1/-1;
+}
+
+.field-overview {
+  color: #14392e;
+  background: #faf2d9;
+  border: 1px solid #d2ae60;
+  border-radius: 17px;
+  width: min(860px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 0;
+  box-shadow: 0 16px 64px #19110988;
+  font:
+    600 15px/1.3 'DM Sans',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: contain;
+}
+.field-overview::backdrop {
+  background: #140f09a6;
+}
+.field-overview header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 16px;
+  background: #113d30;
+  color: #ffdf94;
+  border-bottom: 3px double #e1b85e;
+}
+.field-overview h2 {
+  margin: 0;
+  color: #fff4d2;
+  font:
+    700 29px/1 'Barlow Condensed',
+    sans-serif;
+}
+.field-overview header span {
+  font-size: 14px;
+}
+.field-overview :is(button, select) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #fffaed;
+  color: #123d30;
+  border: 1px solid #b4a883;
+  border-radius: 8px;
+  cursor: pointer;
+  font:
+    700 14px 'DM Sans',
+    sans-serif;
+}
+.field-overview select {
+  display: block;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  width: 100%;
+}
+.field-overview button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.field-overview :is(button, select):focus-visible {
+  outline: 3px solid #c96423;
+  outline-offset: 2px;
+}
+.field-overview header button {
+  margin-left: auto;
+  color: #fff4d2;
+  background: #ffffff0a;
+  border-color: #fff4d250;
+}
+.field-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(282px, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+}
+.field-filters {
+  display: flex;
+  gap: 5px;
+  grid-column: 1/-1;
+  align-items: center;
+}
+.field-filters button {
+  flex: none;
+}
+.field-filters select {
+  max-width: 48%;
+  margin-left: auto;
+}
+.field-filters [aria-pressed='true'] {
+  background: #184a39;
+  border-color: #174634;
+  color: #fff5cf;
+}
+.field-paper {
+  border: 3px double #c59a4b;
+  border-radius: 12px;
+  padding: 5px;
+  background: #103d30;
+  overflow: hidden;
+}
+.field-paper svg {
+  width: 100%;
+  max-height: 60dvh;
+  display: block;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.field-info {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  text-align: center;
+}
+.field-step {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  gap: 6px;
+}
+.field-step select {
+  font:
+    700 24px 'Barlow Condensed',
+    sans-serif;
+  text-align: center;
+}
+.field-owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  text-align: left;
+}
+.field-owner strong {
+  overflow-wrap: anywhere;
+}
+.field-owner span:first-child {
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #14392e55;
+  flex: none;
+}
+.field-owner span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #5b5e49;
+  font-size: 13px;
+}
+.field-info dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: #cbbe97;
+  border: 1px solid #cbbe97;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0 0;
+}
+.field-info dl div {
+  background: #f5e8c6;
+  padding: 10px 2px;
+}
+.field-info dt {
+  font-size: 13px;
+  color: #53563c;
+}
+.field-info dd {
+  margin: 0;
+  font:
+    700 26px/1.25 'Barlow Condensed',
+    sans-serif;
+}
+.field-info p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.field-info .field-view {
+  background: #b93b21;
+  color: #fff9e5;
+  border-color: #91331f;
+  font-size: 16px;
+}
+.field-info small {
+  color: #595b46;
+  font-weight: 500;
+}
+@media (max-width: 690px) {
+  .field-overview {
+    width: min(450px, 96vw);
+  }
+  .field-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 11px;
+  }
+  .field-overview header {
+    padding: 6px 10px;
+    gap: 7px;
+  }
+  .field-overview h2 {
+    font-size: 25px;
+  }
+  .field-overview header span {
+    font-size: 12px;
+  }
+  .field-filters {
+    gap: 4px;
+  }
+  .field-filters select {
+    flex: 1;
+    max-width: none;
+  }
+  .field-filters :is(button, select) {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .field-paper svg {
+    max-height: clamp(200px, calc(94dvh - 419px), 392px);
+  }
+  .field-info {
+    gap: 8px;
+  }
+  .field-info dl {
+    grid-template-columns: 1.2fr repeat(3, 1fr);
+    margin-top: 6px;
+  }
+  .field-info dl div {
+    padding: 6px 0;
+  }
+  .field-info dt {
+    font-size: 11px;
+  }
+  .field-info dd {
+    font-size: 21px;
+  }
+}
