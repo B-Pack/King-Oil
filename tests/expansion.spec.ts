@@ -172,7 +172,7 @@ test('mobile setup, local presets and a twelve-seat solo game across both layout
     await overview.getByRole('button', { name: 'My land' }).click()
     await expect(overview).toContainText('You don’t own any land yet.')
     await overview.getByRole('button', { name: 'All', exact: true }).click()
-    await overview.getByLabel('Inspect plot').selectOption('54')
+    await overview.getByRole('combobox', { name: 'Inspect plot' }).selectOption('54')
     await capture(p, 'overview-desktop')
     await overview.getByRole('button', { name: 'View plot 54' }).click()
     await expect(p.getByLabel('Find a property')).toContainText('#54')
