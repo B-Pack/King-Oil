@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type SVGProps } from 'react'
 import { savedView, saveView } from './viewMemory'
 import type { BoardMap, Point } from '@king/config'
 import type { BoardProps } from '../contract'
-import type { Search } from './Finder'
+import { plotFrame, type Search } from './navigation'
 
 export type Viewport = { x: number; y: number; span: number }
 
@@ -25,13 +25,13 @@ function box({ x, y, span }: Viewport) {
   return [x - span / 2, y - span / 2, span, span].join(' ')
 }
 
-function locate(map: BoardMap, search: Search) {
+export function locate(map: BoardMap, search: Search) {
   const plot = search.plot && map.plots[search.plot - 1]
   if (!plot) return extent(map)
   const site = search.siteId && map.sites.find((s) => s.id === search.siteId)
   if (site) return extent(map, 282, site.x, site.y)
-  const [x, y] = plot.label
-  return extent(map, map.highlands ? 432 : 282, x + 42, y + 63)
+  const { x, y, span } = plotFrame(plot)
+  return extent(map, span, x, y)
 }
 
 // The controller and the desktop SVG fallback share the same bounded pan,

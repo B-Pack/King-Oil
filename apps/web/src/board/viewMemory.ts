@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 
 // Only coordinates are saved. Never use a game credential or an account token.
+export const ViewSeat = createContext<string | null>(null)
 export const ViewScope = createContext('')
 
 export function savedView(key: string, length: number): number[] | undefined {

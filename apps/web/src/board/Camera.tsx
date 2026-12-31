@@ -7,7 +7,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { suspended, contains, boardFor, type BoardMap } from '@king/config'
 import type { BoardProps } from '../contract'
-import { matches, overview, type Search } from './Finder'
+import { plotFrame, matches, overview, type Search } from './navigation'
 import { floor, half, table } from './mould'
 
 export const fov = 20
@@ -162,12 +162,11 @@ export function Camera({
     flight.current = null
     const target = search.plot && plots[search.plot - 1]
     const site = search.siteId && sites.find((s) => s.id === search.siteId)
-    const end = target
+    const parcel = target && plotFrame(target)
+    const end = parcel
       ? viewAt(
-          new Vector3(
-            ...(site ? table(site.x, site.y, 18) : table(target.label[0] + 42, target.label[1] + 64)),
-          ),
-          map.highlands ? Math.max(1130, 1100 / aspect) : Math.max(880, 850 / aspect),
+          new Vector3(...(site ? table(site.x, site.y, 18) : table(parcel.x, parcel.y))),
+          (site ? 880 : parcel.span * 3.15) / Math.min(1, aspect),
           1.2,
         )
       : frame(aspect, false, map)
