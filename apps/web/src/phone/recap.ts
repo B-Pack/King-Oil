@@ -15,11 +15,14 @@ export function highlights({ oil, dry, land, pipes }: ReturnType<typeof counts>)
     .join(' · ')
 }
 
+// Only an actual turn opening sets a boundary. Bids and off-turn deals do not.
+export function previousTurn(rows: Activity[], turn: number, seat: string | null) {
+  return rows.findLast((row) => row.beginsTurn && row.seatId === seat && row.turn < turn)?.turn
+}
+
 export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, seat: string, all: boolean) {
   const rows = room.activity ?? []
-  // Auction bidders, trade recipients and off-turn lenders can act inside
-  // someone else's turn. Only the server's opening row marks a real turn.
-  const previous = rows.findLast((row) => row.beginsTurn && row.seatId === seat && row.turn < room.turn)?.turn
+  const previous = previousTurn(rows, room.turn, seat)
   const turns = new Map<number, { rows: Activity[]; changes: ReturnType<typeof counts> }>()
   const transfers: {
     turn: number
@@ -96,9 +99,13 @@ const changesBoard = new Set([
   'refinery',
   'agreement',
 ])
+export function changeLocations(row: Activity) {
+  return changesBoard.has(row.kind) ? locations(row) : []
+}
+
 export function changedPlots(turns: ReturnType<typeof recap>['turns']) {
   const plots = new Set<number>()
   for (const [, { rows }] of turns)
-    for (const row of rows) if (changesBoard.has(row.kind)) for (const plot of locations(row)) plots.add(plot)
+    for (const row of rows) for (const plot of changeLocations(row)) plots.add(plot)
   return [...plots].sort((a, b) => a - b)
 }

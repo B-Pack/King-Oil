@@ -1,26 +1,31 @@
-import { useEffect, useState } from 'react'
-import { LocateFixed, MapPinned, Minus, Plus } from 'lucide-react'
+import { useContext, useEffect, useState } from 'react'
+import { ViewSeat } from './viewMemory'
+import { Radio, LocateFixed, MapPinned, Minus, Plus } from 'lucide-react'
 import { boardFor, owner } from '@king/config'
 import { marks } from '../PlayerKey'
 import './finder.css'
 import { RegionsToggle } from './Regions'
 
-import { type Chart, matches, overview, type Search } from './navigation'
+import { decisionKey, type Chart, matches, overview, type Search } from './navigation'
 import { OverviewButton } from './Overview'
 export { matches, overview, type Search } from './navigation'
 
 export function useSearch(room: Chart | null) {
   const [search, change] = useState(overview)
-  const { plot, filter } = search
+  const { plot, filter, move } = search
+  const seat = useContext(ViewSeat)
   useEffect(() => {
     if (!room) change(overview)
+    else if (move && move.decision !== decisionKey(room, seat)) change({ ...overview })
+    else if (move && search.siteId && !room.strikes.some((s) => s.siteId === search.siteId))
+      change({ ...search, siteId: undefined })
     else if (plot && (plot > boardFor(room).plots.length || !matches(room, plot, filter))) change({ filter })
     else if (
       !['all', 'vacant', 'held', 'closed'].includes(filter) &&
       !room.seats.some((s) => s.id === filter)
     )
       change(overview)
-  }, [room, plot, filter])
+  }, [room, search, seat])
   return [search, change] as const
 }
 
@@ -38,6 +43,11 @@ export function Finder({
   plan?: { full: boolean; closest: boolean; zoom: (direction: 'in' | 'out') => void }
 }) {
   const candidates = boardFor(room).plots.filter((p) => matches(room, p.id, search.filter))
+  const back = search.move && (
+    <button className="move-back" type="button" onClick={() => change({ ...overview })}>
+      <Radio size={16} /> Back to live
+    </button>
+  )
   const controls = (
     <div className={plan ? 'plot-finder plot-zoom' : 'plot-finder'}>
       <select
@@ -124,6 +134,7 @@ export function Finder({
       >
         <LocateFixed size={19} />
       </button>
+      {!floating && back}
       <div className="map-tools">
         <OverviewButton room={room} search={search} change={change} />
         <RegionsToggle count={boardFor(room).plots.length} />
@@ -131,13 +142,16 @@ export function Finder({
     </div>
   )
   return floating ? (
-    <details className="plot-float">
-      <summary aria-label="Find a property" title="Find a property">
-        <MapPinned size={20} />
-        <span>{search.plot ? '#' + search.plot : 'Find land'}</span>
-      </summary>
-      {controls}
-    </details>
+    <>
+      <details className="plot-float">
+        <summary aria-label="Find a property" title="Find a property">
+          <MapPinned size={20} />
+          <span>{search.plot ? '#' + search.plot : 'Find land'}</span>
+        </summary>
+        {controls}
+      </details>
+      {back}
+    </>
   ) : (
     controls
   )

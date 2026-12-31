@@ -170,7 +170,7 @@ export function Camera({
           1.2,
         )
       : frame(aspect, false, map)
-    remember(end)
+    if (!search.move) remember(end)
     if (reduced) applyPose(end)
     else flight.current = { kind: 'focus', start: pose(), end, time: performance.now() }
     invalidate()

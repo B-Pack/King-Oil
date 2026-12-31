@@ -276,3 +276,120 @@
     font-size: 21px;
   }
 }
+
+.map-tools:has(.recent-open) .ko-regions button {
+  grid-column: 1/-1;
+}
+.plot-finder .recent-open,
+.plot-finder .move-back,
+.viewport > .move-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #174637;
+  color: #fff7d9;
+  border: 1px solid #c2a669;
+}
+.plot-finder .move-back {
+  grid-column: 1/-1;
+}
+.viewport > .move-back {
+  position: absolute;
+  top: 52px;
+  left: 5px;
+  z-index: 3;
+  padding: 0 12px;
+  min-height: 42px;
+  border-radius: 22px;
+  font:
+    700 14px 'DM Sans',
+    sans-serif;
+  box-shadow: 0 2px 6px #26180330;
+  cursor: pointer;
+}
+.plot-float[open] + .move-back {
+  display: none;
+}
+.plot-float[open] {
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.recent-body .field-filters select {
+  flex: 1;
+  max-width: none;
+  margin: 0;
+}
+.recent-body .field-filters select:disabled {
+  opacity: 1;
+  color: #40554c;
+}
+.recent-body .field-step select {
+  font-size: 16px;
+  padding: 0 3px;
+}
+.move-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.move-position span {
+  font-size: 14px;
+}
+.field-overview .move-position button {
+  border: none;
+  background: none;
+  color: #9d361d;
+}
+.move-receipt {
+  text-align: left;
+  padding: 12px;
+  background: #f5e8c6;
+  border: 1px solid #cbbe97;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.move-receipt p {
+  max-height: 6em;
+  overflow-y: auto;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.move-plots {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+}
+.move-plots button {
+  flex-shrink: 0;
+}
+.move-plots [aria-pressed='true'] {
+  background: #184a39;
+  border-color: #174634;
+  color: #fff5cf;
+}
+.move-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+@media (max-width: 690px) {
+  .recent-body .field-paper svg {
+    max-height: clamp(185px, calc(94dvh - 463px), 376px);
+  }
+  .recent-body:has(.move-plots) .field-paper svg {
+    max-height: clamp(185px, calc(94dvh - 512px), 376px);
+  }
+  .recent-body .field-filters select {
+    font-size: 14px;
+  }
+  .move-receipt {
+    padding: 7px 10px;
+  }
+  .move-receipt p {
+    margin-top: 3px;
+  }
+}
