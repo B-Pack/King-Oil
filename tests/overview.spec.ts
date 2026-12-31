@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { createGameServer } from '../apps/server/src/server'
 import { Store } from '../apps/server/src/store'
 import { presetConfig } from '../packages/config/src/index'
-import { playerColours } from '../packages/protocol/src/index'
+import { playerColours, type Activity } from '../packages/protocol/src/index'
 
 test('field overview finds holdings on a full table and yields to the next player', async ({
   browser,
@@ -34,6 +34,34 @@ test('field overview finds holdings on a full table and yields to the next playe
   game.seats[1].company = 'Prairie Oil'
   game.strikes.push({ seatId: players[1].actor, siteId: '81-01', at: 1, outcome: 'shallow', cost: 2000 })
   game.closed = [80]
+  const entry = (
+    turn: number,
+    revision: number,
+    who: number,
+    kind: string,
+    text: string,
+    changes: Partial<Activity> = {},
+  ): Activity => ({
+    at: 1,
+    turn,
+    revision,
+    seatId: players[who].actor,
+    kind,
+    text,
+    payments: [],
+    ...changes,
+  })
+  game.activity = [
+    entry(13, 4, 1, 'land', 'Beau bought plot 26.', { plot: 26, beginsTurn: true }),
+    entry(19, 5, 7, 'land', 'Hal bought plot 32.', { plot: 32 }),
+    entry(22, 6, 0, 'pipe', 'Ada built a pipeline from plot 1 to plot 2.', { plot: 1, relatedPlots: [2] }),
+    entry(23, 7, 1, 'drill', 'Beau found shallow oil at site 81-01.', {
+      siteId: '81-01',
+      plot: 81,
+      discovery: 'shallow',
+    }),
+    entry(24, 8, 0, 'turn', 'Ada starts a turn.', { beginsTurn: true }),
+  ]
   const db = new DatabaseSync(path)
   db.prepare('update rooms set snapshot=? where code=?').run(JSON.stringify(game), code)
   db.close()
@@ -93,16 +121,60 @@ test('field overview finds holdings on a full table and yields to the next playe
     await expect(panel.getByLabel('Next plot')).toBeDisabled()
     await panel.getByRole('button', { name: 'Show whole board' }).tap()
     await expect(phone.getByLabel('Zoom to property')).toHaveValue('')
+    const moves = phone.getByRole('button', { name: 'Recent moves', exact: true })
+    const recent = phone.getByRole('dialog', { name: 'Recent moves' })
+    const options = recent.getByLabel('Choose a move').locator('option')
+    const back = phone.getByRole('button', { name: 'Back to live', exact: true })
+    await moves.tap()
+    await expect(options).toHaveCount(3)
+    await expect(recent).toContainText('Prairie Oil')
+    await capture('recent-mobile')
+    await recent.getByLabel('Older move').tap()
+    await recent.getByRole('button', { name: 'Plot 2', exact: true }).tap()
+    await capture('recent-pipeline')
+    await recent.getByRole('button', { name: 'View plot 2' }).tap()
+    await expect(phone.getByLabel('Zoom to property')).toHaveValue('2')
+    await back.tap()
+    await expect(phone.getByLabel('Zoom to property')).toHaveValue('')
+    await moves.tap()
+    await recent.getByLabel('Move type').selectOption('mine')
+    await expect(options).toHaveCount(2)
+    await recent.getByLabel('Move period').selectOption('all')
+    await expect(options).toHaveCount(3)
+    await recent.getByLabel('Move type').selectOption('fire')
+    await expect(recent).toContainText('No board changes')
+    await recent.getByRole('button', { name: 'Show all recent moves' }).tap()
+    await expect(options).toHaveCount(4)
+    await recent.locator('[data-parcel="81"] polygon').tap()
+    await recent.getByRole('button', { name: 'View well 81-01' }).tap()
+    await expect(phone.locator('[data-review-well="81-01"]')).toHaveCount(1)
+    await capture('recent-well')
+    await back.tap()
+    await expect(phone.locator('[data-review-well]')).toHaveCount(0)
+    await phone.getByTestId('solo-board').tap()
+    await expect(phone.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+    const finder = phone.getByLabel('Find a property')
+    await finder.tap({ timeout: 45000 })
+    await phone.locator('.plot-float .recent-open').tap()
+    await recent.getByRole('button', { name: 'View well 81-01' }).tap()
+    await expect(finder).toContainText('#81')
+    await expect(back).toBeVisible()
+    await capture('recent-3d')
+    await back.tap()
+    await expect(finder).toContainText('Find land')
+    await phone.getByTestId('back-to-controls').tap()
+    await phone.getByTestId('phone-properties').tap()
     await phone.setViewportSize({ width: 320, height: 610 })
     await open.tap()
     await expect(panel).toBeVisible()
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await phone.keyboard.press('Escape')
     await expect(panel).toBeHidden()
-    await open.tap()
-    await expect(panel).toBeVisible()
+    await moves.tap()
+    await expect(recent).toBeVisible()
+    expect(await recent.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await ada.getByTestId('end').tap()
-    await expect(panel).toBeHidden()
+    await expect(recent).toBeHidden()
   } finally {
     await Promise.all(pages.map((p) => p.close()))
     await server.close()
