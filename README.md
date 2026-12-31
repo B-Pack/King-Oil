@@ -1,4 +1,6 @@
-# King Oil · v0.9.3 local review
+# King Oil · v0.9.4 local review
+
+On expanded boards, tap **Overview** above the 2D property map or open **Find land → Overview** in 3D. In the compact layout, look for the folded map icon. Filter by **My land**, **Unowned**, a company or a property status. Tap a plot number or use the arrows to compare plots. **View plot** moves the local camera, leaving your current game choice intact. **Show whole board** clears the filter and zoom. Game timers continue while the overview is open.
 
 On the 3D board, watch a new pipeline grow across its border, see the buyer’s logo on a sold plot and look for the gold rings around a newly drilled well. The payment banner groups visible transfers and the bankruptcy notice counts the plots going to auction.
 

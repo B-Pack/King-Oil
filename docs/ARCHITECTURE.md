@@ -128,6 +128,12 @@ The web app decodes a small MP3 on the first browser gesture. The cue table maps
 
 The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
+## Expanded field navigation
+
+The v0.9.4 overview is an on-demand SVG built from the same public polygons as the expanded board. The renderer accepts the public map fields available in both live and replay views. The current seat comes from a React context so TV and anonymous views do not assume a player's identity. Its only output is a local finder change. No game actions, socket events, storage keys or save migrations are added.
+
+A new local decision invalidates the open dialog through a React key. Routine updates, including an opponent's change of holdings, leave it open and recompute the filtered results. The existing bounded 2D viewport, 3D finder and computer purchase camera share the bounding box of the parcel's actual vertices. A specific well still takes precedence when revisiting a strike.
+
 ## Board motion in v0.9.3
 
 The web client derives short-lived visual effects from committed holds, strikes and the role-filtered activity feed. The projected server clock sets their age on mount. The last appended line and its ordinal identify the new bar on parallel routes. The deed uses the current owner and the plotted label. The well beacon starts at the rig handoff, using the drill duration at that instant. Bankruptcy takes priority over a new turn recorded in the same revision. Grouped payments retain direction and category. The banner totals only visible movements and the board batches coins in one instanced mesh, keeping the separate pipeline bill animation on each paid bar.
