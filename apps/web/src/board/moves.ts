@@ -74,3 +74,41 @@ export function selectedMove(
       : current?.plots[0]
   return { index, current, plot }
 }
+
+// One inspection session on this device. A revision tracks how far the player
+// has read, independently of their currently selected (possibly older) plot.
+export type Reading = {
+  through: number
+  filter: MoveFilter
+  all: boolean
+  follow: boolean
+  id?: string
+  plot?: number
+}
+
+export function startReading(revision: number, filter: MoveFilter = 'all', all = false): Reading {
+  return { through: revision, filter, all, follow: false }
+}
+
+export function reviewMoves(room: Feed, seat: string | null, reading: Reading) {
+  const { moves, previous } = recentMoves(room, seat, reading.all, reading.filter)
+  const selection = selectedMove(moves, reading.follow ? {} : reading)
+  const count = reading.follow ? 0 : moves.filter((m) => m.row.revision > reading.through).length
+  // Moves are newest first. Read new moves in arrival order, even if a
+  // fast-forward delivered several changes to the same plot together.
+  function read(index: number, plot?: number, follow = false): Reading {
+    const move = moves[index]
+    return {
+      ...reading,
+      id: move?.id,
+      plot,
+      follow,
+      through: Math.max(
+        reading.through,
+        move?.row.revision ?? 0,
+        reading.follow ? (moves[0]?.row.revision ?? 0) : 0,
+      ),
+    }
+  }
+  return { moves, previous, ...selection, count, read }
+}
