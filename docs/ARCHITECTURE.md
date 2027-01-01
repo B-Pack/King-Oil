@@ -138,6 +138,10 @@ In v0.9.5, Recent moves and Overview share the numbered SVG. Recent moves uses t
 
 The selected turn and revision identify one event even when two turns share a revision. New rows leave the selected event and pipeline endpoint in place until they drop out of the matching window. Inspection lives in the local finder. A decision change dismisses the dialog and releases the temporary focus. Initial inspection jumps skip the usual saved camera write. The engine, persistence schema, game actions and network payloads are unchanged.
 
+The v0.9.6 finder holds a local reading position for each decision. Its starting revision comes from the current snapshot. Recent moves counts matching committed changes with greater revisions in the current filtered window. The counter selects the oldest remaining arrival. Jumping ahead advances the read position through the selected revision. Backtracking never reduces it. Following takes the newest matching row and remembers that progress when the user stops. The count is computed from the existing feed, so repeat snapshots cannot increment it. Expired rows drop out, and a filter change starts a fresh review.
+
+The review state survives a local finder jump. Its lifetime ends on a decision change, leaving inspection or losing the current view. It does not add reads or writes to the network, local storage, account or game save. The follow toggle affects the dialog only and is independent of camera tracking and game speed.
+
 ## Board motion in v0.9.3
 
 The web client derives short-lived visual effects from committed holds, strikes and the role-filtered activity feed. The projected server clock sets their age on mount. The last appended line and its ordinal identify the new bar on parallel routes. The deed uses the current owner and the plotted label. The well beacon starts at the rig handoff, using the drill duration at that instant. Bankruptcy takes priority over a new turn recorded in the same revision. Grouped payments retain direction and category. The banner totals only visible movements and the board batches coins in one instanced mesh, keeping the separate pipeline bill animation on each paid bar.

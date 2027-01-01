@@ -47,6 +47,14 @@ During live play, open **Recent moves** from the expanded map tools. The map alw
 - **View well** centres a recorded drill site that still exists. If that strike is gone, **View plot** takes you to the parcel. **Back to live** clears inspection and shows the full field. Closing the dialog with × leaves the camera where it was.
 - Inspection never pauses a timer or changes a purchase, bid or drilling choice. The dialog yields when your turn or auction decision arrives. For payments and other activity, open **History**.
 
+### Catching up during play
+
+While you read a move, each new matching change adds one to the gold counter. Two drills on the same property count twice. A single pipeline connecting two properties counts once. Tap the counter to read the next one in order, including when you are looking at a well or plot outside the panel. Picking a later move catches up through that point. **Latest** goes straight to the newest match. Stepping back through older entries keeps your progress.
+
+**Follow live** automatically shows the newest matching change, including on a watch screen. It only changes the selection in Recent moves. Tap **Following** to stop, or select any move or plot. Changing the period or type starts a fresh review at the latest match. A jump to the board stops following and keeps the filter. **Back to live** ends the review. The count only covers activity still available in this view. Nothing carries over to a new device or another player's turn on a shared device.
+
+With a review button focused, use Left for an older entry, Right for a newer one and Home for the latest. Escape closes the panel. Dropdowns keep their own keyboard controls.
+
 ## Display preferences
 
 Zoom in and drag on the property overview or an individual plot. Use the reset button to see all the wells again. Each seat and TV remembers its camera and zoom on this browser for that room and field. Automatic drill and startup close-ups are temporary. Settings offers larger type and larger high-contrast markers. Home settings supply defaults, and changes made during play are local to that seat. Clearing browser storage removes these preferences.

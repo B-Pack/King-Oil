@@ -10,7 +10,7 @@ export type Search = {
   filter: string
   plot?: number
   siteId?: string
-  move?: { id: string; decision: string }
+  move?: { decision: string }
 }
 export const overview: Search = { filter: 'all' }
 export function matches(room: Chart, plot: number, filter: string) {

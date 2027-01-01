@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.6 · Live catch-up
+
+Based on main 202f570 after PR #39. Root, frontend, server and example image tag target 0.9.6.
+
+- [Recent moves](docs/EXPANDED_BOARD.md#catching-up-during-play) now counts new matching changes while you inspect an earlier move, plot or well. Tap the count to read them in order, or Latest to skip ahead. Follow live is opt-in and stops when you choose a move. Added keyboard navigation, larger captions on shared screens and individual well IDs in the selector.
+- Review progress is local to the current finder and decision. It uses the existing filtered activity window. An event affecting multiple plots counts once. No changes to timers, camera tracking, visibility rules, storage, server commands or gameplay.
+- Local lint, strict TypeScript, 361 tests, web build, disc simulation, unchanged calibration audit and Compose validation passed. A Chromium fixture with two phone clients and a 1080p spectator exercised four live drill confirmations on a 12-seat, 81-plot board. Checked independent follow and pinned views, reading in order, keeping a well selected, and yielding on turn handoff.
+- Verify the full Chromium suite and native image checks on the PR. Next, test physical phone and TV controls, then consider a shortcut to catch up after skipping computer turns from any tab. No manual tag or deployment.
+
 ## v0.9.5 · Recent moves
 
 Based on main 5627e66 after PR #38. Root, web, server and example image tag target 0.9.5.

@@ -1,36 +1,46 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Crosshair, History, Map, X } from 'lucide-react'
 import { boardFor, colours, owner } from '@king/config'
 import { inkOn, marks } from '../PlayerKey'
-import { ViewSeat } from './viewMemory'
+import { reviewMoves, startReading, type Reading } from './moves'
 import { FieldPaper } from './FieldPaper'
-import { RecentMoves } from './RecentMoves'
+import { CatchUpButton, RecentMoves } from './RecentMoves'
 import type { Snapshot } from '@king/protocol'
-import { decisionKey, matches, plotFacts, type Chart, type Search } from './navigation'
+import { matches, plotFacts, type Chart, type Search } from './navigation'
 import './overview.css'
 
 type Props = { room: Chart; search: Search; change: (value: Search) => void }
 
-export function OverviewButton(props: Props) {
-  const seat = useContext(ViewSeat)
-  return <Trigger key={decisionKey(props.room, seat)} {...props} seat={seat} />
-}
-
-function Trigger({ room, search, change, seat }: Props & { seat: string | null }) {
+export function useOverview({ room, search, change, seat }: Props & { seat: string | null }) {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState<'land' | 'moves'>()
+  const [reading, update] = useState<Reading>()
   const live =
     'phase' in room && room.phase !== 'lobby' && room.phase !== 'finished' ? (room as Snapshot) : undefined
+  // Hold the same reading position across a local jump. Closing the review or
+  // using normal finder controls ends the session when there is no jump.
+  const active = open === 'moves' || search.move ? reading : undefined
+  const feed = live && active ? reviewMoves(live, seat, active) : undefined
+  function showMoves(next?: Reading) {
+    if (!live) return
+    update(next ?? active ?? startReading(live.revision))
+    setOpen('moves')
+  }
+  const catchUp =
+    !open && feed?.count ? (
+      <CatchUpButton count={feed.count} opensDialog next={() => showMoves(feed.read(feed.count - 1))} />
+    ) : null
   function close(jump?: Search) {
     setOpen(undefined)
+    if (active?.follow && feed) update(feed.read(0))
     if (!jump) return
     change(jump)
     const menu = button.current?.closest('details.plot-float')
     menu?.removeAttribute('open')
     menu?.querySelector('summary')?.focus()
   }
-  return (
+  const tools = (
     <>
       <button
         className="overview-open"
@@ -42,7 +52,7 @@ function Trigger({ room, search, change, seat }: Props & { seat: string | null }
         <Map size={17} /> Overview
       </button>
       {live && (
-        <button type="button" className="recent-open" aria-haspopup="dialog" onClick={() => setOpen('moves')}>
+        <button type="button" className="recent-open" aria-haspopup="dialog" onClick={() => showMoves()}>
           <History size={17} /> Recent moves
         </button>
       )}
@@ -53,12 +63,24 @@ function Trigger({ room, search, change, seat }: Props & { seat: string | null }
             search={search}
             seat={seat}
             close={close}
-            recent={open === 'moves' ? live : undefined}
+            recent={
+              open === 'moves' && live && active && feed ? (
+                <RecentMoves
+                  room={live}
+                  seat={seat}
+                  reading={active}
+                  feed={feed}
+                  update={update}
+                  jump={close}
+                />
+              ) : undefined
+            }
           />,
           document.body,
         )}
     </>
   )
+  return { tools, catchUp }
 }
 
 function Overview({
@@ -70,7 +92,7 @@ function Overview({
 }: Pick<Props, 'room' | 'search'> & {
   seat: string | null
   close: (jump?: Search) => void
-  recent?: Snapshot
+  recent?: React.ReactElement
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -134,9 +156,7 @@ function Overview({
             <X size={21} />
           </button>
         </header>
-        {recent ? (
-          <RecentMoves room={recent} seat={seat} search={search} jump={close} />
-        ) : (
+        {recent ?? (
           <div className="field-body">
             <div className="field-filters">
               {shortcut('all', 'All')}

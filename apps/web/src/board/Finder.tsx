@@ -7,7 +7,7 @@ import './finder.css'
 import { RegionsToggle } from './Regions'
 
 import { decisionKey, type Chart, matches, overview, type Search } from './navigation'
-import { OverviewButton } from './Overview'
+import { useOverview } from './Overview'
 export { matches, overview, type Search } from './navigation'
 
 export function useSearch(room: Chart | null) {
@@ -29,24 +29,35 @@ export function useSearch(room: Chart | null) {
   return [search, change] as const
 }
 
-export function Finder({
-  room,
-  search,
-  change,
-  floating = false,
-  plan,
-}: {
+type FinderProps = {
   room: Chart
   search: Search
   change: (value: Search) => void
   floating?: boolean
   plan?: { full: boolean; closest: boolean; zoom: (direction: 'in' | 'out') => void }
-}) {
+}
+export function Finder(props: FinderProps) {
+  const seat = useContext(ViewSeat)
+  return <Controls key={decisionKey(props.room, seat)} {...props} seat={seat} />
+}
+
+function Controls({
+  room,
+  search,
+  change,
+  floating = false,
+  plan,
+  seat,
+}: FinderProps & { seat: string | null }) {
+  const { tools, catchUp } = useOverview({ room, search, change, seat })
   const candidates = boardFor(room).plots.filter((p) => matches(room, p.id, search.filter))
   const back = search.move && (
-    <button className="move-back" type="button" onClick={() => change({ ...overview })}>
-      <Radio size={16} /> Back to live
-    </button>
+    <div className="move-return">
+      <button className="move-back" type="button" onClick={() => change({ ...overview })}>
+        <Radio size={16} /> Back to live
+      </button>
+      {catchUp}
+    </div>
   )
   const controls = (
     <div className={plan ? 'plot-finder plot-zoom' : 'plot-finder'}>
@@ -136,7 +147,7 @@ export function Finder({
       </button>
       {!floating && back}
       <div className="map-tools">
-        <OverviewButton room={room} search={search} change={change} />
+        {tools}
         <RegionsToggle count={boardFor(room).plots.length} />
       </div>
     </div>

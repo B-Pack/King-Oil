@@ -1,59 +1,90 @@
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Crosshair, History, ArrowUpToLine } from 'lucide-react'
+import { useEffect } from 'react'
+import { ChevronLeft, ChevronRight, Crosshair, History, ArrowUpToLine, Radio } from 'lucide-react'
 import { colours } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { inkOn, marks } from '../PlayerKey'
 import { FieldPaper } from './FieldPaper'
 import { decisionKey, type Search } from './navigation'
-import { recentMoves, selectedMove, moveTitle, type MoveFilter } from './moves'
+import { moveTitle, startReading, type reviewMoves, type Reading, type MoveFilter } from './moves'
+
+export function CatchUpButton({
+  count,
+  next,
+  opensDialog = false,
+}: {
+  count: number
+  next: () => void
+  opensDialog?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className="move-catch"
+      aria-haspopup={opensDialog ? 'dialog' : undefined}
+      aria-label={count + ' new ' + (count === 1 ? 'move' : 'moves') + '. Read next'}
+      title="Read the next new move"
+      onClick={next}
+    >
+      {count} new <ChevronRight size={16} />
+    </button>
+  )
+}
 
 export function RecentMoves({
   room,
   seat,
-  search,
+  reading,
+  feed,
+  update,
   jump,
 }: {
   room: Snapshot
   seat: string | null
-  search: Search
+  reading: Reading
+  feed: ReturnType<typeof reviewMoves>
+  update: (next: Reading) => void
   jump: (value: Search) => void
 }) {
-  const [filter, setFilter] = useState<MoveFilter>('all')
-  const [all, setAll] = useState(!!search.move)
-  const { moves, previous } = recentMoves(room, seat, all, filter)
-  // Pin a revision, not a list index. New activity must not move the user's
-  // target underneath a finger, including on a watch screen.
-  const [pick, select] = useState(() => ({
-    id: search.move?.id ?? moves[0]?.id,
-    plot: search.move ? search.plot : undefined,
-  }))
-  const { index, current, plot } = selectedMove(moves, pick)
+  const { all, filter, follow } = reading
+  const { moves, previous, index, current, plot, count, read } = feed
+  // Pin the first available match when a list fills or the prior move expires.
   useEffect(() => {
-    if (current && pick.id !== current.id) select({ id: current.id, plot: undefined })
-  }, [current?.id, pick.id])
+    if (current && !follow && reading.id !== current.id) update(read(index))
+  }, [current?.id, reading.id, follow])
   const company = room.seats.find((s) => s.id === current?.row.seatId)
   const changed = new Set(moves.flatMap((m) => m.plots))
   function show(i: number, p?: number) {
-    select({ id: moves[i]?.id, plot: p })
+    update(read(i, p))
   }
   function visit() {
+    show(index, plot)
     jump({
       filter: 'all',
       plot,
       siteId: plot === current.plots[0] ? current.siteId : undefined,
-      move: { id: current.id, decision: decisionKey(room, seat) },
+      move: { decision: decisionKey(room, seat) },
     })
   }
   return (
-    <div className="field-body recent-body">
+    <div
+      className="field-body recent-body"
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLSelectElement || e.altKey || e.ctrlKey || e.metaKey || !current) return
+        if (e.key === 'ArrowLeft' && index + 1 < moves.length) show(index + 1)
+        else if (e.key === 'ArrowRight' && index > 0) show(index - 1)
+        else if (e.key === 'Home') show(0)
+        else return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
       <div className="field-filters">
         <select
           aria-label="Move period"
           value={previous === undefined || all ? 'all' : 'since'}
           disabled={previous === undefined}
           onChange={(e) => {
-            setAll(e.target.value === 'all')
-            show(-1)
+            update(startReading(room.revision, filter, e.target.value === 'all'))
           }}
         >
           {previous !== undefined && <option value="since">Since my last turn</option>}
@@ -63,8 +94,7 @@ export function RecentMoves({
           aria-label="Move type"
           value={filter}
           onChange={(e) => {
-            setFilter(e.target.value as MoveFilter)
-            show(-1)
+            update(startReading(room.revision, e.target.value as MoveFilter, all))
           }}
         >
           <option value="all">All changes</option>
@@ -88,17 +118,33 @@ export function RecentMoves({
         }
       />
       <div className="field-info">
+        <div className="move-position">
+          <button
+            className="move-follow"
+            title={follow ? 'Stop following new moves' : 'Show each new matching move automatically'}
+            autoFocus
+            type="button"
+            aria-pressed={follow}
+            onClick={() => update(read(0, undefined, !follow))}
+          >
+            <Radio size={16} /> {follow ? 'Following' : 'Follow live'}
+          </button>
+          <div role="status" aria-atomic="true">
+            {count ? (
+              <CatchUpButton count={count} next={() => show(count - 1)} />
+            ) : (
+              <span>
+                {changed.size} {changed.size === 1 ? 'plot' : 'plots'}
+              </span>
+            )}
+          </div>
+          <button type="button" disabled={!index} onClick={() => show(0)} title="Jump to the latest move">
+            <ArrowUpToLine size={16} />
+            Latest
+          </button>
+        </div>
         {current ? (
           <>
-            <div className="move-position">
-              <span>
-                {changed.size} {changed.size === 1 ? 'plot' : 'plots'} changed
-              </span>
-              <button type="button" disabled={!index} onClick={() => show(0)}>
-                <ArrowUpToLine size={16} />
-                Latest
-              </button>
-            </div>
             <div className="field-step">
               <button
                 type="button"
@@ -111,11 +157,11 @@ export function RecentMoves({
               <select
                 aria-label="Choose a move"
                 value={current.id}
-                onChange={(e) => select({ id: e.target.value, plot: undefined })}
+                onChange={(e) => show(e.target.selectedIndex)}
               >
-                {moves.map(({ id, row, plots }) => (
+                {moves.map(({ id, row, plots, siteId }) => (
                   <option key={id} value={id}>
-                    {row.turn ? 'Turn ' + row.turn : 'Opening'} · {moveTitle(row)} · #{plots[0]}
+                    {row.turn ? 'Turn ' + row.turn : 'Opening'} · {moveTitle(row)} · #{siteId ?? plots[0]}
                   </option>
                 ))}
               </select>
@@ -161,9 +207,7 @@ export function RecentMoves({
                 <button
                   type="button"
                   onClick={() => {
-                    setFilter('all')
-                    setAll(true)
-                    show(-1)
+                    update(startReading(room.revision, 'all', true))
                   }}
                 >
                   Show all recent moves
