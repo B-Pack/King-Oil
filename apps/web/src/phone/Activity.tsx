@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { changedPlots, highlights, locations, recap, previousTurn } from './recap'
+import type { AwaySummary } from './recovery'
 import { recentMoves, moveTitle } from '../board/moves'
 import { labels } from './paymentLabels'
 import { OfferHistory } from './OfferHistory'
@@ -127,25 +128,32 @@ export function ActivityLog({
   close,
   review,
   reviewBoard,
-  startSkipped,
+  initial,
+  away,
+  dismissAway,
   skipped,
 }: Panel &
   Pick<ScreenProps, 'review' | 'reviewBoard'> & {
     close: () => void
-    startSkipped: boolean
+    initial?: 'recent' | 'skipped' | 'away'
+    away?: AwaySummary
+    dismissAway: () => void
     skipped: Activity[]
   }) {
-  const [range, setRange] = useState<'since' | 'all' | 'skipped'>(startSkipped ? 'skipped' : 'since')
-  const [view, setView] = useState<'moves' | 'log' | 'cash'>(startSkipped ? 'moves' : 'log')
-  const skip = range === 'skipped' && skipped.length > 0
-  const previous = previousTurn(room.activity ?? [], room.turn, me.id)
-  const source = skip ? { ...room, activity: skipped } : room
-  const { turns, transfers, received, paid, oil, dry, land, pipes, unknown } = recap(
-    source,
-    me.id,
-    skip || range === 'all',
+  type Range = 'since' | 'all' | 'skipped' | 'away'
+  const [range, setRange] = useState<Range>(initial === 'skipped' || initial === 'away' ? initial : 'since')
+  const [view, setView] = useState<'moves' | 'log' | 'cash'>(
+    range === 'skipped' || range === 'away' ? 'moves' : 'log',
   )
-  const moves = skip ? recentMoves(source, me.id, true, 'all').moves.reverse() : []
+  const skip = range === 'skipped' && skipped.length > 0
+  const missed = range === 'away' ? away : undefined
+  const filtered = skip || !!missed
+  const previous = previousTurn(room.activity ?? [], room.turn, me.id)
+  const source = filtered ? { ...room, activity: missed?.rows ?? skipped } : room
+  const summary = recap(source, me.id, filtered || range === 'all')
+  const { turns, oil, dry, land, pipes, unknown } = summary
+  const { transfers, received, paid } = missed ?? summary
+  const moves = filtered ? recentMoves(source, me.id, true, 'all').moves.reverse() : []
   const boardList = view === 'moves' && moves.length > 0
   const scroll = useRef<HTMLElement>(null)
   const [picked, pick] = useState<string>()
@@ -165,8 +173,8 @@ export function ActivityLog({
     locate({ plot, siteId: plot === move.plots[0] ? move.siteId : undefined })
     scroll.current?.scrollTo(0, 0)
   }
-  const first = turns.at(-1)?.[0]
-  const last = skip ? turns[0]?.[0] : room.turn
+  const first = missed?.fromTurn ?? turns.at(-1)?.[0]
+  const last = missed?.toTurn ?? (skip ? turns[0]?.[0] : room.turn)
   const plots = changedPlots(turns)
   function locate(target: Preview) {
     reviewBoard?.({ plots, target })
@@ -177,7 +185,7 @@ export function ActivityLog({
   return (
     <section ref={scroll} className="ph-scroll ph-log" aria-label="Turn history" data-testid="activity-log">
       <header className="ph-row">
-        <h2>{review ? 'Map review' : skip ? 'Computer recap' : 'Turn history'}</h2>
+        <h2>{review ? 'Map review' : missed ? 'While away' : skip ? 'Computer recap' : 'Turn history'}</h2>
         {reviewBoard && (!!plots.length || review) && (
           <button
             className="ph-map-toggle"
@@ -199,7 +207,7 @@ export function ActivityLog({
             <button
               type="button"
               disabled={!index}
-              aria-label="Previous skipped move"
+              aria-label={missed ? 'Previous missed move' : 'Previous skipped move'}
               onClick={() => inspect(index - 1)}
             >
               <ChevronLeft size={22} />
@@ -216,7 +224,7 @@ export function ActivityLog({
             <button
               type="button"
               disabled={index === moves.length - 1}
-              aria-label="Next skipped move"
+              aria-label={missed ? 'Next missed move' : 'Next skipped move'}
               onClick={() => inspect(index + 1)}
             >
               <ChevronRight size={22} />
@@ -235,20 +243,30 @@ export function ActivityLog({
             </div>
           )
         )}
-        {turns.length > 0 && (
+        {(turns.length > 0 || away) && (
           <>
             <div className="ph-range">
-              {previous !== undefined || skipped.length > 0 ? (
+              {previous !== undefined || skipped.length > 0 || away ? (
                 <select
                   aria-label="Turns to review"
-                  value={skip ? 'skipped' : range === 'all' || previous === undefined ? 'all' : 'since'}
+                  value={
+                    missed
+                      ? 'away'
+                      : skip
+                        ? 'skipped'
+                        : range === 'all' || previous === undefined
+                          ? 'all'
+                          : 'since'
+                  }
                   onChange={(e) => {
-                    const next = e.target.value as typeof range
+                    const next = e.target.value as Range
+                    if (next === 'away') dismissAway()
                     setRange(next)
-                    setView(next === 'skipped' ? 'moves' : 'log')
+                    setView(next === 'away' || next === 'skipped' ? 'moves' : 'log')
                     if (review) locate(null)
                   }}
                 >
+                  {away && <option value="away">While away</option>}
                   {skipped.length > 0 && <option value="skipped">Last computer skip</option>}
                   {previous !== undefined && <option value="since">Since my last turn</option>}
                   <option value="all">All recent turns</option>
@@ -257,15 +275,27 @@ export function ActivityLog({
                 <b>Recent activity</b>
               )}
               <small>
-                {first === 0
-                  ? last
-                    ? 'Opening – ' + last
-                    : 'Opening'
-                  : first === last
-                    ? 'Turn ' + first
-                    : 'Turns ' + first + '–' + last}
+                {first === undefined
+                  ? ''
+                  : first === 0
+                    ? last
+                      ? 'Opening – ' + last
+                      : 'Opening'
+                    : first === last
+                      ? 'Turn ' + first
+                      : 'Turns ' + first + '–' + last}
               </small>
             </div>
+            {missed?.rows.some((row) => row.seatId === me.id && row.kind === 'skipTurn') && (
+              <div className="ph-map-key" role="status">
+                The admin skipped your turn. See Turn log for details.
+              </div>
+            )}
+            {missed?.partial && (
+              <div className="ph-map-key" role="status">
+                Older moves have left turn history. Cash totals cover your entire absence.
+              </div>
+            )}
             <div className="ph-recap" data-testid="recap">
               <div className="ph-recap-cash">
                 <span>Your cash change</span>
@@ -275,7 +305,15 @@ export function ActivityLog({
                 <span>Received {money(received)}</span>
                 <span>Paid {money(paid)}</span>
               </div>
-              <div className="ph-table-label">{skip ? 'During computer turns' : 'All companies'}</div>
+              <div className="ph-table-label">
+                {missed?.partial
+                  ? 'Recent board changes'
+                  : missed
+                    ? 'While you were away'
+                    : skip
+                      ? 'During computer turns'
+                      : 'All companies'}
+              </div>
               <dl aria-label="Board changes across all companies">
                 <div>
                   <dt>Oil finds</dt>
@@ -312,7 +350,10 @@ export function ActivityLog({
           </>
         )}
         {boardList ? (
-          <ol className="ph-skip-list" aria-label="Skipped moves in play order">
+          <ol
+            className="ph-skip-list"
+            aria-label={missed ? 'Missed moves in play order' : 'Skipped moves in play order'}
+          >
             {moves.map(({ id, row, plots: affected, siteId }, moveIndex) => {
               const company = player(room, row.seatId)
               return (
@@ -353,8 +394,14 @@ export function ActivityLog({
           <CashRows room={room} items={transfers} />
         ) : (
           <>
-            {!skip && <OfferHistory room={room} />}
-            {!turns.length && <p>Actions and payments will appear here as you play.</p>}
+            {!filtered && <OfferHistory room={room} />}
+            {!turns.length && (
+              <p>
+                {missed
+                  ? 'No moves remain in this window. Choose My cash to review payments.'
+                  : 'Actions and payments will appear here as you play.'}
+              </p>
+            )}
             {turns.map(([turn, { rows, changes }]) => {
               const summary = highlights(changes)
               const seat = player(room, rows[0].seatId)
@@ -362,13 +409,13 @@ export function ActivityLog({
                 <details
                   className="ph-summary ph-turn-log"
                   key={turn}
-                  open={skip ? turns.length <= 3 : turn === room.turn && turns.length <= 6}
+                  open={filtered ? turns.length <= 3 : turn === room.turn && turns.length <= 6}
                 >
                   <summary>
                     {summary && <small className="ph-highlights">{summary}</small>}
                     {turn && seat ? <Piece seat={seat} /> : null}
                     {turn ? 'Turn ' + turn + (seat ? ' · ' + seat.name : '') : 'Opening round'}
-                    {!skip && turn === room.turn && !room.report && ' · Live'}
+                    {!filtered && turn === room.turn && !room.report && ' · Live'}
                   </summary>
                   <Accounts room={room} rows={rows} />
                   <ActivityRows room={room} rows={rows} locate={reviewBoard && locate} />
