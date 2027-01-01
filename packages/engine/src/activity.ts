@@ -35,6 +35,25 @@ export function recordActivity(
 ) {
   if (game.report) game.report.places = places(game.report)
   if (game.phase === 'lobby') return
+  // Include the active computer's turn so a skip halfway through a reveal
+  // keeps its cause and payment together. Repeated requests share one range.
+  if (move.type === 'skipBots' && !input.skipping) {
+    const prior = input.lastSkip?.through ?? -1
+    const first = input.activity?.find(
+      (row) => row.turn === input.turn && row.seatId === input.active && row.revision > prior,
+    )
+    game.lastSkip = {
+      from: first?.revision ?? game.revision,
+      through: game.revision,
+      firstTurn: input.turn,
+      stoppedTurn: game.turn,
+    }
+  } else if (input.skipping && game.lastSkip) {
+    game.lastSkip.through = game.revision
+    game.lastSkip.stoppedTurn = game.turn
+  }
+  const oldest = game.turn - Math.max(5, game.seats.length)
+  if (game.lastSkip && game.lastSkip.firstTurn < oldest) delete game.lastSkip
   const messages = game.events.slice(input.events.length)
   const newHold =
     game.hold && game.hold.at === at && game.hold.message !== input.hold?.message ? game.hold : null
@@ -46,7 +65,6 @@ export function recordActivity(
   const boundary = incoming ? messages.indexOf(incoming.name + ' begins turn ' + game.turn + '.') : -1
   // Retain the player's previous turn as a boundary, all intervening turns and
   // the current one. Never shrink history when a company goes bankrupt.
-  const oldest = game.turn - Math.max(5, game.seats.length)
   const activity = (input.activity ?? []).filter((row) => row.turn >= oldest)
   function append(turn: number, seatId: string, kind: string, lines: string[], plot?: number) {
     const payments = entries

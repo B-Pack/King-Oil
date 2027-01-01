@@ -1703,3 +1703,85 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+.ph-skip-review {
+  display: flex;
+  background: #174738;
+  color: #fff4cd;
+  padding: 0 8px;
+  flex: none;
+}
+.ph-skip-review button {
+  color: inherit;
+  font-size: 14px;
+  gap: 6px;
+}
+.ph-skip-review button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.ph-skip-review button:first-child svg:last-child {
+  margin-left: auto;
+}
+.ph-skip-review button:last-child {
+  border-left: 1px solid #ffdb8855;
+  min-width: 44px;
+}
+.ph-skip-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  text-align: left;
+}
+.ph-skip-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ph-rule);
+}
+.ph-skip-list li > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ph-skip-list b {
+  display: flex;
+  align-items: center;
+  margin-top: 3px;
+}
+.ph-skip-list .ph-locations {
+  justify-content: flex-end;
+  max-width: 48%;
+  margin: 0;
+}
+.ph-skip-list .ph-locations button {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.ph-skip-list .ph-locations button[aria-pressed='true'] {
+  background: var(--ph-green);
+  color: #fff5d4;
+}
+.ph-skip-step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 6px;
+  background: #f3e2b5;
+}
+.ph-skip-step button {
+  border: 1px solid #cbb780;
+  border-radius: 6px;
+  background: #fff9e9;
+}
+.ph-skip-step b,
+.ph-skip-step small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ph-skip-step b {
+  font: 700 19px/1.2 var(--ph-display);
+}

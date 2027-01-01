@@ -61,6 +61,16 @@ function fixture() {
   }
 }
 
+it('exposes completed skip bounds only to human controllers', () => {
+  const f = fixture()
+  f.play(host, { type: 'skipBots' })
+  expect(f.view('human').lastSkip).toBeUndefined()
+  f.play('bot', { type: 'end' })
+  expect(f.view('human').lastSkip).toMatchObject({ firstTurn: 10 })
+  expect(f.view('third').lastSkip).toEqual(f.view('human').lastSkip)
+  for (const actor of [viewer, host, 'bot']) expect(f.view(actor).lastSkip).toBeUndefined()
+})
+
 it('keeps invitations opt-in, leaves Classic alone and respects skip, connectivity, seat and team boundaries', () => {
   expect(() => validateSetup({ config: { ...presetConfig('classic'), computerOffers: true } })).toThrow()
   const f = fixture()

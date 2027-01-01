@@ -128,6 +128,12 @@ The web app decodes a small MP3 on the first browser gesture. The cue table maps
 
 The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
+## Computer skip recap in v0.9.7
+
+The server stores the first and last revisions of the latest skip and its start and stop turn numbers in the room snapshot. When a player skips mid-turn, the first revision reaches back to the acting computer’s first retained entry of that turn, bounded by any previous skip. This keeps an already revealed drill with its settlement. Repeated skip requests share the same range. The marker expires with the first retained turn of the run. Older saves work without a marker.
+
+Only seated human controllers receive the completed range. The client selects computer entries in the existing role-filtered activity window. One revision can contain the last computer’s action and the next person’s opening bill, so both revision and actor matter. No second log, account data, ledger query, socket command or new timer is involved. The map uses current public geometry and revealed wells. The shortcut is local to the handoff turn. Dismissing it leaves History available and closing history preserves the underlying tab.
+
 ## Expanded field navigation
 
 The v0.9.4 overview is an on-demand SVG built from the same public polygons as the expanded board. The renderer accepts the public map fields available in both live and replay views. The current seat comes from a React context so TV and anonymous views do not assume a player's identity. Its only output is a local finder change. No game actions, socket events, storage keys or save migrations are added.

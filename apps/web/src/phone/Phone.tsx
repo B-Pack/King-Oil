@@ -19,6 +19,7 @@ import {
   SkipForward,
   Waypoints,
   WifiOff,
+  X,
 } from 'lucide-react'
 import { bidStep, openSites, ordinal } from '@king/config'
 import type { Action, Seat, Snapshot } from '@king/protocol'
@@ -26,6 +27,7 @@ import type { ScreenProps } from '../contract'
 import { useReport } from '../Report'
 import { FieldMap } from './Map'
 import { ActivityLog } from './Activity'
+import { skippedRows } from './recap'
 import { Header, IdleTimer } from './Header'
 import { Bank } from './Bank'
 import { Pipelines } from './Pipelines'
@@ -115,10 +117,11 @@ const prompts: Record<Snapshot['phase'], string> = {
 export default function Phone(props: ScreenProps & { boardToggle?: () => void }) {
   const { room, seatId, connected, send, vibration, awaitingDraw, animation } = props
   const [pending, setPending] = useState(false)
-  const [reviewing, setReviewing] = useState(false)
+  const [history, setHistory] = useState<'recent' | 'skipped'>()
+  const reviewing = !!history
   function closeHistory() {
     props.reviewBoard?.()
-    setReviewing(false)
+    setHistory(undefined)
   }
   const me = player(room, seatId)
   const live = connected && !room.paused
@@ -182,7 +185,7 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
         <Header
           {...props}
           {...{ active, me, canPause, act, busy, reviewing }}
-          review={() => (reviewing ? closeHistory() : setReviewing(true))}
+          review={() => (reviewing ? closeHistory() : setHistory('recent'))}
         />
         {!live && (
           <div className="ph-notice" role="alert">
@@ -217,7 +220,13 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
                 <Lobby {...{ room, me, disabled, act }} />
               </div>
             ) : (
-              <Game {...props} {...{ me, active, mine, disabled, act, reviewing }} close={closeHistory} />
+              <Game
+                {...props}
+                {...{ me, active, mine, disabled, act, reviewing }}
+                close={closeHistory}
+                skipped={history === 'skipped'}
+                openSkip={() => setHistory('skipped')}
+              />
             )}
           </div>
         </div>
@@ -230,11 +239,28 @@ type GameProps = Omit<Table, 'navigate'> & {
   active?: Seat
   mine: boolean
   reviewing: boolean
+  skipped: boolean
+  openSkip: () => void
   close: () => void
 }
 
 function Game(props: GameProps) {
   const { room, active, me, mine, preview, now, awaitingDraw, reviewing, close, animation, disabled } = props
+  const [readThrough, markRead] = useState<number>()
+  const skipped = skippedRows(room)
+  const run = room.lastSkip
+  const companies = new Set(skipped.map((row) => row.seatId)).size
+  const showSkip =
+    run &&
+    companies > 0 &&
+    run.stoppedTurn === room.turn &&
+    readThrough !== run.through &&
+    !reviewing &&
+    !room.auction &&
+    !room.offer &&
+    !room.planUntil &&
+    room.phase !== 'finished' &&
+    !awaitingDraw
   // Wildcat and Drilling follow the live turn. An explicitly opened reference
   // tab must retain its local filters, selections and scroll even when a hold
   // or another player's action happens to use that very same tab.
@@ -390,6 +416,25 @@ function Game(props: GameProps) {
           <ChevronRight size={18} />
         </button>
       )}
+      {showSkip && (
+        <div className="ph-skip-review">
+          <button
+            type="button"
+            data-testid="review-skip"
+            onClick={() => {
+              markRead(run.through)
+              props.openSkip()
+            }}
+          >
+            <SkipForward size={17} />
+            Review skipped moves · {companies === 1 ? '1 company' : companies + ' companies'}
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" aria-label="Dismiss computer recap" onClick={() => markRead(run.through)}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
       <PrivatePlans.Provider value={[queue, setQueue]}>
         <div className="ph-content" data-browsing={!following}>
           <main
@@ -413,6 +458,8 @@ function Game(props: GameProps) {
           </main>
           {reviewing && (
             <ActivityLog
+              startSkipped={props.skipped}
+              skipped={skipped}
               review={props.review}
               reviewBoard={props.reviewBoard}
               key={me.id}

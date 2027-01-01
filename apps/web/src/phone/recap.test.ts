@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Activity } from '@king/protocol'
-import { changedPlots, locations, highlights, recap } from './recap'
+import { changedPlots, locations, highlights, recap, skippedRows } from './recap'
 
 function row(turn: number, seatId: string, data: Partial<Activity> = {}): Activity {
   return { turn, seatId, revision: turn, at: turn, kind: 'turn', text: '', payments: [], ...data }
@@ -99,4 +99,23 @@ it('outlines every changed endpoint while payment links only locate their route'
   )
   expect(changedPlots(result.turns)).toEqual([6, 7, 9])
   expect(locations(result.turns[0][1].rows[0])).toEqual([4, 5])
+})
+
+it('keeps the last skip separate from the next human bill in the same revision', () => {
+  const activity = [
+    row(2, 'bot', { revision: 3 }),
+    row(4, 'bot', { revision: 8, kind: 'card' }),
+    row(4, 'bot', { revision: 9, kind: 'end' }),
+    row(5, 'me', { revision: 9, beginsTurn: true, kind: 'payment' }),
+    row(6, 'bot', { revision: 12 }),
+  ]
+  const room = {
+    seats: [{ id: 'me' }, { id: 'bot', bot: 'medium' as const }],
+    activity,
+    lastSkip: { firstTurn: 4, stoppedTurn: 5, from: 8, through: 9 },
+  }
+  expect(skippedRows(room)).toEqual(activity.slice(1, 3))
+  expect(skippedRows({ ...room, lastSkip: undefined })).toEqual([])
+  expect(skippedRows({ ...room, skipping: true })).toEqual([])
+  expect(skippedRows({ ...room, activity: undefined })).toEqual([])
 })

@@ -1,4 +1,8 @@
-# King Oil · v0.9.6 local review
+# King Oil · v0.9.7 local review
+
+After **Skip computers**, tap **Review skipped moves** from any tab on Classic or expanded boards. The recap lists changes in play order. Select a well or plot to inspect it, then use the arrows to step through changes on the current map. Choose **Turn log** for the full actions or **My cash** for your transfers. Close the recap to return to your tab. Timers keep running and human results still need confirmation.
+
+You can reopen the recap through **History → Last computer skip** while those turns are available. It includes the first computer’s turn even if you skipped halfway through. Switch to **Since my last turn** or **All recent turns** to include bills from the next human turn.
 
 On expanded boards, **Recent moves** keeps your place while other companies play. Tap the gold **2 new** button to read the first of two incoming moves, or **Latest** to catch up at once. The count also appears next to **Back to live** while you inspect a well or plot. For a hands-free view on a TV, turn on **Follow live**. Selecting a different move or plot stops following.
 

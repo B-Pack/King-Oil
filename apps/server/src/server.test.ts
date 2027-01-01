@@ -1172,7 +1172,9 @@ it('skips through two computers, preserves their public transactions and waits a
   await move(human, { type: 'pause', paused: false })
   await move(human, { type: 'skipBots' })
   await expect.poll(() => human.room.active, { timeout: 4000 }).toBe(human.seatId)
-  const { activity, odds, skipping, strikes, ledger } = human.room
+  const { activity, odds, skipping, strikes, ledger, lastSkip } = human.room
+  expect(lastSkip).toMatchObject({ firstTurn: 1, stoppedTurn: 3, through: human.room.revision })
+  expect(lastSkip!.from).toBeLessThanOrEqual(activity!.find((row) => row.kind === 'drill')!.revision)
   expect(skipping).toBeFalsy()
   expect(strikes).toHaveLength(2)
   expect(odds).toBeTypeOf('number')

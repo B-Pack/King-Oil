@@ -295,6 +295,8 @@ export interface Snapshot {
   timerPausedBy?: string
   salePending?: boolean
   skipping?: boolean
+  /** Bounds of the last computer run in the player's retained activity. */
+  lastSkip?: { from: number; through: number; firstTurn: number; stoppedTurn: number }
   activity?: Activity[]
   solo?: boolean
   botSpeed?: BotSpeed
