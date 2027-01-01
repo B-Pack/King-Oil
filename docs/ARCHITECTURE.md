@@ -134,6 +134,10 @@ The v0.9.4 overview is an on-demand SVG built from the same public polygons as t
 
 A new local decision invalidates the open dialog through a React key. Routine updates, including an opponent's change of holdings, leave it open and recompute the filtered results. The existing bounded 2D viewport, 3D finder and computer purchase camera share the bounding box of the parcel's actual vertices. A specific well still takes precedence when revisiting a strike.
 
+In v0.9.5, Recent moves and Overview share the numbered SVG. Recent moves uses the same turn boundary and settled board-change categories as History. It consumes only structured plot references from the existing role-filtered activity. It checks the current board size, strike and site membership before offering a well jump. Ownership filters use the current snapshot. The event text describes the past.
+
+The selected turn and revision identify one event even when two turns share a revision. New rows leave the selected event and pipeline endpoint in place until they drop out of the matching window. Inspection lives in the local finder. A decision change dismisses the dialog and releases the temporary focus. Initial inspection jumps skip the usual saved camera write. The engine, persistence schema, game actions and network payloads are unchanged.
+
 ## Board motion in v0.9.3
 
 The web client derives short-lived visual effects from committed holds, strikes and the role-filtered activity feed. The projected server clock sets their age on mount. The last appended line and its ordinal identify the new bar on parallel routes. The deed uses the current owner and the plotted label. The well beacon starts at the rig handoff, using the drill duration at that instant. Bankruptcy takes priority over a new turn recorded in the same revision. Grouped payments retain direction and category. The banner totals only visible movements and the board batches coins in one instanced mesh, keeping the separate pipeline bill animation on each paid bar.

@@ -51,7 +51,7 @@ export function usePlan(
   const [area, setArea] = useState(initial)
   function move(next: Viewport) {
     setArea(next)
-    saveView(memory, [next.span, next.x, next.y])
+    if (!search.move) saveView(memory, [next.span, next.x, next.y])
   }
   const drag = useRef<{ id: number; start: Point; origin: Viewport; scale: number } | null>(null)
   const moved = useRef(false)

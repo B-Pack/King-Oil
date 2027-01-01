@@ -253,7 +253,9 @@ export default function Board(props: BoardProps) {
     ? props.review.target
     : site
       ? { plot: site.plot, siteId: site.id }
-      : (props.target ?? eventTarget(props.room) ?? (search.plot ? { plot: search.plot } : null))
+      : search.move && search.plot
+        ? { plot: search.plot, siteId: search.siteId }
+        : (props.target ?? eventTarget(props.room) ?? (search.plot ? { plot: search.plot } : null))
   return (
     <>
       {!reviewing && expanded && props.room && (

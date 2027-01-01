@@ -1,4 +1,6 @@
-# King Oil · v0.9.4 local review
+# King Oil · v0.9.5 local review
+
+Missed a few turns on an expanded board? Open **Recent moves** beside **Overview** in 2D or under **Find land** in 3D. Tap a highlighted plot to see what happened there. Use **On my land** to check for changes on your current holdings, including pipelines from other companies. Choose **View well** or **View plot** for a close-up. **Back to live** returns to the full board. The game keeps running while you look.
 
 On expanded boards, tap **Overview** above the 2D property map or open **Find land → Overview** in 3D. In the compact layout, look for the folded map icon. Filter by **My land**, **Unowned**, a company or a property status. Tap a plot number or use the arrows to compare plots. **View plot** moves the local camera, leaving your current game choice intact. **Show whole board** clears the filter and zoom. Game timers continue while the overview is open.
 

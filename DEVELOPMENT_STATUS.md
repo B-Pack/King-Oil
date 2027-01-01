@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.5 · Recent moves
+
+Based on main 5627e66 after PR #38. Root, web, server and example image tag target 0.9.5.
+
+- Added [Recent moves](docs/EXPANDED_BOARD.md#recent-moves) alongside Overview during live expanded games. Browse by turn, current holdings and change type. Select a parcel, follow either end of a pipeline, or jump to a revealed well in 2D or 3D. Back to live restores the full field.
+- The map shows current ownership over the existing role-filtered activity window. Anonymous views use the full available window. Structured locations only, no new server fields, storage keys or changes to the rules. Retired wells fall back to their plot. Selection follows the event as new moves arrive. The dialog yields to a new local decision.
+- Local lint, strict TypeScript, 358 tests, production web build, disc simulation, unchanged calibration audit and Compose validation passed. Targeted Chromium scenarios covered a 12-seat solo game and two clients at an 81-plot table, mobile filters, linked plots, well focus in both renderers and turn handoff.
+- Review the full Chromium suite and native ARM64 and AMD64 jobs on the PR. Next, compare fast-turn readability on a physical phone and TV. No deployment or manual release tag.
+
 ## v0.9.4 · Field overview
 
 Based on main 20a44a7 after PR #37. Root, web, server and example image tag target 0.9.4.

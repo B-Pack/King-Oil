@@ -1,11 +1,13 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Crosshair, Map, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Crosshair, History, Map, X } from 'lucide-react'
 import { boardFor, colours, owner } from '@king/config'
 import { inkOn, marks } from '../PlayerKey'
 import { ViewSeat } from './viewMemory'
-import { Highlands } from './Highlands'
-import { decisionKey, matches, plotFacts, plotFrame, type Chart, type Search } from './navigation'
+import { FieldPaper } from './FieldPaper'
+import { RecentMoves } from './RecentMoves'
+import type { Snapshot } from '@king/protocol'
+import { decisionKey, matches, plotFacts, type Chart, type Search } from './navigation'
 import './overview.css'
 
 type Props = { room: Chart; search: Search; change: (value: Search) => void }
@@ -17,9 +19,11 @@ export function OverviewButton(props: Props) {
 
 function Trigger({ room, search, change, seat }: Props & { seat: string | null }) {
   const button = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<'land' | 'moves'>()
+  const live =
+    'phase' in room && room.phase !== 'lobby' && room.phase !== 'finished' ? (room as Snapshot) : undefined
   function close(jump?: Search) {
-    setOpen(false)
+    setOpen(undefined)
     if (!jump) return
     change(jump)
     const menu = button.current?.closest('details.plot-float')
@@ -33,12 +37,26 @@ function Trigger({ room, search, change, seat }: Props & { seat: string | null }
         type="button"
         ref={button}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen('land')}
       >
         <Map size={17} /> Overview
       </button>
+      {live && (
+        <button type="button" className="recent-open" aria-haspopup="dialog" onClick={() => setOpen('moves')}>
+          <History size={17} /> Recent moves
+        </button>
+      )}
       {open &&
-        createPortal(<Overview room={room} search={search} seat={seat} close={close} />, document.body)}
+        createPortal(
+          <Overview
+            room={room}
+            search={search}
+            seat={seat}
+            close={close}
+            recent={open === 'moves' ? live : undefined}
+          />,
+          document.body,
+        )}
     </>
   )
 }
@@ -48,9 +66,11 @@ function Overview({
   search,
   seat,
   close,
+  recent,
 }: Pick<Props, 'room' | 'search'> & {
   seat: string | null
   close: (jump?: Search) => void
+  recent?: Snapshot
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -59,7 +79,7 @@ function Overview({
     return () => el.close()
   }, [])
   const map = boardFor(room)
-  const { width, height, plots } = map
+  const { plots } = map
   const [filter, filterBy] = useState(search.filter)
   const [pick, select] = useState(search.plot)
   const mine = room.seats.find((s) => s.id === seat)
@@ -72,7 +92,6 @@ function Overview({
   const holder = plot && owner(room, plot.id)
   const info = plot && plotFacts(room, plot.id)
   const name = holder?.company || holder?.name
-  const scale = width / Math.ceil(Math.sqrt(plots.length))
   function step(delta: number) {
     if (options.length) select(options[(index + delta + options.length) % options.length].id)
   }
@@ -94,7 +113,7 @@ function Overview({
     <dialog
       className="field-overview"
       ref={dialog}
-      aria-label="Field overview"
+      aria-label={recent ? 'Recent moves' : 'Field overview'}
       onCancel={() => close()}
       onClick={(e) => {
         if (e.target === dialog.current) close()
@@ -102,196 +121,142 @@ function Overview({
     >
       <div className="field-content">
         <header>
-          <Map size={25} />
-          <h2>Field overview</h2>
-          <span>{filter === 'all' ? plots.length + ' plots' : options.length + ' of ' + plots.length}</span>
-          <button type="button" aria-label="Close overview" onClick={() => close()}>
+          {recent ? <History size={25} /> : <Map size={25} />}
+          <h2>{recent ? 'Recent moves' : 'Field overview'}</h2>
+          {!recent && (
+            <span>{filter === 'all' ? plots.length + ' plots' : options.length + ' of ' + plots.length}</span>
+          )}
+          <button
+            type="button"
+            aria-label={recent ? 'Close recent moves' : 'Close overview'}
+            onClick={() => close()}
+          >
             <X size={21} />
           </button>
         </header>
-        <div className="field-body">
-          <div className="field-filters">
-            {shortcut('all', 'All')}
-            {mine && shortcut(mine.id, 'My land')}
-            {shortcut('vacant', 'Unowned')}
-            <select
-              aria-label="Overview filter"
-              value={filter}
-              onChange={(e) => {
-                filterBy(e.target.value)
-                select(undefined)
-              }}
-            >
-              <option value="all">All plots</option>
-              <option value="vacant">Unowned</option>
-              <option value="held">Owned</option>
-              <option value="closed">Closed</option>
-              {room.seats.map((s, i) => (
-                <option key={s.id} value={s.id}>
-                  {marks[s.colour]} {s.company || s.name || 'Player ' + (i + 1)} ({s.plots.length})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field-paper">
-            <svg
-              aria-label="Overview map. Use Inspect plot below to choose a number."
-              role="img"
-              viewBox={[500 - width / 2 - 10, 500 - height / 2 - 10, width + 20, height + 20].join(' ')}
-            >
-              {map.highlands && <Highlands map={map} />}
-              {plots.map((parcel) => {
-                const { id, polygon } = parcel
-                const active = id === plot?.id
-                const available = matches(room, id, filter)
-                const company = owner(room, id)
-                const closed = room.closed.includes(id)
-                const { x, y } = plotFrame(parcel)
-                const fill = closed
-                  ? '#605d50'
-                  : company
-                    ? colours[company.colour]
-                    : ['#e6ce90', '#f2e2b4', '#dace93'][id % 3]
-                const ink = closed ? '#fff' : company ? inkOn(company.colour) : '#273e2d'
-                return (
-                  <g
-                    key={id}
-                    data-parcel={id}
-                    opacity={available ? 1 : 0.24}
-                    onClick={() => {
-                      if (available) select(id)
-                    }}
-                    style={{ cursor: available ? 'pointer' : 'default' }}
-                  >
-                    <title>
-                      Plot {id} ·{' '}
-                      {closed
-                        ? 'Closed'
-                        : company?.company || company?.name || (company ? 'Owned' : 'Unowned')}
-                    </title>
-                    <polygon
-                      points={polygon.map((p) => p.join(',')).join(' ')}
-                      fill={fill}
-                      stroke="#143e31"
-                      strokeWidth={scale * 0.028}
-                    />
-                    {active && (
-                      <circle
-                        cx={x}
-                        cy={y}
-                        pointerEvents="none"
-                        r={scale * 0.325}
-                        fill="#15392f"
-                        stroke="#ffca51"
-                        strokeWidth={scale * 0.065}
-                      />
-                    )}
-                    <text
-                      x={x}
-                      y={y}
-                      fontSize={scale * 0.34}
-                      fontWeight="bold"
-                      fill={active ? '#fff4d2' : ink}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      pointerEvents="none"
-                    >
-                      {id}
-                    </text>
-                  </g>
-                )
-              })}
-            </svg>
-          </div>
-          <div className="field-info">
-            <div className="field-step">
-              <button
-                type="button"
-                aria-label="Previous plot"
-                disabled={options.length < 2}
-                onClick={() => step(-1)}
-              >
-                <ChevronLeft />
-              </button>
+        {recent ? (
+          <RecentMoves room={recent} seat={seat} search={search} jump={close} />
+        ) : (
+          <div className="field-body">
+            <div className="field-filters">
+              {shortcut('all', 'All')}
+              {mine && shortcut(mine.id, 'My land')}
+              {shortcut('vacant', 'Unowned')}
               <select
-                aria-label="Inspect plot"
-                disabled={!plot}
-                value={plot?.id ?? ''}
-                onChange={(e) => select(Number(e.target.value))}
+                aria-label="Overview filter"
+                value={filter}
+                onChange={(e) => {
+                  filterBy(e.target.value)
+                  select(undefined)
+                }}
               >
-                {!plot && <option value="">No matches</option>}
-                {options.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    Plot {p.id}
+                <option value="all">All plots</option>
+                <option value="vacant">Unowned</option>
+                <option value="held">Owned</option>
+                <option value="closed">Closed</option>
+                {room.seats.map((s, i) => (
+                  <option key={s.id} value={s.id}>
+                    {marks[s.colour]} {s.company || s.name || 'Player ' + (i + 1)} ({s.plots.length})
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                aria-label="Next plot"
-                disabled={options.length < 2}
-                onClick={() => step(1)}
-              >
-                <ChevronRight />
-              </button>
             </div>
-            {plot && info ? (
-              <>
-                <div aria-live="polite" aria-atomic="true">
-                  <div className="field-owner">
-                    {holder && (
-                      <span style={{ background: colours[holder.colour], color: inkOn(holder.colour) }}>
-                        {marks[holder.colour]}
-                      </span>
-                    )}
-                    <strong>{info.closed ? 'Closed' : holder ? name || 'Owned' : 'Unowned'}</strong>
-                    <span>Region {info.region + 1}</span>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>List price</dt>
-                      <dd>${plot.price.toLocaleString('en-US')}</dd>
-                    </div>
-                    <div>
-                      <dt>Undrilled</dt>
-                      <dd>
-                        {info.remaining} / {info.sites}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Producing</dt>
-                      <dd>{info.producing}</dd>
-                    </div>
-                    <div>
-                      <dt>Pipelines</dt>
-                      <dd>{info.pipes}</dd>
-                    </div>
-                  </dl>
-                  {(info.blocked || info.plant) && (
-                    <p>
-                      {[info.blocked && 'Drilling suspended', info.plant && 'Refinery']
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
-                </div>
+            <FieldPaper
+              room={room}
+              activeId={plot?.id}
+              visible={new Set(options.map((p) => p.id))}
+              select={select}
+            />
+            <div className="field-info">
+              <div className="field-step">
                 <button
-                  className="field-view"
                   type="button"
-                  onClick={() => close({ filter: 'all', plot: plot.id })}
+                  aria-label="Previous plot"
+                  disabled={options.length < 2}
+                  onClick={() => step(-1)}
                 >
-                  <Crosshair size={19} /> View plot {plot.id}
+                  <ChevronLeft />
                 </button>
-              </>
-            ) : (
-              <p>{mine?.id === filter ? 'You don’t own any land yet.' : 'No plots match this filter.'}</p>
-            )}
-            <button className="field-reset" type="button" onClick={() => close({ filter: 'all' })}>
-              Show whole board
-            </button>
-            <small>View only{'phase' in room ? ' · Game timers keep running' : ''}</small>
+                <select
+                  aria-label="Inspect plot"
+                  disabled={!plot}
+                  value={plot?.id ?? ''}
+                  onChange={(e) => select(Number(e.target.value))}
+                >
+                  {!plot && <option value="">No matches</option>}
+                  {options.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      Plot {p.id}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  aria-label="Next plot"
+                  disabled={options.length < 2}
+                  onClick={() => step(1)}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+              {plot && info ? (
+                <>
+                  <div aria-live="polite" aria-atomic="true">
+                    <div className="field-owner">
+                      {holder && (
+                        <span style={{ background: colours[holder.colour], color: inkOn(holder.colour) }}>
+                          {marks[holder.colour]}
+                        </span>
+                      )}
+                      <strong>{info.closed ? 'Closed' : holder ? name || 'Owned' : 'Unowned'}</strong>
+                      <span>Region {info.region + 1}</span>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>List price</dt>
+                        <dd>${plot.price.toLocaleString('en-US')}</dd>
+                      </div>
+                      <div>
+                        <dt>Undrilled</dt>
+                        <dd>
+                          {info.remaining} / {info.sites}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Producing</dt>
+                        <dd>{info.producing}</dd>
+                      </div>
+                      <div>
+                        <dt>Pipelines</dt>
+                        <dd>{info.pipes}</dd>
+                      </div>
+                    </dl>
+                    {(info.blocked || info.plant) && (
+                      <p>
+                        {[info.blocked && 'Drilling suspended', info.plant && 'Refinery']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    className="field-view"
+                    type="button"
+                    onClick={() => close({ filter: 'all', plot: plot.id })}
+                  >
+                    <Crosshair size={19} /> View plot {plot.id}
+                  </button>
+                </>
+              ) : (
+                <p>{mine?.id === filter ? 'You don’t own any land yet.' : 'No plots match this filter.'}</p>
+              )}
+              <button className="field-reset" type="button" onClick={() => close({ filter: 'all' })}>
+                Show whole board
+              </button>
+              <small>View only{'phase' in room ? ' · Game timers keep running' : ''}</small>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </dialog>
   )

@@ -6,7 +6,12 @@ export type Chart = Pick<Snapshot, 'plotCount' | 'terrain' | 'closed' | 'modifie
   strikes: NonNullable<BoardChange['strikes']>
   seats: (Pick<Seat, 'id' | 'plots' | 'colour'> & Partial<Pick<Seat, 'name' | 'company'>>)[]
 }
-export type Search = { filter: string; plot?: number; siteId?: string }
+export type Search = {
+  filter: string
+  plot?: number
+  siteId?: string
+  move?: { id: string; decision: string }
+}
 export const overview: Search = { filter: 'all' }
 export function matches(room: Chart, plot: number, filter: string) {
   if (filter === 'all') return true

@@ -331,12 +331,16 @@ export function FieldMap({ room, focus, target, choose, inspect, route, highligh
                   <path d="M-7 7L7 -7" stroke="#fff0cc" strokeWidth="3" />
                 </g>
               )
-            const active = target?.siteId === s.id || !!highlight?.includes(s.id)
+            const reviewing = finder && search.move && search.siteId === s.id
+            const active = reviewing || target?.siteId === s.id || !!highlight?.includes(s.id)
             const holder = strike && owner(room, s.plot)
             const color = holder ? colours[holder.colour] : '#204132'
             if (!close)
               return (
                 <g key={s.id} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
+                  {reviewing && (
+                    <circle data-review-well={s.id} r="22" fill="none" stroke="#b53c1c" strokeWidth="3" />
+                  )}
                   <circle
                     className="ko-site"
                     r={active ? 16 : strike ? 10 : 6}
