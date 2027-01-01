@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Activity } from '@king/protocol'
-import { recentMoves, selectedMove, moveTitle } from './moves'
+import { recentMoves, selectedMove, moveTitle, reviewMoves, startReading } from './moves'
 
 function event(turn: number, kind: string, data: Partial<Activity>): Activity {
   return { turn, revision: turn, at: turn, seatId: 'other', text: 'Plot 7', kind, payments: [], ...data }
@@ -65,4 +65,43 @@ it('pins the chosen pipeline endpoint as new moves arrive and releases it when i
   expect(selectedMove(updated, pick)).toMatchObject({ index: 1, plot: 2 })
   expect(selectedMove(updated.slice(0, 1), pick)).toMatchObject({ index: 0, plot: 8 })
   expect(selectedMove([], pick).plot).toBeUndefined()
+})
+
+const burst = {
+  ...table,
+  activity: [
+    ...table.activity,
+    event(14, 'pipe', { revision: 15, plot: 1, relatedPlots: [2] }),
+    event(14, 'survey', { revision: 16, plot: 81 }),
+    event(14, 'drill', { revision: 17, plot: 81 }),
+    event(14, 'drill', { revision: 18, plot: 81 }),
+    event(14, 'payment', { revision: 19, plot: 1 }),
+  ],
+}
+it('reads matching arrivals oldest first and leaves an older selection undisturbed', () => {
+  const initial = reviewMoves(table, 'me', startReading(14))
+  const pinned = initial.read(3, 2)
+  const first = reviewMoves(burst, 'me', pinned)
+  expect(first).toMatchObject({ plot: 2, count: 3, current: { id: '5-5' } })
+  const second = reviewMoves(burst, 'me', first.read(first.count - 1))
+  expect(second).toMatchObject({ count: 2, current: { id: '14-15' } })
+  const last = reviewMoves(burst, 'me', second.read(0))
+  expect(last).toMatchObject({ count: 0, current: { id: '14-18' } })
+  expect(reviewMoves(burst, 'me', last.read(4)).count).toBe(0)
+})
+it('counts changes per committed action in the current filter only, including on a shared screen', () => {
+  expect(reviewMoves(burst, 'me', startReading(14, 'mine')).count).toBe(1)
+  expect(reviewMoves(burst, null, startReading(14, 'drill')).count).toBe(2)
+  expect(reviewMoves(burst, null, startReading(14, 'fire')).count).toBe(0)
+  expect(reviewMoves(burst, null, startReading(19)).count).toBe(0)
+  expect(reviewMoves({ ...burst, activity: [] }, null, startReading(14)).count).toBe(0)
+})
+it('follows the latest matching move only by choice and stops on manual selection', () => {
+  const prior = reviewMoves(table, null, startReading(14))
+  const watching = reviewMoves(burst, null, prior.read(0, undefined, true))
+  expect(watching).toMatchObject({ count: 0, current: { id: '14-18' } })
+  const pinned = watching.read(1)
+  expect(pinned.follow).toBe(false)
+  expect(reviewMoves(burst, null, pinned).count).toBe(0)
+  expect(reviewMoves(burst, null, pinned).current.id).toBe('14-17')
 })
