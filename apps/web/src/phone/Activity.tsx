@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { changedPlots, highlights, locations, recap } from './recap'
+import { useEffect, useRef, useState } from 'react'
+import { changedPlots, highlights, locations, recap, previousTurn } from './recap'
+import { recentMoves, moveTitle } from '../board/moves'
 import { labels } from './paymentLabels'
 import { OfferHistory } from './OfferHistory'
-import { ArrowRight, MapPin, Map, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Map, X } from 'lucide-react'
 import type { ScreenProps } from '../contract'
 import type { Activity, Preview, Snapshot } from '@king/protocol'
 import { type Panel, Piece, money, player, signed } from './shared'
@@ -126,15 +127,46 @@ export function ActivityLog({
   close,
   review,
   reviewBoard,
-}: Panel & Pick<ScreenProps, 'review' | 'reviewBoard'> & { close: () => void }) {
-  const [all, setAll] = useState(false)
-  const [cash, setCash] = useState(false)
-  const { previous, turns, transfers, received, paid, oil, dry, land, pipes, unknown } = recap(
-    room,
+  startSkipped,
+  skipped,
+}: Panel &
+  Pick<ScreenProps, 'review' | 'reviewBoard'> & {
+    close: () => void
+    startSkipped: boolean
+    skipped: Activity[]
+  }) {
+  const [range, setRange] = useState<'since' | 'all' | 'skipped'>(startSkipped ? 'skipped' : 'since')
+  const [view, setView] = useState<'moves' | 'log' | 'cash'>(startSkipped ? 'moves' : 'log')
+  const skip = range === 'skipped' && skipped.length > 0
+  const previous = previousTurn(room.activity ?? [], room.turn, me.id)
+  const source = skip ? { ...room, activity: skipped } : room
+  const { turns, transfers, received, paid, oil, dry, land, pipes, unknown } = recap(
+    source,
     me.id,
-    all,
+    skip || range === 'all',
   )
+  const moves = skip ? recentMoves(source, me.id, true, 'all').moves.reverse() : []
+  const boardList = view === 'moves' && moves.length > 0
+  const scroll = useRef<HTMLElement>(null)
+  const [picked, pick] = useState<string>()
+  const index =
+    boardList && review?.target
+      ? moves.findIndex(
+          (m) =>
+            m.id === picked &&
+            m.plots.includes(review.target!.plot) &&
+            (!m.siteId || m.siteId === review.target!.siteId),
+        )
+      : -1
+  const selected = moves[index]
+  function inspect(i: number, plot = moves[i].plots[0]) {
+    const move = moves[i]
+    pick(move.id)
+    locate({ plot, siteId: plot === move.plots[0] ? move.siteId : undefined })
+    scroll.current?.scrollTo(0, 0)
+  }
   const first = turns.at(-1)?.[0]
+  const last = skip ? turns[0]?.[0] : room.turn
   const plots = changedPlots(turns)
   function locate(target: Preview) {
     reviewBoard?.({ plots, target })
@@ -143,9 +175,9 @@ export function ActivityLog({
     if (review && review.plots.join() !== plots.join()) locate(review.target)
   }, [review, plots.join()])
   return (
-    <section className="ph-scroll ph-log" aria-label="Turn history" data-testid="activity-log">
+    <section ref={scroll} className="ph-scroll ph-log" aria-label="Turn history" data-testid="activity-log">
       <header className="ph-row">
-        <h2>{review ? 'Map review' : 'Turn history'}</h2>
+        <h2>{review ? 'Map review' : skip ? 'Computer recap' : 'Turn history'}</h2>
         {reviewBoard && (!!plots.length || review) && (
           <button
             className="ph-map-toggle"
@@ -162,30 +194,63 @@ export function ActivityLog({
         </button>
       </header>
       <div className="ph-section ph-details">
-        {review && (
-          <div className="ph-map-key" role="status">
-            {review.target
-              ? 'Viewing plot ' + review.target.plot
-              : plots.length +
-                ' changed ' +
-                (plots.length === 1 ? 'plot' : 'plots') +
-                ' outlined in gold'}{' '}
-            · Current board
+        {selected ? (
+          <div className="ph-skip-step">
+            <button
+              type="button"
+              disabled={!index}
+              aria-label="Previous skipped move"
+              onClick={() => inspect(index - 1)}
+            >
+              <ChevronLeft size={22} />
+            </button>
+            <div aria-live="polite" aria-atomic="true">
+              <small>
+                {index + 1} of {moves.length} · {player(room, selected.row.seatId)?.name}
+              </small>
+              <b>
+                {moveTitle(selected.row)} ·{' '}
+                {selected.siteId ? 'Well ' + selected.siteId : 'Plot ' + review?.target?.plot}
+              </b>
+            </div>
+            <button
+              type="button"
+              disabled={index === moves.length - 1}
+              aria-label="Next skipped move"
+              onClick={() => inspect(index + 1)}
+            >
+              <ChevronRight size={22} />
+            </button>
           </div>
+        ) : (
+          review && (
+            <div className="ph-map-key" role="status">
+              {review.target
+                ? 'Viewing plot ' + review.target.plot
+                : plots.length +
+                  ' changed ' +
+                  (plots.length === 1 ? 'plot' : 'plots') +
+                  ' outlined in gold'}{' '}
+              · Current board
+            </div>
+          )
         )}
         {turns.length > 0 && (
           <>
             <div className="ph-range">
-              {previous !== undefined ? (
+              {previous !== undefined || skipped.length > 0 ? (
                 <select
                   aria-label="Turns to review"
-                  value={all ? 'all' : 'since'}
+                  value={skip ? 'skipped' : range === 'all' || previous === undefined ? 'all' : 'since'}
                   onChange={(e) => {
-                    setAll(e.target.value === 'all')
+                    const next = e.target.value as typeof range
+                    setRange(next)
+                    setView(next === 'skipped' ? 'moves' : 'log')
                     if (review) locate(null)
                   }}
                 >
-                  <option value="since">Since my last turn</option>
+                  {skipped.length > 0 && <option value="skipped">Last computer skip</option>}
+                  {previous !== undefined && <option value="since">Since my last turn</option>}
                   <option value="all">All recent turns</option>
                 </select>
               ) : (
@@ -193,12 +258,12 @@ export function ActivityLog({
               )}
               <small>
                 {first === 0
-                  ? room.turn
-                    ? 'Opening – ' + room.turn
+                  ? last
+                    ? 'Opening – ' + last
                     : 'Opening'
-                  : first === room.turn
+                  : first === last
                     ? 'Turn ' + first
-                    : 'Turns ' + first + '–' + room.turn}
+                    : 'Turns ' + first + '–' + last}
               </small>
             </div>
             <div className="ph-recap" data-testid="recap">
@@ -210,7 +275,7 @@ export function ActivityLog({
                 <span>Received {money(received)}</span>
                 <span>Paid {money(paid)}</span>
               </div>
-              <div className="ph-table-label">All companies</div>
+              <div className="ph-table-label">{skip ? 'During computer turns' : 'All companies'}</div>
               <dl aria-label="Board changes across all companies">
                 <div>
                   <dt>Oil finds</dt>
@@ -232,20 +297,63 @@ export function ActivityLog({
             </div>
             {unknown > 0 && <small>Older save · Missing results for {unknown} drill(s).</small>}
             <div className="ph-log-tabs" role="group" aria-label="History view">
-              <button aria-pressed={!cash} onClick={() => setCash(false)}>
+              {moves.length > 0 && (
+                <button aria-pressed={boardList} onClick={() => setView('moves')}>
+                  Moves
+                </button>
+              )}
+              <button aria-pressed={!boardList && view !== 'cash'} onClick={() => setView('log')}>
                 Turn log
               </button>
-              <button aria-pressed={cash} onClick={() => setCash(true)}>
+              <button aria-pressed={view === 'cash'} onClick={() => setView('cash')}>
                 My cash
               </button>
             </div>
           </>
         )}
-        {cash ? (
+        {boardList ? (
+          <ol className="ph-skip-list" aria-label="Skipped moves in play order">
+            {moves.map(({ id, row, plots: affected, siteId }, moveIndex) => {
+              const company = player(room, row.seatId)
+              return (
+                <li key={id}>
+                  <div>
+                    <small>
+                      {row.turn ? 'Turn ' + row.turn : 'Opening'} · {company?.company || company?.name}
+                    </small>
+                    <b>
+                      {company && <Piece seat={company} />}
+                      {moveTitle(row)}
+                    </b>
+                  </div>
+                  <div className="ph-locations">
+                    {affected.map((plot, i) => {
+                      const well = i === 0 ? siteId : undefined
+                      const label = well ? 'Well ' + well : 'Plot ' + plot
+                      return reviewBoard ? (
+                        <button
+                          type="button"
+                          key={plot}
+                          aria-pressed={index === moveIndex && review?.target?.plot === plot}
+                          onClick={() => inspect(moveIndex, plot)}
+                        >
+                          <MapPin size={15} />
+                          {label}
+                        </button>
+                      ) : (
+                        <span key={plot}>{label}</span>
+                      )
+                    })}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        ) : view === 'cash' ? (
           <CashRows room={room} items={transfers} />
         ) : (
           <>
-            <OfferHistory room={room} />
+            {!skip && <OfferHistory room={room} />}
             {!turns.length && <p>Actions and payments will appear here as you play.</p>}
             {turns.map(([turn, { rows, changes }]) => {
               const summary = highlights(changes)
@@ -254,13 +362,13 @@ export function ActivityLog({
                 <details
                   className="ph-summary ph-turn-log"
                   key={turn}
-                  open={turn === room.turn && turns.length <= 6}
+                  open={skip ? turns.length <= 3 : turn === room.turn && turns.length <= 6}
                 >
                   <summary>
                     {summary && <small className="ph-highlights">{summary}</small>}
                     {turn && seat ? <Piece seat={seat} /> : null}
                     {turn ? 'Turn ' + turn + (seat ? ' · ' + seat.name : '') : 'Opening round'}
-                    {turn === room.turn && !room.report && ' · Live'}
+                    {!skip && turn === room.turn && !room.report && ' · Live'}
                   </summary>
                   <Accounts room={room} rows={rows} />
                   <ActivityRows room={room} rows={rows} locate={reviewBoard && locate} />

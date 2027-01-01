@@ -20,6 +20,21 @@ export function previousTurn(rows: Activity[], turn: number, seat: string | null
   return rows.findLast((row) => row.beginsTurn && row.seatId === seat && row.turn < turn)?.turn
 }
 
+// A handoff can record the outgoing computer and incoming human at the
+// same revision. Only count the computer side, including opening purchases.
+export function skippedRows(
+  room: Pick<Snapshot, 'lastSkip' | 'activity' | 'skipping'> & {
+    seats: Pick<Snapshot['seats'][number], 'id' | 'bot'>[]
+  },
+) {
+  const range = room.lastSkip
+  if (!range || room.skipping) return []
+  const bots = new Set(room.seats.filter((s) => s.bot).map((s) => s.id))
+  return (room.activity ?? []).filter(
+    (row) => row.revision >= range.from && row.revision <= range.through && bots.has(row.seatId),
+  )
+}
+
 export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, seat: string, all: boolean) {
   const rows = room.activity ?? []
   const previous = previousTurn(rows, room.turn, seat)
