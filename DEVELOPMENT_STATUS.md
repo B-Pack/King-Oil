@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.7 · Computer turn recap
+
+Based on main f7448eb after PR #40. Root, web, server and example image tag target 0.9.7.
+
+- Added **Review skipped moves** on the handoff turn from any player tab on Classic and expanded boards. Inspect wells or plots in play order with previous and next controls, read the turn log, or review personal cash changes. Closing restores the current tab. Dismissing the shortcut is local. The range remains in **History → Last computer skip** while retained.
+- The server saves optional revision and turn bounds for the latest run. Only seated humans receive completed bounds. A mid-turn skip includes that computer’s earlier activity, and the next human’s incoming bill stays in full history. Older saves need no migration. No changes to game rules, balances, confirmation, timers or bot speed.
+- Local lint, strict TypeScript, 364 tests, web build, disc simulation, unchanged map audit and Compose validation passed. Three Chromium scenarios covered a Classic Bank view, 12-seat expanded play and 11 skipped opponents across reload, map navigation and a pending human pipeline receipt.
+- Check full Chromium and both native image jobs on the PR. Next, investigate a similar recap after reconnecting to a live multiplayer table. Physical phone testing remains useful. No deployment or manual release tag.
+
 ## v0.9.6 · Live catch-up
 
 Based on main 202f570 after PR #39. Root, frontend, server and example image tag target 0.9.6.

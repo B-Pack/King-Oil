@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.7 adds one-tap review after skipping computer turns on Classic and expanded boards. Next, evaluate the same catch-up flow for human turns missed during a disconnect and give returning players a clear way to check pending decisions.
+
 v0.9.6 adds [live catch-up](EXPANDED_BOARD.md#catching-up-during-play), optional following and larger shared-screen captions. Next, evaluate touch and remote controls on physical devices. Consider a one-tap move review after skipping computer turns that works from any tab and on the Classic board.
 
 v0.9.5 adds [Recent moves](EXPANDED_BOARD.md#recent-moves) to both expanded board views. Next, test map controls from a TV viewing distance and on physical phones during fast computer turns. Evaluate whether a compact unread count would help players spot new changes while inspecting an earlier move.
