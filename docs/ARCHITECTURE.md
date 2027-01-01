@@ -128,6 +128,12 @@ The web app decodes a small MP3 on the first browser gesture. The cue table maps
 
 The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
+## Reconnecting in v0.9.8
+
+The personal controller tracks the last connected, visible turn and revision under a local key scoped to room and seat. A hidden tab, socket disconnect or page reload starts a comparison at the next connected, visible snapshot. First visits establish a baseline. A quiet reconnect preserves the prior recap. A new gap with activity, payments or expired history replaces it. A rollback discards stale bounds. The controller removes its key on seeing a finished game. Shared devices and spectator screens are excluded.
+
+The browser saves numeric bounds and a dismissal flag only. It reconstructs the recap from projected activity and the seat’s private ledger, excluding the last seen revision and including the return revision. This captures both sides of a handoff while excluding later play. After the engine’s history limit (the greater of five turns or the table size), old board changes may disappear. Personal totals still use the full ledger. The summary never authorizes a command. It leaves the selected tab, pending confirmations and clocks alone. Auction, negotiation and planning controls take priority over the shortcut. The full range remains selectable in History.
+
 ## Computer skip recap in v0.9.7
 
 The server stores the first and last revisions of the latest skip and its start and stop turn numbers in the room snapshot. When a player skips mid-turn, the first revision reaches back to the acting computer’s first retained entry of that turn, bounded by any previous skip. This keeps an already revealed drill with its settlement. Repeated skip requests share the same range. The marker expires with the first retained turn of the run. Older saves work without a marker.

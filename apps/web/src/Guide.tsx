@@ -67,6 +67,11 @@ function chapters(room: Snapshot | null) {
             ]
           : []),
         'The spinner chooses the first buyer. Buy clockwise. Press Continue on your own device after each result. Computers confirm only their own results. Resume a disconnected seat in the same browser.',
+        ...(!room?.passPlay
+          ? [
+              'Back after a disconnect or a break? On the same browser, open While you were away or choose While away in History. Tap a well or plot to find it on the board. My cash shows payments during your absence, even if older moves have left the log. Timers keep running. Return to your turn to confirm any pending result.',
+            ]
+          : []),
         cash(plan.supply) +
           ' total. With ' +
           n +

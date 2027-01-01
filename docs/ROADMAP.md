@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.8 adds [a personal recap after reconnecting](ARCHITECTURE.md#reconnecting-in-v098). Next, evaluate a direct route from a pipeline payment in History or Bank to its source and destination on the board. Check long absences and timer visibility on physical devices.
+
 v0.9.7 adds one-tap review after skipping computer turns on Classic and expanded boards. Next, evaluate the same catch-up flow for human turns missed during a disconnect and give returning players a clear way to check pending decisions.
 
 v0.9.6 adds [live catch-up](EXPANDED_BOARD.md#catching-up-during-play), optional following and larger shared-screen captions. Next, evaluate touch and remote controls on physical devices. Consider a one-tap move review after skipping computer turns that works from any tab and on the Classic board.
