@@ -224,6 +224,7 @@ export function snapshot(
     timerPausedBy: game.timerPausedBy,
     salePending: game.salePending,
     skipping: game.skipping,
+    lastSkip: controller && !game.skipping ? game.lastSkip : undefined,
     activity: activity?.map((row) => ({
       ...row,
       payments: row.payments.filter(

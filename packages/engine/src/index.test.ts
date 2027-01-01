@@ -662,6 +662,33 @@ it('lets a host or seated human skip successive computer turns and stops for an 
   expect(f.game).toMatchObject({ active: 'd', idleDeadline: f.ctx.at + 300000 })
 })
 
+it('keeps the current reveal in a mid-turn skip, with stable bounds until it leaves retained history', () => {
+  const f = table()
+  f.game.seats[0].bot = 'medium'
+  f.setup()
+  f.game.deck = [{ kind: 'depletion', max: 1, rate: 500, purchase: false }]
+  f.turn({ type: 'draw' })
+  const first = f.game.activity!.find((row) => row.turn === 1)!
+  const cardRevision = f.game.revision
+  f.play('b', { type: 'skipBots' })
+  expect(f.game.lastSkip?.from).toBe(first.revision)
+  expect(f.game.lastSkip!.from).toBeLessThanOrEqual(cardRevision)
+  f.play(host, { type: 'skipBots' })
+  f.ack()
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  const bounds = f.game.lastSkip
+  expect(bounds).toEqual({ from: first.revision, through: f.game.revision, firstTurn: 1, stoppedTurn: 2 })
+  f.game.phase = 'end'
+  f.turn({ type: 'end' })
+  expect(f.game.lastSkip).toEqual(bounds)
+  for (let i = 0; i < 4; i++) {
+    f.game.phase = 'end'
+    f.turn({ type: 'end' })
+  }
+  expect(f.game.lastSkip).toBeUndefined()
+})
+
 it.each([2, 3])('stops skipping immediately at bankruptcy with %i seats', (n) => {
   const f = table(n)
   f.game.seats[0].bot = 'medium'
