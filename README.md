@@ -1,4 +1,6 @@
-# King Oil · v0.9.5 local review
+# King Oil · v0.9.6 local review
+
+On expanded boards, **Recent moves** keeps your place while other companies play. Tap the gold **2 new** button to read the first of two incoming moves, or **Latest** to catch up at once. The count also appears next to **Back to live** while you inspect a well or plot. For a hands-free view on a TV, turn on **Follow live**. Selecting a different move or plot stops following.
 
 Missed a few turns on an expanded board? Open **Recent moves** beside **Overview** in 2D or under **Find land** in 3D. Tap a highlighted plot to see what happened there. Use **On my land** to check for changes on your current holdings, including pipelines from other companies. Choose **View well** or **View plot** for a close-up. **Back to live** returns to the full board. The game keeps running while you look.
 

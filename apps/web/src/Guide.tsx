@@ -78,7 +78,8 @@ function chapters(room: Snapshot | null) {
         'Drag the board to orbit, right-drag to pan, pinch or scroll to zoom and double-tap to focus. Use the camera bar to look straight down or reset.',
         ...((room?.plotCount ?? plan.plotCount) !== 18
           ? ['On an expanded board, open Overview above the property map or under Find land in 3D. Filter by company, My land or Unowned. Tap a plot or use the arrows to compare sites and pipelines. View plot moves your camera only. Timers keep running.',
-             'Open Recent moves beside Overview to find changes since your last turn. On my land checks the plots you own now. Tap a changed plot to see its latest matching move, or use the arrows to step through moves. View well or View plot takes you there. Back to live shows the full board.']
+             'Open Recent moves beside Overview to find changes since your last turn. On my land checks the plots you own now. Tap a changed plot to see its latest matching move, or use the arrows to step through moves. View well or View plot takes you there. Back to live shows the full board.',
+             'Tap the gold new-move count to read incoming moves in order, or Latest to jump ahead. Follow live shows new matches automatically. Pick a plot or an older entry to stop following. Game timers keep running.']
           : []),
       ],
     },
