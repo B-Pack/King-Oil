@@ -231,6 +231,34 @@ it('prices each source independently, debits before draw, idles and reactivates 
   f.turn({ type: 'end' })
   expect(f.game.seats[1].cash).toBe(60000)
   expect(f.game.pipelineBills?.map((bill) => bill.amount)).toEqual([9000, 3000])
+  const payments = f.game.activity!.flatMap((row) => row.payments)
+  expect(payments.filter((p) => p.category === 'payment')).toEqual([
+    {
+      from: 'b',
+      to: 'a',
+      category: 'payment',
+      amount: 9000,
+      fromPlot: 1,
+      plot: 2,
+      count: 2,
+      rate: 3000,
+      wells: 3,
+    },
+    {
+      from: 'b',
+      to: 'a',
+      category: 'payment',
+      amount: 3000,
+      fromPlot: 6,
+      plot: 2,
+      count: 1,
+      rate: 1000,
+      wells: 3,
+    },
+  ])
+  expect(payments.filter((p) => p.category !== 'payment').some((p) => 'plot' in p || 'fromPlot' in p)).toBe(
+    false,
+  )
   expect(() => f.turn({ type: 'draw' })).toThrow()
   f.ack()
   expect(f.game.pipelineBills).toBeUndefined()

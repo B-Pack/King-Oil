@@ -74,6 +74,9 @@ export function recordActivity(
         to: p.counterparty!,
         amount: -p.amount,
         category: p.category,
+        ...(p.category === 'payment' && p.fromPlot && p.plot
+          ? { fromPlot: p.fromPlot, plot: p.plot, count: p.count, rate: p.rate, wells: p.wells }
+          : {}),
       }))
     if (!lines.length && !payments.length) return
     // Only settled, public actions may contribute map links. Never project

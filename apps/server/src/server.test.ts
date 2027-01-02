@@ -789,6 +789,11 @@ it('keeps bank shortfalls outside the ledger and unlocks the report only after t
   })
   const card = await move(a, { type: 'draw' })
   expect(card).toMatchObject({ bank: 0, hold: { kind: 'card' }, report: null })
+  expect(card.finance!.production.reduce((sum, r) => sum + r.amount, 0)).toBe(552000)
+  expect(card.finance!.production.every((r) => r.revision === card.revision && r.plot !== 2)).toBe(true)
+  expect((await sync(b)).finance!.production).toEqual([])
+  expect((await sync(tv)).finance).toBeUndefined()
+  expect(JSON.stringify(card)).not.toContain('productionBook')
   expect((await sync(tv)).seats[0].cash).toBeNull()
   expect((await b.command('early', card.revision, { type: 'continue' })).ok).toBe(false)
   const end = await move(a, { type: 'continue' })
@@ -796,6 +801,9 @@ it('keeps bank shortfalls outside the ledger and unlocks the report only after t
   const unpaid = end.strikes.length * 4000 - 552000
   expect(unpaid).toBeGreaterThan(0)
   expect(end.ledger[0]).toMatchObject({ amount: 552000, category: 'royalty', balance: 620000 })
+  expect(end.report!.awards).toContainEqual({ id: 'cash', seatIds: [a.seatId], value: 620000 })
+  expect(saved(code).report?.awards).toEqual(end.report?.awards)
+  expect((await sync(tv)).report!.awards).toEqual(end.report?.awards)
   const final = (await sync(tv)).report!.history.at(-1)!
   expect(final.players[0]).toMatchObject({ cash: 620000, unpaid })
   expect(final.bank + final.players.reduce((total, p) => total + p.cash, 0)).toBe(supply)
@@ -837,6 +845,7 @@ it('upgrades a practice save with a single plot and its old ledger in place', as
   const migrated = await enter({ type: 'resume', code, token: a.token })
   expect(migrated.room).toMatchObject({ phase: 'draw', active, revision, ledger: current.ledger })
   expect(migrated.room.seats[0].plots).toEqual([1])
+  expect(migrated.room.finance?.incomplete).toBe(true)
   expect((await move(migrated, { type: 'draw' })).card).not.toBeNull()
   expect(saved(code).deck).toHaveLength(32)
 })
@@ -1285,6 +1294,7 @@ it('isolates pass-and-play ledgers and private negotiations across handoffs, ret
   expect(locked.passPlay).toEqual({ seat: buyer.id, locked: true })
   expect(locked.offer).toBeNull()
   expect(locked.ledger).toEqual([])
+  expect(locked.finance).toBeUndefined()
   expect(locked.seats.every((p) => p.cash === null)).toBe(true)
   s.socket.disconnect()
   const resumed = await enter({ type: 'resume', code, token: s.token })
@@ -1387,6 +1397,10 @@ it('runs a 12-controller Frontier table through a private survey, restart, drill
   expect((await sync(tv)).surveys).toBeUndefined()
   const viewer = await client().emitWithAck('access', { type: 'watch', code: tv.room.watchCode! })
   expect(viewer.ok && viewer.snapshot?.surveys).toBeUndefined()
+  expect(viewer.ok && viewer.snapshot?.finance).toBeUndefined()
+  expect(
+    room.activity?.flatMap((row) => row.payments).find((p) => p.category === 'survey'),
+  ).not.toHaveProperty('plot')
   expect(JSON.stringify(viewer)).not.toMatch(secrets)
   const other = humans.find((h) => h !== driller)!
   expect((await sync(other)).surveys).toBeUndefined()
@@ -1421,6 +1435,7 @@ it('runs a 12-controller Frontier table through a private survey, restart, drill
   g.debt = { to: 'bank', amount: 100000, plot, category: 'drill' }
   patch(g)
   room = await move(again, { type: 'bankrupt' })
+  expect(room.auctionProduction).toBe(0)
   const bidder = () => humans.find((p) => p.seatId === room.auction!.bidder)!
   const winner = bidder()
   room = await move(winner, { type: 'maxBid', amount: 5500 })

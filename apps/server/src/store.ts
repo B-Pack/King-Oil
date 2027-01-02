@@ -9,6 +9,7 @@ import { dice, drillFor, regionalSettings, resizeRegions, type Settings } from '
 import { mapRevision } from '@king/config'
 import {
   apply,
+  financialAwards,
   setOfferMute,
   host,
   openRoom,
@@ -311,9 +312,6 @@ export class Store {
 
   private record(game: Game, entries: Posting[], actor: string, id: string, action: string, at: number) {
     this.db
-      .prepare('UPDATE rooms SET snapshot = ?, touched = ? WHERE code = ?')
-      .run(JSON.stringify(game), at, game.code)
-    this.db
       .prepare('INSERT INTO events VALUES (?,?,?,?,?,?,?)')
       .run(game.code, game.revision, game.turn, actor, id, action, at)
     const post = this.db.prepare(`INSERT INTO ledger
@@ -336,6 +334,10 @@ export class Store {
         e.wells ?? null,
         e.turn ?? null,
       )
+    if (game.report) game.report.awards = financialAwards(game, (seat) => this.ledger(game.code, seat))
+    this.db
+      .prepare('UPDATE rooms SET snapshot = ?, touched = ? WHERE code = ?')
+      .run(JSON.stringify(game), at, game.code)
     if (game.phase === 'finished') this.accounts.record(game, at)
   }
 

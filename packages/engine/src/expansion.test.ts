@@ -639,6 +639,10 @@ it('refreshes duplicate events and confines combined market effects to eligible 
   f.drawEvent('shortage')
   f.ack()
   expect(f.draw(royalty)[1].amount).toBe(1200 + 1450)
+  expect(f.game.productionBook?.rows).toMatchObject([
+    { plot: 2, amount: 1450, seatId: 'blue' },
+    { plot: 20, amount: 1200, seatId: 'blue' },
+  ])
 })
 
 it('chains shared events after Continue without restarting the clock or advancing play', () => {
@@ -839,6 +843,7 @@ it('refines each connected well once, even on overlapping hubs, and follows the 
   f.reload()
   f.game.plants!.push(2)
   expect(f.draw(royalty)[1].amount).toBe(6000)
+  expect(f.game.productionBook?.rows).toMatchObject([{ plot: 1, seatId: 'red', amount: 6000 }])
   f.ack()
   f.act({ type: 'offer', buyer: 'red', seller: 'blue', plot: 2, price: 500 })
   f.play('blue', { type: 'accept' })

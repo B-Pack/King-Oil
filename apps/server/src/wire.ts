@@ -3,7 +3,15 @@ import { oilOdds } from './drilling'
 import { viewer, type Session } from './store'
 import { z } from 'zod'
 import { fieldPlan, bidStep, setupSchema } from '@king/config'
-import { tableAdmin, canSkipTurn, computerContacts, host, type Game } from '@king/engine'
+import {
+  auctionProduction,
+  companyFinance,
+  tableAdmin,
+  canSkipTurn,
+  computerContacts,
+  host,
+  type Game,
+} from '@king/engine'
 import { companyMarks, personalities, playerColours, type LedgerRow, type Snapshot } from '@king/protocol'
 
 const code = z
@@ -268,6 +276,8 @@ export function snapshot(
           }
         : undefined,
     ledger,
+    finance: controller && phase !== 'lobby' ? companyFinance(game, actor) : undefined,
+    auctionProduction: auctionProduction(game),
     report: finished ? game.report : null,
     seats: game.seats.map(
       ({ id, name, company, mark, colour, ready, cash, plots, eliminated, unpaid, bot, personality }) => ({

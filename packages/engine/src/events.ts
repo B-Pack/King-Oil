@@ -1,4 +1,13 @@
-import { drawsAgain, eventRegistry, surveyFields, regionOf, regionalText, wells } from '@king/config'
+import {
+  refinedPlots,
+  refiningBonus,
+  drawsAgain,
+  eventRegistry,
+  surveyFields,
+  regionOf,
+  regionalText,
+  wells,
+} from '@king/config'
 import type { Card, Debt, Modifier } from '@king/protocol'
 import { bank, check, money, type Context, type Game, type Player } from './state'
 
@@ -6,19 +15,54 @@ const market = ['boom', 'crash', 'shortage']
 
 // Apply percentages by field so that regional and global events can coexist.
 // Combine changes additively and round only the final whole-dollar award.
-export function productionAward(game: Game, p: Player, rate: number, wellCount: number) {
-  const modifiers = game.modifiers?.filter((m) => market.includes(m.id))
-  if (!game.config?.market || !modifiers?.length) return wellCount * rate
-  let total = 0
+export function productionAward(game: Game, p: Player, rate: number) {
+  const modifiers = game.config?.market ? game.modifiers?.filter((m) => market.includes(m.id)) : []
+  const covered = refinedPlots(game)
+  const shares: { plot: number; weight: number }[] = []
+  let total = 0,
+    bonus = 0
   for (const plot of p.plots) {
+    const n = wells(game, plot)
+    if (!n) continue
     let percent = 100
-    for (const effect of modifiers) {
+    for (const effect of modifiers ?? []) {
       if (effect.region !== undefined && effect.region !== regionOf(plot)) continue
       percent += effect.id === 'crash' ? -effect.value : effect.value
     }
-    total += wells(game, plot) * rate * Math.max(0, percent)
+    const extra = covered.has(plot) ? n * refiningBonus : 0
+    const base = n * rate * Math.max(0, percent)
+    total += base
+    bonus += extra
+    shares.push({ plot, weight: base + 100 * extra })
   }
-  return Math.round(total / 100)
+  return { due: Math.round(total / 100) + bonus, bonus, shares }
+}
+
+// Use largest remainders to allocate the actual single royalty receipt, even
+// if the bank ran short. Tied fractional dollars go to lower plot numbers.
+export function recordProduction(
+  game: Game,
+  seatId: string,
+  paid: number,
+  shares: { plot: number; weight: number }[],
+) {
+  if (!paid) return
+  const total = shares.reduce((n, s) => n + s.weight, 0)
+  let remaining = paid
+  const split = shares
+    .map(({ plot, weight }) => {
+      const amount = Math.floor((paid * weight) / total)
+      remaining -= amount
+      return { plot, amount, remainder: (paid * weight) % total }
+    })
+    .sort((a, b) => b.remainder - a.remainder || a.plot - b.plot)
+  const prior = game.productionBook ?? { incomplete: true, rows: [] }
+  const rows = prior.rows.slice()
+  for (const [index, item] of split.entries()) {
+    const amount = item.amount + Number(index < remaining)
+    if (amount) rows.push({ seatId, turn: game.turn, revision: game.revision + 1, plot: item.plot, amount })
+  }
+  game.productionBook = { ...prior, rows }
 }
 
 export function drillingCost(game: Game, p: Player, cost: number) {

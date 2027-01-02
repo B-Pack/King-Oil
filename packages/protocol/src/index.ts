@@ -218,7 +218,18 @@ export interface Frame {
   // Credit the driller even after a sale, fire or retirement.
   drills?: Pick<Strike, 'seatId' | 'outcome'>[]
 }
+export interface FinancialAward {
+  id: 'oil' | 'cash' | 'pipeline' | 'roi' | 'dry' | 'fire' | 'comeback' | 'land'
+  seatIds: string[]
+  value: number
+}
+export interface CompanyFinance {
+  worth: { turn: number; value: number }[]
+  production: { turn: number; revision: number; plot: number; amount: number }[]
+  incomplete?: boolean
+}
 export interface Report {
+  awards?: FinancialAward[]
   timing?: { gameMs: number; turnMs: Record<string, number> }
   places?: Record<string, number>
   reason: 'bank' | 'solvent' | 'rounds' | 'minutes' | 'worth' | 'production'
@@ -240,7 +251,18 @@ export interface Activity {
   kind: string
   plot?: number
   siteId?: string
-  payments: { from: string; to: string; amount: number; category: Category }[]
+  payments: {
+    from: string
+    to: string
+    amount: number
+    category: Category
+    /** Settled pipeline bills only. Other postings can name private plots. */
+    fromPlot?: number
+    plot?: number
+    count?: number
+    rate?: number
+    wells?: number
+  }[]
 }
 export const signalKinds = [
   'Review this plot',
@@ -317,6 +339,10 @@ export interface Snapshot {
   tradeNotice?: { from: string; to: string }
   offer: Offer | null
   ledger: LedgerRow[]
+  /** Personal production receipts and turn-by-turn net worth. */
+  finance?: CompanyFinance
+  /** Production paid on the current auction lot across all owners. */
+  auctionProduction?: number
   report: Report | null
   paused: boolean
   publicCash: boolean

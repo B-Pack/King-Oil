@@ -16,6 +16,7 @@ import type {
   Action,
   Card,
   Colour,
+  CompanyFinance,
   Debt,
   Frame,
   GameConfig,
@@ -37,7 +38,16 @@ export function check(condition: unknown, message: string): asserts condition {
 export type Player = Omit<Seat, 'connected' | 'cash'> & { cash: number }
 export type Game = Omit<
   Snapshot,
-  'adminId' | 'canSkipTurn' | 'seats' | 'ledger' | 'surveys' | 'maxBid' | 'computerContacts' | 'offerInbox'
+  | 'adminId'
+  | 'canSkipTurn'
+  | 'seats'
+  | 'ledger'
+  | 'surveys'
+  | 'maxBid'
+  | 'computerContacts'
+  | 'offerInbox'
+  | 'finance'
+  | 'auctionProduction'
 > & {
   mutedOffers?: string[]
   negotiationPrices?: OfferReceipt['prices']
@@ -58,6 +68,11 @@ export type Game = Omit<
   privateSurveys?: Record<string, Survey[]>
   history: Frame[]
   netPipes: Record<string, number>
+  // These are attribution records, never additional money postings.
+  productionBook?: {
+    incomplete?: true
+    rows: (CompanyFinance['production'][number] & { seatId: string })[]
+  }
 }
 export type Move =
   | Action
@@ -208,6 +223,7 @@ export function configureLobby(game: Game, entries: Posting[], move: Extract<Mov
 // provisional lobby float. The opening adjustment has no player counterparty.
 // In play, bank and company postings are always paired.
 export function prepareTable(game: Game, entries: Posting[], random: Context['random']) {
+  game.productionBook = { rows: [] }
   const config = game.config
   if (!config) return shuffle(random)
   const plan = gamePlan(config, game.seats.length)

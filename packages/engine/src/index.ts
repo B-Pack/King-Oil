@@ -1,5 +1,6 @@
 import { computerContacts, recordNegotiation, startNegotiation } from './negotiation'
 export { computerContacts }
+export { auctionProduction, companyFinance, financialAwards } from './accounts'
 export { setOfferMute } from './negotiation'
 import { finance, insolvency } from './finance'
 import { handoff, takeSeat } from './handoff'
@@ -24,7 +25,6 @@ import {
   owner,
   pipePrice,
   refineryPrice,
-  refineryIncome,
   refineryReach,
   contractDiscount,
   plotOfSite,
@@ -36,7 +36,7 @@ import { personalities, playerColours, type Debt, type Hold, type Offer, type Pr
 import { recordActivity } from './activity'
 import { boardChange } from './replay'
 import { bidDuration, checkTarget, openTurn, updateClocks } from './circuit'
-import { drillingCost, productionAward, resolveEvent, survey } from './events'
+import { drillingCost, productionAward, recordProduction, resolveEvent, survey } from './events'
 import {
   bank,
   changeOwner,
@@ -218,10 +218,11 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
   // Histories, activity rows, setup, cards and pipes are immutable. Copy
   // strike records only for actions that may permanently cap a well.
   const forfeiting = move.type === 'timeout' || move.type === 'skipTurn'
-  const { history, activity, config, deck, strikes, pipes, ...mutable } = input
+  const { history, activity, config, deck, strikes, pipes, productionBook, ...mutable } = input
   const game: Game = {
     ...structuredClone(mutable),
     history: history.slice(),
+    productionBook,
     activity,
     config,
     deck,
@@ -1006,22 +1007,22 @@ export function apply(input: Game, actor: string, move: Move, ctx: Context) {
               if (eligible.size) wait('card', message, { freeSurvey: true })
               else wait('card', 'Geological discovery. No eligible plot. Draw again after Continue.')
             } else wait('card', message)
+          } else if (card.kind === 'depletion') {
+            wait('card', award(p, card.rate, card.kind, ' for depletion.'))
           } else {
-            const due = card.kind === 'depletion' ? card.rate : productionAward(game, p, card.rate, n)
-            const detail =
-              card.kind === 'depletion'
-                ? ' for depletion.'
-                : ' on ' + n + ' producing ' + (n === 1 ? 'well.' : 'wells.')
-            const bonus = card.kind === 'royalty' ? refineryIncome(game, p.plots) : 0
+            const { due, bonus, shares } = productionAward(game, p, card.rate)
+            const detail = ' on ' + n + ' producing ' + (n === 1 ? 'well.' : 'wells.')
+            const before = p.cash
             wait(
               'card',
               award(
                 p,
-                due + bonus,
+                due,
                 card.kind,
                 detail + (bonus ? ' Includes ' + money(bonus) + ' in refining bonuses.' : ''),
               ),
             )
+            if (!ctx.headless) recordProduction(game, p.id, p.cash - before, shares)
           }
           break
         }

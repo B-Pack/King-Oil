@@ -46,3 +46,4 @@ export const drillingOdds = { easy: 57.7, medium: 51.7, hard: 45.5 } as const
 export * from './options'
 export * from './board'
 export * from './regional'
+export * from './propertyFlows'
