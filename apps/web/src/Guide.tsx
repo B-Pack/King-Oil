@@ -161,12 +161,17 @@ function chapters(room: Snapshot | null) {
           '. For one, two or three parallel lines, collect ' +
           pipeRates.slice(1).map(cash).join(', ') +
           ' respectively per well on the destination. Count each originating property separately.',
+        'In Pipelines, choose From and To, then Preview in 3D. Compare the cost and extra payment, including any change to a negotiated rate. Other companies may already collect on the same plot. Planning is private and works between turns. Previewing a route never buys it.',
+        'Money travels from the destination plot back to the owner of the line. In Bank, expand a pipeline payment and choose Trace payment. In History, choose Turn log or My cash. The map shows the recorded payment on today’s board, even if ownership or production has changed.',
         'At the start of a turn, one statement lists all pipeline payments from the destination owner to the source owners. Bills settle in order until one exceeds available cash. Review the remaining bills before selling land. Common ownership makes the line idle and worth $0 in payments. It reactivates if ownership separates. A retained idle line still scores.',
       ],
     },
     {
       title: 'Sales and bankruptcy',
       text: [
+        'In Bank, switch between cash and net worth. Profit includes settled income and costs, excluding starting funds, gifts, loan principal and bankruptcy transfers. Return on investment (ROI) is profit divided by expenses. Open one of your plots in Properties for its payment history. Company costs such as surveys are separate.',
+        'Contextual hints warn when reserves are low. They compare cash with current pipeline obligations, bank interest and a possible dry hole. A forecast does not reserve money. Actual bills still require attention even with hints off.',
+        'Open Lot finances during bidding to review production paid to all past owners and your cash after the bid and one set of pipeline charges. The estimate ignores future receipts. The auction clock keeps running.',
         'During a bankruptcy auction, green figures show your total pipeline receipts and bills if you win, along with each change in income or cost. A higher bill means more money owed. During your turn, send a private offer to buy or sell a property. Include the wells, caps and pipelines. Use $500 increments. The other party can counter, accept or decline.',
         'If a bill exceeds your cash, sell land to raise funds. You still owe the bill. If you cannot pay, declare bankruptcy. Creditors receive nothing for the unpaid bill.',
         ...(c.finance
@@ -217,6 +222,7 @@ function chapters(room: Snapshot | null) {
     {
       title: 'Computer players',
       text: [
+        'Company awards recognize production, cash, pipeline income, individual plot ROI, dry holes, fire losses, cash recovery and land acquisitions. Only the selected victory condition determines the winner.',
         'Easy chooses properties and sites at random and bids cautiously. Medium prefers larger plots and productive neighbours. Hard plans for bills, future royalties and rival pipelines.',
         'Personality also matters. Conservative companies keep more cash and look for a quick return. Aggressive companies bid higher and take longer bets. Strategic companies favour connected properties and weigh the extra income from parallel lines.',
         ...(c.refineries

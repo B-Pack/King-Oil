@@ -2,6 +2,8 @@ import {
   boardFor,
   routes,
   refineryReach,
+  refineryIncome,
+  owner,
   refinedPlots,
   refineryPrice,
   refiningBonus,
@@ -38,7 +40,8 @@ export function refineryForecast(room: Snapshot, id: string, hub: number) {
 // Recomputing routes also retires any discount tied to the previous line count.
 export function lineForecast(room: Snapshot, company: string, from: number, to: number, extra: number) {
   const before = routes(room)
-  const after = routes({ ...room, pipes: [...room.pipes, { id: 'preview', from, to }] })
+  const expanded = { ...room, pipes: [...room.pipes, { id: 'preview', from, to }] }
+  const after = routes(expanded)
   const old = before.find((r) => r.from === from && r.to === to)
   const line = after.find((r) => r.from === from && r.to === to)
   if (!line) return null
@@ -50,5 +53,14 @@ export function lineForecast(room: Snapshot, company: string, from: number, to: 
   const projected = gain + added * (line.rate - (old?.rate ?? 0))
   const income = after.reduce((sum, r) => sum + (r.source === company ? r.amount : 0), 0)
   const bills = after.reduce((sum, r) => sum + (r.target === company ? r.amount : 0), 0)
-  return { old, unused, projected, income, bills, added }
+  const competition = before.filter((r) => r.to === to && r.source !== company && !r.idle)
+  const coverage = refinedPlots(expanded)
+  const refinery = room.config?.refineries
+    ? [from, to].map((plot) => {
+        const served = coverage.has(plot)
+        const delta = refineryIncome(expanded, [plot]) - refineryIncome(room, [plot])
+        return { plot, served, delta, name: owner(room, plot)?.name }
+      })
+    : []
+  return { old, unused, projected, income, bills, added, competition, refinery }
 }

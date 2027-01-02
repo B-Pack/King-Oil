@@ -577,7 +577,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       'Bid or pass before time runs out.',
       room.pipes.length
         ? 'Compare today’s receipts and bills with the green amounts if you win. Passing lasts for this lot.'
-        : 'Review your cash and the plot’s wells. Passing lasts for this lot.',
+        : 'Open Lot finances for past production and cash after bidding. Passing lasts for this lot.',
       'bid',
       true,
     )
@@ -603,7 +603,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
         5,
         'Pipeline bill',
         'Review the settled routes, then continue to your draw.',
-        'Each route keeps its own rate and ledger entry.',
+        'Open a pipeline payment in Bank or History to trace its route and check the rate.',
         'continue',
       )
     if (h.kind === 'card' && room.card?.event) {
@@ -764,7 +764,7 @@ export function hintFor(room: Snapshot, id: string, target: Preview): Hint | und
       5,
       'Pipeline available',
       'You can build a line for ' + money(pipePrice) + '.',
-      'Check the destination wells and projected payments under Pipelines.',
+      'In Pipelines, preview the connection in 3D and check payments before buying.',
       'pipe',
     )
 }

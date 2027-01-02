@@ -18,7 +18,7 @@ import './help.css'
 
 export type HelpPage = 'quick' | 'reference' | 'assistance' | 'tips' | 'book' | number
 const openHelp = (detail: HelpPage) => window.dispatchEvent(new CustomEvent('king-guide', { detail }))
-function usePrefs(room: Snapshot | null) {
+export function usePrefs(room: Snapshot | null) {
   const seat = useSession((s) => s.seatId)
   const key = room ? helpScope(room, seat) : 'king-oil:help:v1'
   const [, tick] = useState(0)

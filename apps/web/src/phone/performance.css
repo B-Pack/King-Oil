@@ -1,0 +1,119 @@
+.ph-chart-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #eee3c0;
+  border-radius: 7px;
+  margin-bottom: 12px;
+}
+.ph-chart-choice button[aria-pressed='true'] {
+  color: var(--ph-paper);
+  background: var(--ph-green);
+  border-radius: 7px;
+}
+.ph-performance {
+  text-align: left;
+  margin-top: 10px;
+}
+.ph-performance .ph-result-band {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 7px;
+  background: var(--ph-green);
+  color: var(--ph-paper);
+  padding: 10px 0;
+  margin-bottom: 5px;
+  text-align: center;
+  font: 600 15px/1.15 var(--ph-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ph-result-band span + span {
+  border-left: 1px solid #faf3dc66;
+}
+.ph-result-band b {
+  display: block;
+  color: #ffe2a7;
+  font:
+    700 clamp(19px, 5.2cqw, 24px)/1.25 'DM Sans',
+    sans-serif;
+  letter-spacing: normal;
+}
+.ph-figure-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ph-rule);
+}
+.ph-performance p {
+  margin: 8px 0;
+}
+.ph-performance summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 11px 0;
+}
+.ph-bank .ph-performance summary {
+  line-height: 1.35;
+  text-align: center;
+}
+.ph-property-performance {
+  border-block: 2px solid var(--ph-green);
+}
+.ph-property-performance summary span {
+  display: inline-block;
+  margin-left: 5px;
+}
+.ph-property-performance summary {
+  font-size: 0.94em;
+}
+.ph-property-performance .ph-trend {
+  margin: 12px 0 6px;
+}
+.ph-financial-risk {
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  font-size: 14px;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8e5b0;
+  color: #5e3a09;
+  border-left: 5px solid #a96b18;
+}
+.ph-financial-risk svg {
+  flex: none;
+}
+.ph-financial-risk:is([data-level='short'], [data-level='debt'], [data-level='fine']) {
+  background: #ffe0ce;
+  color: #782311;
+  border-color: #a33221;
+}
+.ph-financial-risk button {
+  margin: -7px -10px -7px auto;
+}
+
+.ph-scroll:has(> .ph-financial-risk + .ph-section:not(.ph-details)) {
+  display: flex;
+  flex-direction: column;
+}
+.ph-scroll > .ph-financial-risk + .ph-section:not(.ph-details) {
+  min-height: min-content;
+  flex: auto;
+  height: auto;
+}
+.ph-scroll > .ph-financial-risk {
+  flex: none;
+}
+@container (max-width: 350px) {
+  .ph-result-band b,
+  .ph-bank .ph-values b {
+    font-size: 17px;
+  }
+  .ph-figure-row {
+    font-size: 14px;
+  }
+}

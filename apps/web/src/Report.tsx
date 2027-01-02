@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { ChevronLeft, ChevronRight, Table2, ChartNoAxesCombined, Play } from 'lucide-react'
+import {
+  Droplet,
+  Banknote,
+  Network,
+  Wind,
+  Flame,
+  TrendingUp,
+  MapPinned,
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  Table2,
+  ChartNoAxesCombined,
+  Play,
+} from 'lucide-react'
 import { ordinal, colours, wellValue, pipePrice } from '@king/config'
-import type { Frame, Seat, Snapshot, Standing } from '@king/protocol'
+import type { FinancialAward, Frame, Seat, Snapshot, Standing } from '@king/protocol'
 import { GameReplay } from './GameReplay'
 import { marks as symbol, reasonLabels } from './PlayerKey'
 import { usePlayTogether } from './useV5'
@@ -310,6 +324,51 @@ function ChartDetail({
   )
 }
 
+const honors = {
+  oil: [Droplet, 'Oil Baron', 'Producing wells at close'],
+  cash: [Banknote, 'Cash King', 'Cash at close'],
+  pipeline: [Network, 'Pipeline Tycoon', 'Pipeline payments received'],
+  roi: [ChartNoAxesCombined, 'Smart Investor', 'Best individual plot return'],
+  dry: [Wind, 'Dust Collector', 'Dry holes drilled'],
+  fire: [Flame, 'Unlucky Operator', 'Wells lost to fire'],
+  comeback: [TrendingUp, 'Comeback King', 'Cash recovered from lowest balance'],
+  land: [MapPinned, 'Land Mogul', 'Plots acquired'],
+} as const
+
+function Awards({ awards, names }: { awards: FinancialAward[]; names: (ids: string[]) => string }) {
+  return (
+    <div className="ko-awards" data-testid="awards">
+      <h4>
+        <Award size={24} /> Company awards
+      </h4>
+      <p>Ties share the honour. Awards do not affect the standings.</p>
+      <div>
+        {awards.map(({ id, value, seatIds }) => {
+          const [Icon, title, reason] = honors[id]
+          const metric =
+            id === 'roi'
+              ? value.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%'
+              : id === 'pipeline' || id === 'cash' || id === 'comeback'
+                ? cash(value)
+                : value
+          return (
+            <article key={id}>
+              <div className="award-name">
+                <Icon size={19} aria-hidden="true" />
+                {title}
+              </div>
+              <strong>{names(seatIds)}</strong>
+              <small>
+                {reason} · <b>{metric}</b>
+              </small>
+            </article>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function Report({ room }: { room: Snapshot }) {
   const together = usePlayTogether()
   const { busy, connected, error } = useSession()
@@ -428,6 +487,7 @@ export function Report({ room }: { room: Snapshot }) {
             </article>
           ))}
       </div>
+      {!!report.awards?.length && <Awards awards={report.awards} names={names} />}
       <div className="selectors">
         {room.seats.map((s, i) => (
           <button

@@ -312,3 +312,52 @@
     text-align: center;
   }
 }
+
+.ko-awards {
+  margin: 24px 0;
+}
+.ko-awards h4 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: var(--green);
+  font:
+    700 25px 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.ko-awards p {
+  margin: 4px 0 12px;
+}
+.ko-awards > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 9px;
+}
+.ko-awards article {
+  display: grid;
+  align-content: start;
+  padding: 13px;
+  gap: 6px;
+  border-radius: 7px;
+  border-top: 4px solid #dda742;
+  background: #123d31;
+  color: #fff8e3;
+}
+.ko-awards .award-name {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font:
+    700 19px 'Barlow Condensed',
+    sans-serif;
+  color: #ffda86;
+}
+.ko-awards article strong {
+  font-size: 17px;
+}
+.ko-awards article small {
+  font-size: 13px;
+  line-height: 1.4;
+}

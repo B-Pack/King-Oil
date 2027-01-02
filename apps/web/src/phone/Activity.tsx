@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { PaymentLink } from './RouteReview'
 import { changedPlots, highlights, locations, recap, previousTurn } from './recap'
 import type { AwaySummary } from './recovery'
 import { recentMoves, moveTitle } from '../board/moves'
@@ -71,6 +72,9 @@ function ActivityRows({
           {entry.payments.map((p, i) => (
             <small key={i}>
               {name(p.from)} <ArrowRight size={14} aria-label="paid" /> {name(p.to)} · {money(p.amount)}
+              {locate && p.fromPlot && (
+                <PaymentLink bill={{ ...p, turn: entry.turn, plot: p.plot ?? null }} />
+              )}
             </small>
           ))}
         </li>
@@ -106,7 +110,7 @@ function CashRows({ room, items }: { room: Snapshot; items: ReturnType<typeof re
   if (!items.length) return <p>No payments involving you in these turns.</p>
   return (
     <ol className="ph-personal-payments" data-testid="personal-payments">
-      {items.map(({ turn, category, other, amount }, i) => (
+      {items.map(({ turn, category, other, amount, route }, i) => (
         <li key={i}>
           <div>
             <b>{labels[category]}</b>
@@ -116,6 +120,7 @@ function CashRows({ room, items }: { room: Snapshot; items: ReturnType<typeof re
             </small>
           </div>
           <b className={amount < 0 ? 'ph-loss' : 'ph-gain'}>{signed(amount)}</b>
+          {route && <PaymentLink bill={{ ...route, turn, category, amount }} />}
         </li>
       ))}
     </ol>
@@ -180,7 +185,7 @@ export function ActivityLog({
     reviewBoard?.({ plots, target })
   }
   useEffect(() => {
-    if (review && review.plots.join() !== plots.join()) locate(review.target)
+    if (review && !review.route && review.plots.join() !== plots.join()) locate(review.target)
   }, [review, plots.join()])
   return (
     <section ref={scroll} className="ph-scroll ph-log" aria-label="Turn history" data-testid="activity-log">
@@ -231,7 +236,8 @@ export function ActivityLog({
             </button>
           </div>
         ) : (
-          review && (
+          review &&
+          !review.route && (
             <div className="ph-map-key" role="status">
               {review.target
                 ? 'Viewing plot ' + review.target.plot

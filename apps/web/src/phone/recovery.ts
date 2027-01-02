@@ -57,12 +57,15 @@ export function progressAt(room: Feed, prior: Progress | undefined, returning: b
 export function awaySummary(room: Feed, gap: Window) {
   const changed = inWindow(gap)
   const rows = (room.activity ?? []).filter(changed)
-  const transfers = room.ledger.filter(changed).map(({ turn, category, counterparty, amount }) => ({
-    turn,
-    category,
-    other: counterparty ?? 'bank',
-    amount,
-  }))
+  const transfers = room.ledger
+    .filter(changed)
+    .map(({ turn, category, counterparty, amount, plot, fromPlot, count, rate, wells }) => ({
+      ...(fromPlot && { route: { plot, fromPlot, count, rate, wells } }),
+      turn,
+      category,
+      other: counterparty ?? 'bank',
+      amount,
+    }))
   let received = 0,
     paid = 0
   for (const { amount } of transfers) {

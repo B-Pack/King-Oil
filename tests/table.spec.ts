@@ -887,7 +887,12 @@ test('signing in during play keeps a finished game in history and removes the re
     await expect(p.getByRole('dialog', { name: 'Game report' })).toBeVisible()
     await expect(p.locator('.score-grid')).toContainText('1st')
     await expect(p.locator('.score-grid')).toContainText('2nd')
+    await expect(id('awards')).toContainText('Cash King')
     await capture(p, 'm4-standings')
+    if(process.env.CAPTURE_DIR) {
+      await id('awards').scrollIntoViewIfNeeded()
+      await capture(p,'awards')
+    }
     await expect.poll(() => p.evaluate(() => localStorage.getItem('king-oil:seat'))).toBeNull()
     await id('report-lobby').tap()
     await expect(id('play-solo')).toBeVisible()

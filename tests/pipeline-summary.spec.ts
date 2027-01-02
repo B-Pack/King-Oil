@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from '@playwright/test'
+import { frame } from '../packages/engine/src/state'
 import { Store } from '../apps/server/src/store'
 import { createGameServer } from '../apps/server/src/server'
 import { presetConfig, sites } from '../packages/config/src/index'
@@ -26,6 +27,13 @@ for (const auction of [false, true]) {
       const game = store.read(code)
       store.close()
       game.turn = 4
+      game.productionBook = {
+        rows: auction
+          ? [{ turn: 2, revision: game.revision, seatId: seats[1].actor, plot: 2, amount: 12000 }]
+          : [],
+      }
+      game.deck = [{ kind: 'royalty', rate: 3000, purchase: false, max: 1 }]
+      game.cursor = 0
       game.plotCount = 18
       game.phase = 'end'
       game.active = seats[0].actor
@@ -39,7 +47,7 @@ for (const auction of [false, true]) {
       ])
         game.pipes.push({ from, to, id: String(game.pipes.length) })
       for (const [plot, n, seat] of [
-        [1, 4, 0],
+        [1, 5, 0],
         [2, 4, 1],
         [3, 4, 2],
         [6, 5, 2],
@@ -71,6 +79,7 @@ for (const auction of [false, true]) {
           pausedAt: null,
         }
       }
+      game.history.push(frame(game, 'Opening position'))
       const db = new DatabaseSync(path)
       db.prepare('UPDATE rooms SET snapshot=? WHERE code=?').run(JSON.stringify(game), code)
       db.close()
@@ -80,19 +89,23 @@ for (const auction of [false, true]) {
       const addr = server.http.address()
       if (!addr || typeof addr === 'string') throw Error('Missing port')
       const pages = await Promise.all(
-        seats
-          .slice(0, auction ? 1 : 2)
-          .map(() =>
-            browser.newPage({
-              viewport: { width: 390, height: 844 },
-              isMobile: true,
-              hasTouch: true,
-              reducedMotion: 'reduce',
-            }),
-          ),
+        seats.slice(0, auction ? 1 : 2).map(() =>
+          browser.newPage({
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+            reducedMotion: 'reduce',
+          }),
+        ),
       )
       const [ada, max] = pages
       const phone = auction ? ada : max
+      async function capture(name: string, page = phone) {
+        if (!process.env.CAPTURE_DIR) return
+        mkdirSync(process.env.CAPTURE_DIR, { recursive: true })
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: process.env.CAPTURE_DIR + '/' + name + '.png', timeout: 45000 })
+      }
       try {
         for (const [i, p] of pages.entries()) {
           await p.addInitScript((session) => localStorage.setItem('king-oil:seat', JSON.stringify(session)), {
@@ -127,11 +140,68 @@ for (const auction of [false, true]) {
           })
         }
         if (auction) {
+          const lot = ada.getByTestId('lot-analysis')
+          await lot.locator('summary').tap()
+          await expect(lot).toContainText('$12,000 in royalties')
+          await expect(lot).toContainText('$75,500')
+          await expect(lot).toContainText('Idle while you own both')
+          await lot.scrollIntoViewIfNeeded()
+          await capture('lot')
           await ada.getByTestId('bid').tap()
           await expect(ada.getByTestId('bid')).toBeDisabled()
         } else {
           await max.getByTestId('continue').tap()
           await expect(max.getByTestId('draw')).toBeEnabled()
+          // Ada can plan and inspect current competition while Max plays.
+          await ada.getByTestId('phone-pipelines').tap()
+          await ada.getByTestId('pipe-to').selectOption('2')
+          await expect(ada.getByTestId('pipe')).toBeDisabled()
+          await expect(ada.getByTestId('line-network')).toContainText('Sam')
+          await ada.getByTestId('plan-route').tap()
+          await expect(ada.getByTestId('route-summary')).toContainText('Planned line')
+          await expect(ada.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+          if (process.env.CAPTURE_DIR) await ada.waitForTimeout(1400)
+          await capture('planner', ada)
+          await ada.getByRole('button', { name: 'Close route review' }).tap()
+          await max.getByTestId('phone-bank').tap()
+          await max.getByRole('button', { name: 'Net worth', exact: true }).tap()
+          await expect(max.getByTestId('company-performance')).toContainText('−$8,000')
+          await expect(max.getByRole('img', { name: /Net worth history/ })).toBeVisible()
+          await max.getByTestId('bank-category').selectOption('payment')
+          const entry = max.locator('[data-testid^=entry-]').filter({ hasText: 'Ada' }).first()
+          await entry.locator('button').first().tap()
+          await max.setViewportSize({ width: 1360, height: 880 })
+          await entry.getByTestId('trace-payment').tap()
+          const trace = max.getByTestId('route-summary')
+          await expect(trace).toContainText('Plot 2 paid plot 1')
+          await expect(trace).toContainText('4 wells × $1,000 = $4,000')
+          await expect(max.locator('.viewport canvas')).toBeVisible({ timeout: 45000 })
+          if (process.env.CAPTURE_DIR) await max.waitForTimeout(1800)
+          await capture('payment-trace')
+          await max.getByRole('button', { name: 'Close route review' }).tap()
+          await expect(max.getByTestId('bank-category')).toHaveValue('payment')
+          await max.setViewportSize({ width: 390, height: 844 })
+          await max.getByTestId('turn-history').tap()
+          await expect(max.getByTestId('activity-log').getByTestId('trace-payment')).toHaveCount(2)
+          await max.getByTestId('activity-log').getByRole('button', { name: 'My cash' }).tap()
+          await expect(max.getByTestId('personal-payments').getByTestId('trace-payment')).toHaveCount(2)
+          await max.getByTestId('personal-payments').getByTestId('trace-payment').first().tap()
+          await expect(trace).toContainText('$4,000')
+          await max.getByTestId('close-history').tap()
+          await max.getByTestId('return-action').tap()
+          await max.getByTestId('draw').tap()
+          await max.getByTestId('continue').tap()
+          await max.getByTestId('phone-properties').tap()
+          await max.getByTestId('inspect-plot-2').tap()
+          const property = max.getByTestId('property-performance')
+          await property.locator('summary').tap()
+          await expect(property).toContainText('+$12,000')
+          await expect(property).toContainText('−$8,000')
+          await property.scrollIntoViewIfNeeded()
+          await capture('property')
+          await max.getByTestId('phone-bank').tap()
+          await expect(max.getByTestId('company-performance')).toContainText('50%')
+          await capture('account')
         }
       } finally {
         await Promise.all(pages.map((p) => p.close()))

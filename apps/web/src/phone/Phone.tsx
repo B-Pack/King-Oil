@@ -32,6 +32,8 @@ import { skippedRows, changeLocations } from './recap'
 import { useRecovery } from './recovery'
 import { Header, IdleTimer } from './Header'
 import { Bank } from './Bank'
+import { RiskNotice } from './Performance'
+import { Reserve, RouteMap, RouteSummary } from './RouteReview'
 import { Pipelines } from './Pipelines'
 import { Auction, Debt, Offer, Properties, Trade } from './Exchange'
 import { CardTurn, Fine, Fire, Intermission, Reveal, Selector } from './Turn'
@@ -188,7 +190,11 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
         <Header
           {...props}
           {...{ active, me, canPause, act, busy, reviewing }}
-          review={() => (reviewing ? closeHistory() : setHistory('recent'))}
+          review={() => {
+            if (reviewing) return closeHistory()
+            props.reviewBoard?.()
+            setHistory('recent')
+          }}
         />
         {!live && (
           <div className="ph-notice" role="alert">
@@ -480,44 +486,48 @@ function Game(props: GameProps) {
           </button>
         </div>
       )}
-      <PrivatePlans.Provider value={[queue, setQueue]}>
-        <div className="ph-content" data-browsing={!following}>
-          <main
-            className="ph-scroll"
-            key={browsing ? 'browse/' + tab : step}
-            aria-label={tab}
-            inert={!!reveal || reviewing}
-          >
-            {(following || (!reviewing && tab === 'Company')) && (
-              <PlannedAction {...props} follow={follow} choosePlot={choosePlot} />
+      {props.review?.route && <RouteSummary route={props.review.route} close={() => props.reviewBoard?.()} />}
+      <RouteMap.Provider value={props.reviewBoard}>
+        <PrivatePlans.Provider value={[queue, setQueue]}>
+          <div className="ph-content" data-browsing={!following}>
+            <main
+              className="ph-scroll"
+              key={browsing ? 'browse/' + tab : step}
+              aria-label={tab}
+              inert={!!reveal || reviewing}
+            >
+              {tab !== 'Bank' && !reviewing && !reveal && <RiskNotice room={room} me={me} />}
+              {(following || (!reviewing && tab === 'Company')) && (
+                <PlannedAction {...props} follow={follow} choosePlot={choosePlot} />
+              )}
+              <Page
+                {...props}
+                disabled={disabled || reviewing || !!room.planUntil}
+                act={act}
+                navigate={navigate}
+                plannedPlot={planned?.step === step ? planned.plot : undefined}
+                tab={tab}
+                follow={!browsing}
+              />
+            </main>
+            {reviewing && (
+              <ActivityLog
+                initial={props.history}
+                away={away}
+                dismissAway={dismiss}
+                skipped={skipped}
+                review={props.review}
+                reviewBoard={props.reviewBoard}
+                key={me.id}
+                room={room}
+                me={me}
+                close={close}
+              />
             )}
-            <Page
-              {...props}
-              disabled={disabled || reviewing || !!room.planUntil}
-              act={act}
-              navigate={navigate}
-              plannedPlot={planned?.step === step ? planned.plot : undefined}
-              tab={tab}
-              follow={!browsing}
-            />
-          </main>
-          {reviewing && (
-            <ActivityLog
-              initial={props.history}
-              away={away}
-              dismissAway={dismiss}
-              skipped={skipped}
-              review={props.review}
-              reviewBoard={props.reviewBoard}
-              key={me.id}
-              room={room}
-              me={me}
-              close={close}
-            />
-          )}
-          {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
-        </div>
-      </PrivatePlans.Provider>
+            {reveal && <Reveal key={reveal.at} {...props} strike={reveal} />}
+          </div>
+        </PrivatePlans.Provider>
+      </RouteMap.Provider>
       <nav className="ph-nav" aria-label="Game">
         {tabs.map(([name, Icon]) => (
           <button
@@ -711,7 +721,7 @@ function Company(props: Table) {
         label={room.passPlay ? 'Pass & play' : room.solo ? 'Solo game' : 'Room ' + room.code}
         title={me.company || 'Companies'}
       >
-        <p>Bank reserves · {money(room.bank)}</p>
+        <Reserve amount={room.bank} reduced={props.reduced} />
       </Intro>
       {final && (
         <>

@@ -122,3 +122,22 @@ it('counts newly served wells once and separates refinery payback from rival inc
   r.plants = [2]
   expect(refineryForecast(r, 'a', 1)).toMatchObject({ bonus: 2500, draws: 6, others: [] })
 })
+
+it('previews new coverage, existing competitors and parallel lines without changing the field', () => {
+  const r = room()
+  r.config = { ...config, refineries: true }
+  r.seats.push({ ...r.seats[1], id: 'c', plots: [3] })
+  r.pipes = [{ id: 'competing', from: 3, to: 2 }]
+  r.plants = [1]
+  r.strikes = [{ siteId: '2-01', seatId: 'b', outcome: 'shallow', at: 1, cost: 2000 }]
+  const before = structuredClone(r)
+  const preview = lineForecast(r, 'a', 1, 2, 0)!
+  expect(preview.competition).toMatchObject([{ source: 'c', amount: 1000 }])
+  expect(preview.refinery).toMatchObject([
+    { plot: 1, served: true, delta: 0 },
+    { plot: 2, served: true, delta: 500 },
+  ])
+  expect(r).toEqual(before)
+  r.pipes.push({ id: 'existing', from: 1, to: 2 })
+  expect(lineForecast(r, 'a', 1, 2, 0)!.refinery.every((row) => row.delta === 0)).toBe(true)
+})

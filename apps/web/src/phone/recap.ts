@@ -35,12 +35,39 @@ export function skippedRows(
   )
 }
 
-export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, seat: string, all: boolean) {
+// Before v0.9.9 a public payment omitted its plot numbers. Recover an
+// unambiguous personal invoice without guessing from today's ownership.
+function withRoutes(row: Activity, seat: string, ledger?: Snapshot['ledger']) {
+  if (!ledger || !row.payments.some((p) => p.category === 'payment' && !p.fromPlot)) return row
+  const payments = row.payments.map((payment) => {
+    const { from, to, amount, category } = payment
+    if (category !== 'payment' || payment.fromPlot || (from !== seat && to !== seat)) return payment
+    const matches = ledger.filter(
+      (e) =>
+        e.revision === row.revision &&
+        e.turn === row.turn &&
+        e.category === category &&
+        e.amount === (from === seat ? -amount : amount) &&
+        e.counterparty === (from === seat ? to : from),
+    )
+    if (matches.length !== 1) return payment
+    const { plot, fromPlot, count, rate, wells } = matches[0]
+    return fromPlot && plot ? { ...payment, plot, fromPlot, count, rate, wells } : payment
+  })
+  return { ...row, payments }
+}
+
+export function recap(
+  room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'> & Partial<Pick<Snapshot, 'ledger'>>,
+  seat: string,
+  all: boolean,
+) {
   const rows = room.activity ?? []
   const previous = previousTurn(rows, room.turn, seat)
   const turns = new Map<number, { rows: Activity[]; changes: ReturnType<typeof counts> }>()
   const transfers: {
     turn: number
+    route?: Pick<Snapshot['ledger'][number], 'plot' | 'fromPlot' | 'count' | 'rate' | 'wells'>
     other: string
     amount: number
     category: Activity['payments'][number]['category']
@@ -48,7 +75,8 @@ export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, sea
   let received = 0,
     paid = 0
   const total = counts()
-  for (const row of rows) {
+  for (const entry of rows) {
+    const row = withRoutes(entry, seat, room.ledger)
     if (!all && previous !== undefined && row.turn <= previous) continue
     let group = turns.get(row.turn)
     if (!group) {
@@ -65,7 +93,8 @@ export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, sea
       else if (outcome === 'dry') changes.dry++
       else changes.oil++
     }
-    for (const { from, to, amount, category } of row.payments) {
+    for (const payment of row.payments) {
+      const { from, to, amount, category } = payment
       if (category === 'land' || category === 'auction' || category === 'trade') changes.land++
       if (category === 'pipeline') changes.pipes++
       if (from !== seat && to !== seat) continue
@@ -74,6 +103,15 @@ export function recap(room: Pick<Snapshot, 'turn' | 'activity' | 'strikes'>, sea
       else paid += amount
       transfers.push({
         turn: row.turn,
+        ...(payment.fromPlot && {
+          route: {
+            plot: payment.plot ?? null,
+            fromPlot: payment.fromPlot,
+            rate: payment.rate,
+            count: payment.count,
+            wells: payment.wells,
+          },
+        }),
         other: income ? from : to,
         amount: income ? amount : -amount,
         category,

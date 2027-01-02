@@ -119,3 +119,26 @@ it('keeps the last skip separate from the next human bill in the same revision',
   expect(skippedRows({ ...room, skipping: true })).toEqual([])
   expect(skippedRows({ ...room, activity: undefined })).toEqual([])
 })
+
+it('links an old payment to a unique personal invoice only', () => {
+  const entry = row(7, 'me', { payments: [{ from: 'me', to: 'a', category: 'payment', amount: 4000 }] })
+  const invoice = {
+    sequence: 1,
+    turn: 7,
+    revision: 7,
+    category: 'payment' as const,
+    counterparty: 'a',
+    fromPlot: 1,
+    plot: 2,
+    wells: 4,
+    rate: 1000,
+    count: 1,
+    amount: -4000,
+    balance: 5000,
+  }
+  const room = { turn: 7, activity: [entry], strikes: [], ledger: [invoice] }
+  expect(recap(room, 'me', true).transfers[0].route).toMatchObject({ fromPlot: 1, plot: 2, rate: 1000 })
+  expect(entry.payments[0].fromPlot).toBeUndefined()
+  room.ledger.push({ ...invoice, sequence: 2, fromPlot: 3 })
+  expect(recap(room, 'me', true).transfers[0].route).toBeUndefined()
+})

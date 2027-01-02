@@ -1,3 +1,5 @@
+import { AccountTrend, CompanyPerformance, RiskNotice } from './Performance'
+import { PaymentLink, Reserve } from './RouteReview'
 import { labels } from './paymentLabels'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -9,62 +11,11 @@ import { FieldMap } from './Map'
 
 type Direction = 'all' | 'income' | 'expense'
 const directionOf = (entry: LedgerRow): Direction =>
-  entry.category === 'allocation' || entry.category === 'opening'
+  entry.category === 'allocation' || entry.category === 'opening' || entry.category === 'return'
     ? 'all'
     : entry.amount < 0
       ? 'expense'
       : 'income'
-
-// The ordered postings retain successive transactions within the same turn.
-// Each point uses the bank's settled balance, including the opening allocation.
-function Trend({ rows }: { rows: LedgerRow[] }) {
-  const points = rows.map((row) => row.balance).reverse()
-  const min = Math.min(...points)
-  const max = Math.max(...points)
-  const x = (i: number) => (points.length === 1 ? 308 : 12 + (296 * i) / (points.length - 1))
-  const y = (n: number) => (min === max ? 43 : 76 - (66 * (n - min)) / (max - min))
-  const line = points.map((n, i) => x(i) + ',' + y(n)).join(' ')
-  const start = points[0],
-    end = points.at(-1)!
-  return (
-    <figure className="ph-trend">
-      <figcaption>
-        Cash history{' '}
-        <span>
-          Low {money(min)} · High {money(max)}
-        </span>
-      </figcaption>
-      <svg
-        viewBox="0 0 320 88"
-        role="img"
-        aria-label={
-          'Cash by transaction, from ' +
-          money(start) +
-          ' to ' +
-          money(end) +
-          '. Low ' +
-          money(min) +
-          ', high ' +
-          money(max)
-        }
-      >
-        <path d="M2 10H318M2 43H318M2 76H318" stroke="#bdb691" strokeDasharray="3 3" />
-        {points.length > 1 && (
-          <>
-            <polygon points={'12,82 ' + line + ' 308,82'} fill="#35735322" />
-            <polyline fill="none" points={line} stroke="#1a563e" strokeWidth="2.8" strokeLinejoin="round" />
-          </>
-        )}
-        <circle cx={x(0)} cy={y(start)} r="3.5" fill="#1a563e" />
-        <circle cx={308} cy={y(end)} r="5" fill="#bf3b24" stroke="#faf3dc" strokeWidth="1.6" />
-      </svg>
-      <small>
-        <span>Opening {money(start)}</span>
-        <span>Now {money(end)}</span>
-      </small>
-    </figure>
-  )
-}
 
 function Transaction({ room, row }: { room: Snapshot; row: LedgerRow }) {
   const [expanded, setExpanded] = useState(false)
@@ -119,6 +70,7 @@ function Transaction({ room, row }: { room: Snapshot; row: LedgerRow }) {
                 <FieldMap room={room} route={{ from: fromPlot, to: plot }} target={null} />
               </div>
             ))}
+          {expanded && <PaymentLink bill={row} />}
         </>
       ) : (
         <div className="ph-line">{details}</div>
@@ -127,7 +79,7 @@ function Transaction({ room, row }: { room: Snapshot; row: LedgerRow }) {
   )
 }
 
-export function Bank(props: Controls) {
+export function Bank(props: Controls & { reduced: boolean }) {
   const { room, me } = props
   const [filter, setFilter] = useState<Direction>('all')
   const [category, setCategory] = useState('all')
@@ -142,12 +94,13 @@ export function Bank(props: Controls) {
   return (
     <section className="ph-section ph-details ph-bank">
       <Intro label="Company account" title={money(me.cash)}>
-        <p>Bank reserves · {money(room.bank)}</p>
+        <Reserve amount={room.bank} reduced={props.reduced} />
         {!!me.unpaid && <p>Unpaid bank award · {money(me.unpaid)}</p>}
       </Intro>
+      <RiskNotice room={room} me={me} />
       <Finance {...props} />
       <div>
-        {!!rows.length && <Trend rows={rows} />}
+        <AccountTrend room={room} />
         <div className="ph-values">
           <div>
             <small>Income</small>
@@ -158,11 +111,12 @@ export function Bank(props: Controls) {
             <b className="ph-loss">{money(expenses)}</b>
           </div>
         </div>
+        <CompanyPerformance room={room} me={me} />
         <details>
           <summary>Totals by category</summary>
           <small>Excludes starting cash</small>
           {categories
-            .filter((c) => c !== 'allocation' && c !== 'opening')
+            .filter((c) => c !== 'allocation' && c !== 'opening' && c !== 'return')
             .map((c) => {
               const matching = rows.filter((r) => r.category === c)
               const credit = matching.reduce((sum, r) => sum + Math.max(r.amount, 0), 0)

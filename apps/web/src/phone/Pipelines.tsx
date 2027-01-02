@@ -1,11 +1,12 @@
 import { lineForecast, pipelineTotals } from './forecast'
 import { Infrastructure } from './Infrastructure'
-import { useState } from 'react'
+import { RouteLink } from './RouteReview'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { canPipe, capacity, owner, pipePrice, pipeRates, boardFor, routes, wells } from '@king/config'
 import type { Snapshot } from '@king/protocol'
 import { FieldMap } from './Map'
-import { signed, type Controls, type Panel, Intro, money, tradingPhase } from './shared'
+import { signed, type Panel, type Table, Intro, money, tradingPhase } from './shared'
 
 type Route = ReturnType<typeof routes>[number]
 
@@ -120,10 +121,13 @@ export function LinePreview({ room, me, from, to }: Panel & { from: number; to: 
   const [extra, setExtra] = useState(0)
   const forecast = lineForecast(room, me.id, from, to, extra)
   if (!forecast) return null
-  const { old, unused, projected, income, bills, added } = forecast
+  const { old, unused, projected, income, bills, added, competition, refinery } = forecast
   return (
     <div className="ko-forecast" data-testid="line-preview">
       <b>After building · all your routes</b>
+      <div>
+        Construction {money(pipePrice)} · Cash left {signed((me.cash ?? 0) - pipePrice)}
+      </div>
       <div>
         Receive {money(income)} · Pay {money(bills)} · Net {signed(income - bills)}
       </div>
@@ -150,11 +154,32 @@ export function LinePreview({ room, me, from, to }: Panel & { from: number; to: 
           : 'No payback at this production level'}
         . Estimate only.
       </small>
+      <div className="ph-network" data-testid="line-network">
+        <b>Other companies collecting on plot {to}</b>
+        {!competition.length && <span>None</span>}
+        {competition.map((r) => (
+          <span key={r.from}>
+            {owner(room, r.from)?.name} · Plot {r.from} · {money(r.amount)} per payment
+          </span>
+        ))}
+        {!!refinery.length && (
+          <>
+            <b>Refinery coverage after construction</b>
+            {refinery.map((r) => (
+              <span key={r.plot}>
+                Plot {r.plot} · {r.name} ·{' '}
+                {r.delta ? signed(r.delta) + ' per royalty draw' : r.served ? 'Covered' : 'Outside coverage'}
+              </span>
+            ))}
+            <small>Uses current wells only. Refinery bonuses go to the well owner.</small>
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
-export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
+export function Pipelines({ room, me, act, disabled, navigate, review, reviewBoard }: Table) {
   const [source, setSource] = useState<number>()
   const [destination, setDestination] = useState<number>()
   const allowed = tradingPhase({ room, me }) && room.phase !== 'debt'
@@ -169,6 +194,22 @@ export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
   const rate = pipeRates[count]
   const producing = wells(room, to)
   const canAfford = (me.cash ?? 0) >= pipePrice
+  const targets = origin?.targets.map((p) => p.id) ?? []
+  const plan = { from, to, count, rate, wells: producing, amount: rate * producing, planned: true }
+  // Keep an open preview aligned with selection and changing off-turn eligibility.
+  useEffect(() => {
+    if (!review?.route?.planned) return
+    const prior = review.route
+    if (!origin) return reviewBoard?.()
+    if (
+      prior.from !== from ||
+      prior.to !== to ||
+      prior.count !== count ||
+      prior.wells !== producing ||
+      review.plots.join() !== [from, ...targets].join()
+    )
+      reviewBoard?.({ plots: [from, ...targets], target: { plot: from }, route: plan })
+  }, [review, room, from, to])
   return (
     <section className="ph-section ph-details">
       <Intro label="Oil transport" title="Pipelines">
@@ -212,6 +253,7 @@ export function Pipelines({ room, me, act, disabled, navigate }: Controls) {
           <p>
             {owner(room, to)?.name} would owe you {money(rate * producing)} per turn on this route.
           </p>
+          <RouteLink trace={plan} eligible={targets} />
           <Calculation
             room={room}
             route={{ from, to, wells: producing, rate, count, idle: false, amount: rate * producing }}

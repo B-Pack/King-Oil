@@ -1,3 +1,4 @@
+import { PropertyPerformance } from './Performance'
 import { LivePrices } from './OfferHistory'
 import { Finance } from './Finance'
 import { Lots, PipelineStatement } from '../Settlement'
@@ -8,6 +9,7 @@ import { ArrowRightLeft, Gavel, LockKeyhole } from 'lucide-react'
 import { bidStep, openSites, owner, boardFor, plotOfSite, supply, gamePlan } from '@king/config'
 import { useBoardSelection } from '../BoardSelection'
 import { FieldMap } from './Map'
+import { LotAnalysis } from './LotAnalysis'
 import { FlowSummary } from './Pipelines'
 import {
   Computer,
@@ -563,6 +565,14 @@ export function Auction({ room, me, act, disabled, now }: Table) {
         ) : (
           <small>No pipeline commitments on this lot</small>
         ))}
+      <LotAnalysis
+        key={plot}
+        room={room}
+        me={me}
+        plot={plot}
+        price={leading ? bid : next}
+        eligible={!out && (!short || leading)}
+      />
       <FieldMap room={room} target={{ plot }} />
       <div className="ph-sticky">
         <small>{status}</small>
@@ -627,6 +637,7 @@ export function Properties(props: Table) {
               <>
                 <FieldMap room={room} focus={selection} target={null} />
                 <Parcel room={room} plot={selection} />
+                <PropertyPerformance key={selection} room={room} me={me} plot={selection} />
                 {wells.map((s) => (
                   <div className="ph-row" key={s.siteId}>
                     <b>Site {s.siteId}</b>
