@@ -1785,3 +1785,23 @@
 .ph-skip-step b {
   font: 700 19px/1.2 var(--ph-display);
 }
+
+.ph-away {
+  background: #123d31;
+  border-bottom: 2px solid var(--ph-gold);
+}
+.ph-away button:first-child {
+  text-align: left;
+  padding: 6px 4px;
+  gap: 10px;
+}
+.ph-away button:first-child > svg {
+  color: #ffdb88;
+  flex: none;
+}
+.ph-away small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #fff1c9;
+}

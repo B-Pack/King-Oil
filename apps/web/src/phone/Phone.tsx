@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Droplet,
   Landmark,
+  History,
   Layers,
   Map,
   SkipForward,
@@ -27,7 +28,8 @@ import type { ScreenProps } from '../contract'
 import { useReport } from '../Report'
 import { FieldMap } from './Map'
 import { ActivityLog } from './Activity'
-import { skippedRows } from './recap'
+import { skippedRows, changeLocations } from './recap'
+import { useRecovery } from './recovery'
 import { Header, IdleTimer } from './Header'
 import { Bank } from './Bank'
 import { Pipelines } from './Pipelines'
@@ -44,6 +46,7 @@ import {
   Piece,
   Result,
   money,
+  signed,
   player,
   watchingEvent,
   watchingPhase,
@@ -117,7 +120,7 @@ const prompts: Record<Snapshot['phase'], string> = {
 export default function Phone(props: ScreenProps & { boardToggle?: () => void }) {
   const { room, seatId, connected, send, vibration, awaitingDraw, animation } = props
   const [pending, setPending] = useState(false)
-  const [history, setHistory] = useState<'recent' | 'skipped'>()
+  const [history, setHistory] = useState<'recent' | 'skipped' | 'away'>()
   const reviewing = !!history
   function closeHistory() {
     props.reviewBoard?.()
@@ -224,8 +227,8 @@ export default function Phone(props: ScreenProps & { boardToggle?: () => void })
                 {...props}
                 {...{ me, active, mine, disabled, act, reviewing }}
                 close={closeHistory}
-                skipped={history === 'skipped'}
-                openSkip={() => setHistory('skipped')}
+                history={history}
+                openHistory={setHistory}
               />
             )}
           </div>
@@ -239,19 +242,32 @@ type GameProps = Omit<Table, 'navigate'> & {
   active?: Seat
   mine: boolean
   reviewing: boolean
-  skipped: boolean
-  openSkip: () => void
+  history?: 'recent' | 'skipped' | 'away'
+  openHistory: (range: 'skipped' | 'away') => void
   close: () => void
 }
 
 function Game(props: GameProps) {
   const { room, active, me, mine, preview, now, awaitingDraw, reviewing, close, animation, disabled } = props
+  const { away, dismiss } = useRecovery(room, me.id, props.connected)
+  const showAway =
+    away &&
+    !away.read &&
+    away.toTurn === room.turn &&
+    props.connected &&
+    !reviewing &&
+    !awaitingDraw &&
+    !room.auction &&
+    !room.offer &&
+    !room.planUntil
+  const changes = showAway ? away.rows.filter((row) => changeLocations(row).length > 0).length : 0
   const [readThrough, markRead] = useState<number>()
   const skipped = skippedRows(room)
   const run = room.lastSkip
   const companies = new Set(skipped.map((row) => row.seatId)).size
   const showSkip =
     run &&
+    (!away || run.through > away.through) &&
     companies > 0 &&
     run.stoppedTurn === room.turn &&
     readThrough !== run.through &&
@@ -416,14 +432,43 @@ function Game(props: GameProps) {
           <ChevronRight size={18} />
         </button>
       )}
-      {showSkip && (
+      {showAway && (
+        <div className="ph-skip-review ph-away">
+          <button
+            type="button"
+            data-testid="review-away"
+            onClick={() => {
+              dismiss()
+              props.openHistory('away')
+            }}
+          >
+            <History size={20} />
+            <span>
+              While you were away
+              <small>
+                {away.partial
+                  ? 'Recent activity'
+                  : changes
+                    ? changes + (changes === 1 ? ' board change' : ' board changes')
+                    : 'Turn update'}{' '}
+                · {signed(away.received - away.paid)} cash
+              </small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+          <button type="button" aria-label="Dismiss return recap" onClick={dismiss}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
+      {showSkip && !showAway && (
         <div className="ph-skip-review">
           <button
             type="button"
             data-testid="review-skip"
             onClick={() => {
               markRead(run.through)
-              props.openSkip()
+              props.openHistory('skipped')
             }}
           >
             <SkipForward size={17} />
@@ -458,7 +503,9 @@ function Game(props: GameProps) {
           </main>
           {reviewing && (
             <ActivityLog
-              startSkipped={props.skipped}
+              initial={props.history}
+              away={away}
+              dismissAway={dismiss}
               skipped={skipped}
               review={props.review}
               reviewBoard={props.reviewBoard}

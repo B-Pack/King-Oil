@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.8 · While you were away
+
+Based on main 8c4a44a after PR #41. Root, web, server and example image tag target 0.9.8.
+
+- Returning on the same browser after a disconnect, reload or hidden tab can show a personal recap. Open **While you were away** or **History → While away** for missed moves, the turn log, well and plot links, and personal payments. The shortcut respects the current tab and yields to bidding, offers and planning. Pending decisions and timers remain live.
+- [Recovery positions](docs/ARCHITECTURE.md#reconnecting-in-v098) are local to the room and seat. Only numeric positions and a read flag are saved. The window ends at reconnection. Reopening it never adds later play. The controller flags expired board history and computes cash from the full personal ledger. First visits, spectators and shared devices have no personal recap. No server, rules or save format changes.
+- Local lint, strict TypeScript, 369 tests, web build, disc simulation, unchanged map audit and Compose validation passed. A two-player Chromium scenario covers a server restart, a disconnected handset, a missed drill, an incoming pipeline bill, tab preservation, reopening the recap and explicit confirmation.
+- Check the full Chromium suite and native image jobs on the PR. Next, explore tracing Bank and History payments to linked properties. Physical device testing remains open. No deployment or manual tag.
+
 ## v0.9.7 · Computer turn recap
 
 Based on main f7448eb after PR #40. Root, web, server and example image tag target 0.9.7.

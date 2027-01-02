@@ -1,4 +1,8 @@
-# King Oil · v0.9.7 local review
+# King Oil · v0.9.8 local review
+
+Returning to a game in the same browser? Tap **While you were away** for the latest absence. See what changed on the board, who paid you and what you paid. Select a well or plot to find it in 3D. **Your turn** takes you back to any pending decision. Timers keep running.
+
+Dismissing the shortcut keeps the recap in **History → While away**. Older moves can drop out of the log. When that happens, the recap labels the remaining changes and still counts all personal payments during the break. Shared devices and spectators have no personal recap.
 
 After **Skip computers**, tap **Review skipped moves** from any tab on Classic or expanded boards. The recap lists changes in play order. Select a well or plot to inspect it, then use the arrows to step through changes on the current map. Choose **Turn log** for the full actions or **My cash** for your transfers. Close the recap to return to your tab. Timers keep running and human results still need confirmation.
 
