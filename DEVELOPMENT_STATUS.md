@@ -1,5 +1,14 @@
 # Development status
 
+## v0.9.9 · Financial intelligence and pipeline management
+
+Based on main eebf130 after PR #42. Root, web, server and example image tag target 0.9.9.
+
+- Added all eight requested areas. Bank and Properties show private financial results. Players can trace settled payments in History and Bank, preview pipeline investments off-turn, check four levels of contextual reserve warnings and review auction finances. The board shows transfers and signed amounts, with separate sound cues for major personal transactions. The report recognizes eight company awards without changing victory conditions.
+- [Accounting decisions](docs/GAME_DESIGN.md#financial-reports-and-pipeline-tools--v099) include expense-based ROI, five table turns, paid royalties only and ties for awards. Old saves with missing plot records show partial results. Portfolio prices remain whole. Existing common-ownership lines go idle under the verified rules. [Architecture](docs/ARCHITECTURE.md#financial-reporting-in-v099) covers private projections and settlement.
+- Local lint, strict TypeScript, 385 tests, web build, supplied simulation, unchanged calibration audit and Compose validation passed. Browser coverage includes a three-company pipeline payment, private previews, auction bidding, company and plot results, and final awards. Check full Chromium and native image results on the PR. No production change or manual tag.
+- Next, test live audio and route overlays on physical phones and TV. Audit current friend, invitation and account features before scoping v0.10.0.
+
 ## v0.9.8 · While you were away
 
 Based on main 8c4a44a after PR #41. Root, web, server and example image tag target 0.9.8.

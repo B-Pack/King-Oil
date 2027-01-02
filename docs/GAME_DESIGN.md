@@ -2,6 +2,37 @@
 
 The original decisions below apply to Classic. See the [inventory audit](EXPANSION.md), [regional fields](EXPANDED_BOARD.md) and [expanded settlement rules](EXPANDED_ENGINE.md) for v0.6.1. On twelve-seat fields, generated green ridges and irregular boundaries approximate the original visual style. The public terrain number is retained on reload and replay. Common ownership still suspends royalties until separation. Partial photographs cannot verify both fire cards independently. The digital geological templates approximate the supplied mechanics.
 
+## Financial reports and pipeline tools · v0.9.9
+
+### Reading the accounts
+
+Cash includes transfers. Profit counts operating receipts less spending, including land, construction, interest, drilling and fines. Starting funds, principal, gifts and bankruptcy transfers are excluded. The recent window covers the current table turn and up to four preceding turns. Net worth uses the scoring values including unpaid bank awards. ROI divides profit by expenses. The display shows a dash when there are no expenses.
+
+Each plot report covers your own payments across ownership periods. Buying land and installing a line count as costs when paid. Sale proceeds count as income. Survey costs stay with the company. If one portfolio price covers multiple plots or an old save lacks production detail, known amounts are marked partial and plot rankings and ROI are withheld. The company ledger still works.
+
+### Planning and risk
+
+Construction runs from the line owner's plot to the paying plot. Money moves in the opposite direction. The original payment calculation uses the billed wells and the combined per-well rate for all parallel lines. A second line can replace a discounted rate. For example, moving from $1,000 to $3,000 per well on four wells adds $8,000 per payment. The $25,000 cost takes four such payments to recover. Only the current production estimate counts for projected totals. The slider explores hypothetical additional wells. Refinery effects are separate and depend on eligible neighbouring plots.
+
+Auction projections use the next bid, or your standing bid if you lead. Cash after bills subtracts one full set of projected pipeline charges with no credit for future receipts. A common owner makes a line idle until ownership separates. This preserves existing rules. Production history covers all prior owners and cannot predict the next strike.
+
+Contextual hints compare cash to gross pipeline bills and bank interest. **Low reserves** means less than a dry-hole cushion. **At risk** means bills would leave less than that cushion. **Critical** flags a projected shortfall or an unaffordable required fine. **Bankruptcy imminent** signals an outstanding debt that exceeds cash. Raising money can still prevent bankruptcy. Muting hints never suppresses a mandatory decision.
+
+### Company awards
+
+| Award | Measure |
+|---|---|
+| Oil Baron | Producing wells at close |
+| Cash King | Cash at close |
+| Pipeline Tycoon | Gross pipeline payments received |
+| Smart Investor | Best complete individual plot ROI with recorded expenses |
+| Dust Collector | Dry holes drilled, credited to the driller |
+| Unlucky Operator | Producing wells lost to fire, credited to the owner at the time |
+| Comeback King | Closing cash above the company's lowest recorded cash balance |
+| Land Mogul | Plot acquisitions, including trades and auctions |
+
+Ties share the award. Empty categories are omitted. The standings and victory condition are unchanged.
+
 ## Scattered sites · v0.9.1
 
 [Odd-shaped fields](EXPANDED_BOARD.md#scattered-wells-in-v091) use irregular spacing to make drilling sites easier to distinguish. Only display coordinates and touch targets change. Each site's price contribution, owner, geology and drilling eligibility stay the same. The music briefly softens during important cues so bids and discoveries remain audible.

@@ -128,6 +128,16 @@ The web app decodes a small MP3 on the first browser gesture. The cue table maps
 
 The 3D rig and phone gauge sample `plungerHeight` using elapsed server time divided by the selected animation duration. From 33% to 46% every plunger drops through all three bands. The plunger stays down until 50%, when the air or oil cue and matching particles start. Oil lifts the plunger rapidly to the result by 59.5%. A dry plunger stays down. Late viewers jump to the corresponding frame at either speed. The server still controls the strike and confirmation.
 
+## Financial reporting in v0.9.9
+
+The engine calculates the usual combined royalty and records the paid amount per property in the private game snapshot. The calculation includes global and regional percentages and any refinery bonus. The total is rounded once. Proportional shares of actual cash use largest remainders with lower plot numbers first on ties. This also handles bank shortfalls. Depletion and flat card payments stay at company level. The bank still posts a single award. The headless balance runner omits production detail.
+
+The server projects only the controller’s own production rows and last recorded scoring value per turn. The current auction lot has a separate public lifetime production total with no owner breakdown. There is no raw production book in the wire format. A missing book on an active pre-upgrade save marks production history incomplete. No retrospective attribution uses current ownership. Public activity adds plot and rate fields only for settled pipeline charges. An old personal payment can recover a route from a unique matching ledger entry. Ambiguous links are omitted.
+
+On finish, the store uses the final postings and replay frames to calculate company awards inside the same transaction. Only recipients and winning figures enter the finished report. Private ledgers remain separate. The shared property accounting helper attributes route income and construction to the source plot, route expenses to the destination and production to the plot that earned it. See [calculation details](GAME_DESIGN.md#financial-reports-and-pipeline-tools--v099).
+
+Map review stays local to the controller. The camera fits both polygons. Historical payments use recorded terms, even for lines that later disappeared. Planning uses the next physical crossing and projected rates. Neither path broadcasts a selection, advances play or grants permission to build. Live effects use the public transfers in the latest committed activity. Personal audio uses the matching ledger revision. Bank counting interpolates displayed balances only.
+
 ## Reconnecting in v0.9.8
 
 The personal controller tracks the last connected, visible turn and revision under a local key scoped to room and seat. A hidden tab, socket disconnect or page reload starts a comparison at the next connected, visible snapshot. First visits establish a baseline. A quiet reconnect preserves the prior recap. A new gap with activity, payments or expired history replaces it. A rollback discards stale bounds. The controller removes its key on seeing a finished game. Shared devices and spectator screens are excluded.

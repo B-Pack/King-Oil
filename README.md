@@ -1,4 +1,11 @@
-# King Oil · v0.9.8 local review
+# King Oil · v0.9.9 local review
+
+Explore the new [financial reports and pipeline tools](docs/GAME_DESIGN.md#financial-reports-and-pipeline-tools--v099) from a phone or desktop.
+
+- **Bank** shows cash and net worth history, income, spending, five-turn profit, return on investment and how your holdings compare. Choose a plot in **Properties** for its own breakdown.
+- Expand a payment in **Bank** or choose **Trace payment** in **History**. Follow the payment from the billed plot back to the line owner. **Pipelines → Preview in 3D** shows proposed construction and lets you compare neighbours between turns.
+- **Lot finances** shows what a winning bid would leave after pipeline bills. Contextual hints warn about low reserves. At the end of the game, see which companies earned awards.
+- Watch signed transfers on the 3D board. Reduced motion keeps the static route review available. The sound effects controls apply to the new credit and debit cues too.
 
 Returning to a game in the same browser? Tap **While you were away** for the latest absence. See what changed on the board, who paid you and what you paid. Select a well or plot to find it in 3D. **Your turn** takes you back to any pending decision. Timers keep running.
 

@@ -1,5 +1,7 @@
 # Development roadmap
 
+v0.9.9 adds [payment tracing, planning, company and plot accounts, risk warnings, auction analysis and awards](GAME_DESIGN.md#financial-reports-and-pipeline-tools--v099). It also adds 3D payment cues, reserve counting and credit/debit sounds. For v0.10.0, review existing friends, invitations and profile statistics before expanding the social features. Check the new route labels, motion and sounds on physical phones and TVs.
+
 v0.9.8 adds [a personal recap after reconnecting](ARCHITECTURE.md#reconnecting-in-v098). Next, evaluate a direct route from a pipeline payment in History or Bank to its source and destination on the board. Check long absences and timer visibility on physical devices.
 
 v0.9.7 adds one-tap review after skipping computer turns on Classic and expanded boards. Next, evaluate the same catch-up flow for human turns missed during a disconnect and give returning players a clear way to check pending decisions.
