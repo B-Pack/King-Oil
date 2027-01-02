@@ -2,6 +2,16 @@ import type { Action, Preview, Snapshot, Strike } from '@king/protocol'
 export interface BoardReview {
   plots: number[]
   target: Preview
+  route?: {
+    from: number
+    to: number
+    amount: number
+    planned?: boolean
+    count?: number
+    wells?: number
+    rate?: number
+    turn?: number
+  }
 }
 export interface ScreenProps {
   review?: BoardReview

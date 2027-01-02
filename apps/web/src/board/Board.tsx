@@ -15,6 +15,7 @@ import { Camera, fov } from './Camera'
 import { Pieces, Highlight } from './Pieces'
 import { eventTarget, layout } from './layout'
 import { Beacon } from './FieldStamp'
+import { CashMotion, RoutePlan } from './CashMotion'
 import { Rig } from './Rig'
 import { DiscWindow, Tabletop } from './Tabletop'
 
@@ -200,6 +201,7 @@ function Plan({
           <circle cx={b[0]} cy={b[1]} fill={colour} r="4" stroke="#26190e" />
         </g>
       ))}
+      {review?.route && room && <RoutePlan room={room} route={review.route} reduced={reduced} />}
       {!expanded && (
         <>
           <text textAnchor="middle" fill="#fff8e6" fontSize="28" x="500" y="500">
@@ -229,9 +231,18 @@ export default function Board(props: BoardProps) {
   const compact = !!props.compact || props.quality === 'low'
   const reviewing = !!props.review
   const focus = props.review?.target
+  const route = props.review?.route
   const search = useMemo(
-    () => (reviewing ? { filter: 'all', plot: focus?.plot, siteId: focus?.siteId } : liveSearch),
-    [reviewing, focus, liveSearch],
+    () =>
+      reviewing
+        ? {
+            filter: 'all',
+            plot: route?.from ?? focus?.plot,
+            siteId: route ? undefined : focus?.siteId,
+            route,
+          }
+        : liveSearch,
+    [reviewing, focus, liveSearch, route],
   )
   const [placed, setPlaced] = useState<{ at: number; landed: number }>()
   const drill = props.reduced ? null : props.animation
@@ -306,6 +317,9 @@ export default function Board(props: BoardProps) {
               now={props.now}
               hidden={drill?.at === placed?.at ? null : drill}
             />
+          )}
+          {props.room && (route || !reviewing) && (
+            <CashMotion room={props.room} route={route} reduced={props.reduced} now={props.now} />
           )}
           <Highlight map={map} target={target} />
           {landing && placed && <Beacon x={landing.x} y={landing.y} now={props.now} at={placed.landed} />}

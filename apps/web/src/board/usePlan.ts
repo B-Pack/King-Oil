@@ -30,7 +30,7 @@ export function locate(map: BoardMap, search: Search) {
   if (!plot) return extent(map)
   const site = search.siteId && map.sites.find((s) => s.id === search.siteId)
   if (site) return extent(map, 282, site.x, site.y)
-  const { x, y, span } = plotFrame(plot)
+  const { x, y, span } = plotFrame(plot, search.route && map.plots[search.route.to - 1])
   return extent(map, span, x, y)
 }
 

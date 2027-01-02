@@ -62,3 +62,24 @@ it.each([
   expect(plungerHeight(0.6, outcome)).toBe(count)
   expect(plungerHeight(0.75, outcome)).toBe(count)
 })
+
+it('distinguishes large personal credits and debits without using other companies’ balances', () => {
+  const room = { ...game('payment'), revision: 14 }
+  function cue(amount: number, revision = 14) {
+    const row = {
+      revision,
+      amount,
+      category: 'payment' as const,
+      sequence: 1,
+      turn: 4,
+      counterparty: 'a',
+      plot: 5,
+      balance: 35000,
+    }
+    return cues({ ...room, ledger: [row, { ...row, amount: 80000, category: 'allocation' }] }, 5000, false)
+  }
+  expect(cue(10000).map((s) => s.clip)).toEqual(['cash', 'bell'])
+  expect(cue(-10000).map((s) => s.clip)).toEqual(['cash', 'gavel'])
+  expect(cue(9999)).toEqual(cues(room, 5000, false))
+  expect(cue(-50000, 13)).toEqual(cues(room, 5000, false))
+})

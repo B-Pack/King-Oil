@@ -7,9 +7,6 @@ import {
   Float32BufferAttribute,
   Group,
   MathUtils,
-  Matrix4,
-  InstancedMesh,
-  Vector3,
   MeshBasicMaterial,
   MeshPhongMaterial,
   SRGBColorSpace,
@@ -19,7 +16,7 @@ import { owner, boardFor, type Plot } from '@king/config'
 import { emblems } from '../CompanyLogo'
 import type { Snapshot, CompanyMark } from '@king/protocol'
 import { table, plotShape } from './mould'
-import { construction, buildFraction, latestAction, transfers, deedKinds, focusMs } from './scene'
+import { construction, buildFraction, latestAction, deedKinds, focusMs } from './scene'
 import { FieldStamp, LotWash } from './FieldStamp'
 import type { Bar } from './layout'
 
@@ -27,31 +24,6 @@ type Effect = { at: number; now: () => number }
 
 // Bind reveals to the committed event so reconnecting never starts a second
 // payment or fire. These effects only animate the local scene.
-function Coins({ at, now }: Effect) {
-  const coins = useRef<Group>(null)
-  useFrame(({ invalidate }) => {
-    const elapsed = now() - at
-    coins.current!.children.forEach((coin, i) => {
-      const t = MathUtils.clamp((elapsed - i * 200) / 960, 0, 1)
-      coin.visible = t > 0 && t < 1
-      coin.position.set(31 - 62 * t, 8 + 4 * 44 * t * (1 - t), 0)
-      coin.rotation.z = t * Math.PI * 2
-      coin.scale.setScalar(Math.min(1, 7 * t, 7 * (1 - t)))
-    })
-    if (elapsed < 1400) invalidate()
-  })
-  return (
-    <group ref={coins}>
-      {[0, 1, 2].map((i) => (
-        <mesh key={i}>
-          <cylinderGeometry args={[8, 8, 2.1, 20]} />
-          <meshPhongMaterial color="#ffca3b" emissive="#904411" shininess={70} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
 function Fire({ at, now }: Effect) {
   const embers = useRef<Group>(null)
   useFrame(({ invalidate }) => {
@@ -93,7 +65,6 @@ function Pipeline({
   bar,
   shape,
   reduced,
-  payment,
   built,
   now,
 }: {
@@ -102,7 +73,6 @@ function Pipeline({
   mark?: CompanyMark
   shape: ReturnType<typeof pipe>
   reduced: boolean
-  payment?: number
   built?: number
   now: () => number
 }) {
@@ -154,7 +124,6 @@ function Pipeline({
           </mesh>
         </group>
       )}
-      {!reduced && !idle && payment !== undefined && <Coins at={payment} now={now} />}
     </group>
   )
 }
@@ -202,66 +171,6 @@ function Mark({ name, mark }: { name: string; mark?: CompanyMark }) {
       <planeGeometry args={[10, 5]} />
       <meshBasicMaterial map={texture} />
     </mesh>
-  )
-}
-
-// Use a single instanced coin batch for the visible transaction paths.
-// Pipeline bills already have a directional animation on the physical bars.
-function Transfer({ room, now }: { room: Snapshot; now: () => number }) {
-  const entry = latestAction(room)
-  const mesh = useRef<InstancedMesh>(null)
-  const transform = useMemo(() => new Matrix4(), [])
-  const scale = useMemo(() => new Vector3(), [])
-  const paths = useMemo(() => {
-    if (!entry || entry.kind === 'drill') return []
-    const { plots, height, width, expanded } = boardFor(room)
-    function anchor(id: string) {
-      if (id === 'bank') return table(500, expanded ? 470 - height / 2 : 500, 68)
-      const index = room.seats.findIndex((s) => s.id === id)
-      if (index < 0) return
-      const holdings = room.seats[index].plots
-      const plot = entry?.plot && holdings.includes(entry.plot) ? entry.plot : holdings[0]
-      if (plot) return table(...plots[plot - 1].label, 27)
-      return table(500 + width * ((index + 0.5) / room.seats.length - 0.5), 500 + height / 2 - 30, 30)
-    }
-    return transfers(entry).flatMap(({ from, to, category }) => {
-      if (category === 'payment' && room.hold?.kind === 'payment') return []
-      const a = anchor(from),
-        b = anchor(to)
-      return a && b ? [{ a, b }] : []
-    })
-  }, [entry, room])
-  useFrame(({ invalidate }) => {
-    const coins = mesh.current
-    if (!coins || !entry) return
-    const elapsed = now() - entry.at
-    coins.visible = elapsed < 1870
-    if (!coins.visible) return
-    coins.count = 0
-    paths.forEach(({ a, b }, i) => {
-      for (let j = 0; j < 4; j++) {
-        const t = (elapsed - j * 108 - Math.min(i * 95, 320)) / 1220
-        if (t <= 0 || t >= 1) continue
-        const travel = MathUtils.smoothstep(t, 0, 1)
-        const size = Math.min(1, t * 9, (1 - t) * 9)
-        transform.makeRotationZ(t * Math.PI * 3).scale(scale.setScalar(size))
-        transform.setPosition(
-          MathUtils.lerp(a[0], b[0], travel),
-          MathUtils.lerp(a[1], b[1], travel) + Math.sin(t * Math.PI) * 105,
-          MathUtils.lerp(a[2], b[2], travel),
-        )
-        coins.setMatrixAt(coins.count++, transform)
-      }
-    })
-    coins.instanceMatrix.needsUpdate = true
-    invalidate()
-  })
-  if (!paths.length || !entry || now() - entry.at >= 1870) return null
-  return (
-    <instancedMesh frustumCulled={false} ref={mesh} args={[undefined, undefined, paths.length * 4]}>
-      <cylinderGeometry args={[12, 12, 3.4, 24]} />
-      <meshPhongMaterial color="#ffcd47" emissive="#89500f" shininess={80} />
-    </instancedMesh>
   )
 }
 
@@ -359,7 +268,6 @@ export function BoardEvents({
   const buyer = deed && owner(room, deed.id)
   return (
     <>
-      {!reduced && !room.skipping && <Transfer room={room} now={now} />}
       {!reduced && deed && hold && buyer && now() - hold.at < focusMs && (
         <FieldStamp key={hold.at} plot={deed} seat={buyer} at={hold.at} now={now} />
       )}
@@ -411,25 +319,18 @@ export function BoardEvents({
           now={now}
         />
       ))}
-      {bars.map((bar) => {
-        const paid =
-          hold?.kind === 'payment' &&
-          (room.pipelineBills?.some((bill) => bill.fromPlot === bar.from && bill.plot === bar.to) ??
-            (bar.from === hold.fromPlot && bar.to === hold.plot))
-        return (
-          <Pipeline
-            key={bar.key}
-            bar={bar}
-            mark={owner(room, bar.from)?.mark}
-            company={owner(room, bar.from)?.company || owner(room, bar.from)?.name}
-            reduced={reduced}
-            shape={shape}
-            now={now}
-            built={built?.key === bar.key ? built.at : undefined}
-            payment={paid ? hold.at : undefined}
-          />
-        )
-      })}
+      {bars.map((bar) => (
+        <Pipeline
+          key={bar.key}
+          bar={bar}
+          mark={owner(room, bar.from)?.mark}
+          company={owner(room, bar.from)?.company || owner(room, bar.from)?.name}
+          reduced={reduced}
+          shape={shape}
+          now={now}
+          built={built?.key === bar.key ? built.at : undefined}
+        />
+      ))}
       {hold?.kind === 'fire' &&
         sites
           .filter((s) => hold.sites?.includes(s.id))

@@ -162,7 +162,7 @@ export function Camera({
     flight.current = null
     const target = search.plot && plots[search.plot - 1]
     const site = search.siteId && sites.find((s) => s.id === search.siteId)
-    const parcel = target && plotFrame(target)
+    const parcel = target && plotFrame(target, search.route && plots[search.route.to - 1])
     const end = parcel
       ? viewAt(
           new Vector3(...(site ? table(site.x, site.y, 18) : table(parcel.x, parcel.y))),

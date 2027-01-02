@@ -101,5 +101,26 @@ export function cues(room: Snapshot, duration: number, reduced: boolean): SoundC
     else if (entry.payments.length) add('cash')
     else if (entry.kind === 'pass' || entry.kind === 'declare') add('trade')
   }
+  // Distinguish a large credit from a large debit on the personal account.
+  // TVs have no ledger. Ignore starting funds, previous actions and previews.
+  if (!bankrupt && room.phase !== 'finished' && room.phase !== 'lobby') {
+    const net =
+      room.ledger?.reduce(
+        (sum, row) =>
+          row.revision === room.revision &&
+          row.category !== 'opening' &&
+          row.category !== 'allocation' &&
+          row.category !== 'return'
+            ? sum + row.amount
+            : sum,
+        0,
+      ) ?? 0
+    if (Math.abs(net) >= 10000) {
+      const gain = net > 0
+      const cash = sounds.find((s) => s.clip === 'cash')
+      if (cash) cash.rate = gain ? 1.2 : 0.84
+      add(gain ? 'bell' : 'gavel', (cash?.delay ?? 0.25) + 0.42, gain ? 1.3 : 0.74)
+    }
+  }
   return sounds
 }

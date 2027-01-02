@@ -1,4 +1,5 @@
 import { boardFor, owner, plotOfSite, regionOf, suspended, type Plot } from '@king/config'
+import type { BoardReview } from '../contract'
 import type { BoardChange, Seat, Snapshot } from '@king/protocol'
 
 // Replay and live views share this public subset. No action or preview callback.
@@ -8,6 +9,7 @@ export type Chart = Pick<Snapshot, 'plotCount' | 'terrain' | 'closed' | 'modifie
 }
 export type Search = {
   filter: string
+  route?: BoardReview['route']
   plot?: number
   siteId?: string
   move?: { decision: string }
@@ -22,7 +24,8 @@ export function matches(room: Chart, plot: number, filter: string) {
 }
 
 // Fit the whole parcel. The printed label is deliberately offset from the centre.
-export function plotFrame({ polygon }: Plot) {
+export function plotFrame(plot: Plot, adjacent?: Plot) {
+  const polygon = adjacent ? [...plot.polygon, ...adjacent.polygon] : plot.polygon
   const xs = polygon.map(([x]) => x)
   const ys = polygon.map(([, y]) => y)
   const left = Math.min(...xs),
